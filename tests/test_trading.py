@@ -1,0 +1,82 @@
+import pytest
+
+from tradebot.strategy.proposals import build_proposal, size_position
+from tradebot.trading.paper import OrderRejected, PaperAccount
+from tradebot.trading.risk import check_order, market_of
+from helpers import vcp_stock
+
+
+@pytest.fixture
+def acct(tmp_path):
+    return PaperAccount(tmp_path / "t.db")
+
+
+def test_market_of():
+    assert market_of("1155.KL") == "bursa"
+    assert market_of("AAPL") == "us"
+    assert market_of("BTC/MYR") == "crypto"
+
+
+def test_bursa_lot_size_enforced():
+    r = check_order("1155.KL", "buy", 150, 10, cash=1e6, held=0, stop=9.5)
+    assert not r.ok and any("board lots" in e for e in r.errors)
+
+
+def test_stop_above_price_rejected():
+    assert not check_order("AAPL", "buy", 1, 100, 1e6, 0, stop=101).ok
+
+
+def test_no_stop_warns():
+    r = check_order("AAPL", "buy", 1, 100, 1e6, 0, stop=None)
+    assert r.ok and any("stop" in w for w in r.warnings)
+
+
+def test_requires_confirmation(acct):
+    with pytest.raises(OrderRejected):
+        acct.place("AAPL", "buy", 1, 100, 95)
+
+
+def test_buy_sell_cycle(acct):
+    acct.place("AAPL", "buy", 10, 100, 93, confirmed=True)
+    assert acct.cash("USD") == pytest.approx(5000 - 1000)
+    acct.place("AAPL", "sell", 10, 120, confirmed=True)
+    pos = acct.positions()
+    row = pos[pos["symbol"] == "AAPL"].iloc[0]
+    assert row["qty"] == 0 and row["realised"] == pytest.approx(200)
+    assert acct.cash("USD") == pytest.approx(5200)
+
+
+def test_cannot_oversell_or_overspend(acct):
+    with pytest.raises(OrderRejected):
+        acct.place("AAPL", "sell", 1, 100, confirmed=True)
+    with pytest.raises(OrderRejected):
+        acct.place("AAPL", "buy", 1000, 100, 93, confirmed=True)
+
+
+def test_manual_log_separate_from_paper(acct):
+    acct.place("1155.KL", "buy", 100, 9.8, 9.1, mode="manual", confirmed=True)
+    assert acct.cash("MYR") == pytest.approx(10_000)
+    assert acct.held("1155.KL", "manual") == 100 and acct.held("1155.KL", "paper") == 0
+
+
+def test_size_position_risk_and_lots():
+    shares, risk = size_position(10.0, 9.3, capital=10_000, lot=100, exposure=1.0,
+                                 risk_per_trade=0.01, max_position_pct=0.25)
+    assert shares % 100 == 0 and risk <= 100 + 1e-9 and shares == 100
+    assert size_position(10, 11, 10_000, 1, 1.0)[0] == 0
+
+
+def test_build_proposal_for_vcp():
+    up = {"status": "Confirmed Uptrend", "exposure": (0.8, 1.0)}
+    p = build_proposal("us", "TEST", "Test", "?", vcp_stock(), 95, up, {})
+    assert p is not None and p.action == "BUY SETUP" and p.vcp
+    assert p.stop < p.entry and p.stop_pct <= 0.08 + 1e-9
+    corr = {"status": "Correction", "exposure": (0.0, 0.2)}
+    assert build_proposal("us", "TEST", "Test", "?", vcp_stock(), 95, corr, {}).action.startswith("WATCH")
+
+
+def test_scan_demo_runs():
+    from tradebot.strategy.proposals import scan
+
+    df, m = scan("bursa", min_tt=7)
+    assert m["universe"] > 0 and {"symbol", "action", "entry", "stop", "shariah"} <= set(df.columns)

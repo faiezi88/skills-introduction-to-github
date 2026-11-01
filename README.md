@@ -1,0 +1,109 @@
+# 📈 Tradebot: manual-first proposal maker
+
+A free, open-source trading assistant for **Bursa Malaysia**, **US stocks** and **Bitcoin**,
+built on the methods of **Mark Minervini (SEPA / Trend Template / VCP)** and
+**William O'Neil (CAN SLIM)**.
+
+The bot **proposes** trades. **You decide.** Nothing is ever executed without your confirmation,
+and Phase 1 trades only with paper money (or logs real trades you made at your own broker).
+
+> ⚠️ Decision support and education only, not financial advice. Always paper-trade first.
+
+## What it does
+
+1. **Market check (O'Neil's "M")**: KLCI, S&P 500, Nasdaq and BTC are classified as
+   🟢 Confirmed Uptrend / 🟡 Under Pressure / 🔴 Correction, using distribution days,
+   follow-through days and moving averages. It then suggests how invested you should be.
+2. **World situation**: VIX, US 10Y yield, USD/MYR, Brent oil, US dollar index and gold,
+   each with a short reading, plus free RSS headlines.
+3. **Screener**:
+   - **RS rating** (1–99), ranked against the *whole* universe (IBD-style weighting)
+   - **Minervini Trend Template**: all 8 Stage-2 criteria
+   - **VCP detection**: contracting pullbacks, volume dry-up, pivot (buy point)
+   - **CAN SLIM score**: C, A, N, S, L, I, M (fundamentals where free data exists)
+   - **Liquidity filter**: Bursa ≥ RM1M/day and ≥ RM0.30; US ≥ $10M/day and ≥ $10
+4. **Proposal**: action (BUY SETUP / WATCH / EXTENDED), style (Swing VCP / Position CAN SLIM),
+   entry (pivot), stop (below last contraction, **max 8%**), +20% target and **position size**
+   from your risk per trade (Bursa rounded to 100-share lots). Size is scaled down when the
+   market is weak.
+5. **Shariah remark**: `yes / no / ?` per Bursa stock. It's a remark only; filtering is optional.
+6. **Paper trading + journal**: preview → risk checks → confirm → SQLite journal.
+   Real trades you place at your broker can be **logged** separately.
+7. **Bitcoin signal**: trend criteria and market state for BTC/MYR (Luno).
+
+## Free data sources
+
+| Market | Source | Key needed | Notes |
+|---|---|---|---|
+| Bursa | Yahoo Finance (`yfinance`, `.KL`) | No | ~15 min delayed, unofficial; cached locally |
+| US | Yahoo Finance | No | S&P 1500 universe from Wikipedia |
+| Bitcoin | Luno via [`ccxt`](https://github.com/ccxt/ccxt) | No (public data) | Falls back to Yahoo `BTC-USD` |
+| Macro | Yahoo (VIX, yields, FX, oil, gold) | No | |
+| News | RSS feeds (`tradebot/config.py`) | No | Edit the list freely |
+
+## Install (on your own computer)
+
+```bash
+git clone <this repo> tradebot && cd tradebot
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+cp .env.example .env               # set capital & risk settings
+python -m tradebot universe --update   # full Bursa list + S&P 1500 (one-off, re-run monthly)
+```
+
+## Use it
+
+**Dashboard (recommended)**
+```bash
+streamlit run app/dashboard.py
+```
+Tabs: 🌍 Market · 🔎 Proposals · 📊 Chart · 🛒 Trade · 💼 Portfolio · 📒 Journal
+
+**Command line**
+```bash
+python -m tradebot market                 # market direction + world + headlines
+python -m tradebot scan bursa             # proposals for Bursa
+python -m tradebot scan us --min-tt 7     # include near-misses (7/8 criteria)
+python -m tradebot btc                    # Bitcoin signal
+python -m tradebot price 1155.KL
+python -m tradebot buy 7277.KL 1000 --price 1.25 --stop 1.16   # paper trade
+python -m tradebot log buy 1155.KL 100 --price 9.80 --stop 9.10  # record a REAL trade
+python -m tradebot portfolio
+python -m tradebot history --csv journal.csv
+```
+
+**Offline demo** (synthetic data, no internet): set `TRADEBOT_DEMO=1`.
+
+Best time to scan: after Bursa closes (after 5pm MYT), and in the Malaysian morning after the US close.
+The first full scan downloads ~1,000 Bursa histories; later runs use the local cache.
+
+## Project layout
+
+```
+tradebot/
+  config.py              markets, risk settings, indicators, news feeds
+  data/                  providers (Yahoo, ccxt/Luno, demo), cache, universes
+  analysis/              indicators, trend_template, rs, vcp, canslim, market
+  strategy/proposals.py  the proposal maker
+  trading/               risk checks, paper account + journal
+  news/headlines.py      free RSS headlines
+  cli.py                 command line
+app/dashboard.py         Streamlit UI
+data/universe/           stock lists + Shariah overlay
+tests/                   pytest suite (runs offline)
+```
+
+## Known limitations
+- Free Bursa data is delayed and sometimes incomplete; Bursa CAN SLIM relies mostly on
+  technical letters (N, S, L, M) because free earnings data is patchy.
+- The VCP detector is a heuristic. Always confirm on the chart.
+- The Shariah list must be updated manually from the SC list (twice a year). See `data/universe/README.md`.
+
+## Roadmap
+- **Phase 2**: AI "world situation" summary of headlines (Claude API, optional), Telegram alerts
+  (pivot breakouts, stop hits), sell-rule monitor.
+- **Phase 3**: backtesting the screener on past data (win rate, drawdown, expectancy).
+- **Phase 4** (optional): broker connections: Alpaca paper (US), Luno (BTC), with kill switch & loss limits.
+
+Run tests: `pytest -q`

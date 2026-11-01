@@ -1,0 +1,127 @@
+"""Paper trading account + trade journal (SQLite).
+
+* mode='paper'  : simulated order with fake money (default)
+* mode='manual' : you traded at your real broker (e.g. Bursa) and are logging it here
+"""
+
+from __future__ import annotations
+
+import sqlite3
+from datetime import datetime
+from pathlib import Path
+
+import pandas as pd
+
+from ..config import DB_PATH, MARKETS, SETTINGS
+from .risk import check_order, market_of
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS trades (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts TEXT NOT NULL,
+    market TEXT NOT NULL,
+    symbol TEXT NOT NULL,
+    side TEXT NOT NULL,
+    qty REAL NOT NULL,
+    price REAL NOT NULL,
+    fees REAL NOT NULL DEFAULT 0,
+    currency TEXT NOT NULL,
+    mode TEXT NOT NULL DEFAULT 'paper',
+    stop REAL,
+    target REAL,
+    setup TEXT,
+    note TEXT
+);
+"""
+
+
+class OrderRejected(Exception):
+    pass
+
+
+class PaperAccount:
+    def __init__(self, db_path: Path | str | None = None):
+        self.db_path = str(db_path or DB_PATH)
+        with self._conn() as c:
+            c.executescript(SCHEMA)
+
+    def _conn(self):
+        return sqlite3.connect(self.db_path)
+
+    # ---------------------------------------------------------------- queries
+    def trades(self, mode: str | None = None) -> pd.DataFrame:
+        q, args = "SELECT * FROM trades", ()
+        if mode:
+            q, args = q + " WHERE mode = ?", (mode,)
+        with self._conn() as c:
+            return pd.read_sql_query(q + " ORDER BY id", c, params=args)
+
+    def cash(self, currency: str, mode: str = "paper") -> float:
+        df = self.trades(mode)
+        cash = SETTINGS.capital.get(currency, 0.0)
+        df = df[df["currency"] == currency]
+        for _, t in df.iterrows():
+            v = t["qty"] * t["price"]
+            cash += (-v - t["fees"]) if t["side"] == "buy" else (v - t["fees"])
+        return cash
+
+    def positions(self, mode: str | None = "paper") -> pd.DataFrame:
+        """Open positions with average cost (FIFO-free average-cost method) and realised P&L."""
+        df = self.trades(mode)
+        rows = {}
+        for _, t in df.iterrows():
+            p = rows.setdefault(t["symbol"], {"symbol": t["symbol"], "market": t["market"], "currency": t["currency"],
+                                              "qty": 0.0, "cost": 0.0, "realised": 0.0, "stop": None, "target": None})
+            if t["side"] == "buy":
+                p["qty"] += t["qty"]
+                p["cost"] += t["qty"] * t["price"] + t["fees"]
+                p["stop"] = t["stop"] if pd.notna(t["stop"]) else p["stop"]
+                p["target"] = t["target"] if pd.notna(t["target"]) else p["target"]
+            else:
+                avg = p["cost"] / p["qty"] if p["qty"] else 0
+                p["realised"] += t["qty"] * (t["price"] - avg) - t["fees"]
+                p["cost"] -= avg * t["qty"]
+                p["qty"] -= t["qty"]
+        out = pd.DataFrame(rows.values())
+        if out.empty:
+            return pd.DataFrame(columns=["symbol", "market", "currency", "qty", "avg_cost", "realised", "stop", "target"])
+        out["avg_cost"] = out["cost"] / out["qty"].where(out["qty"] > 0)
+        return out.drop(columns="cost")
+
+    def held(self, symbol: str, mode: str = "paper") -> float:
+        pos = self.positions(mode)
+        row = pos[pos["symbol"] == symbol]
+        return float(row["qty"].iloc[0]) if len(row) else 0.0
+
+    # ---------------------------------------------------------------- orders
+    def preview(self, symbol: str, side: str, qty: float, price: float, stop: float | None = None, mode: str = "paper"):
+        m = MARKETS[market_of(symbol)]
+        cash = self.cash(m.currency, mode) if mode == "paper" else float("inf")
+        risk = check_order(symbol, side, qty, price, cash, self.held(symbol, mode), stop)
+        fees = qty * price * m.fee_pct
+        return {"symbol": symbol, "side": side, "qty": qty, "price": price, "value": qty * price,
+                "fees": fees, "currency": m.currency, "stop": stop, "cash_before": cash,
+                "risk_if_stopped": (price - stop) * qty if stop and side == "buy" else None,
+                "risk": risk}
+
+    def place(self, symbol: str, side: str, qty: float, price: float, stop: float | None = None,
+              target: float | None = None, setup: str = "", note: str = "", mode: str = "paper",
+              confirmed: bool = False) -> int:
+        """Record an order. `confirmed=True` is required: the bot never trades on its own."""
+        if not confirmed:
+            raise OrderRejected("order not confirmed by user")
+        pv = self.preview(symbol, side, qty, price, stop, mode)
+        if not pv["risk"].ok:
+            raise OrderRejected("; ".join(pv["risk"].errors))
+        m = MARKETS[market_of(symbol)]
+        with self._conn() as c:
+            cur = c.execute(
+                "INSERT INTO trades (ts, market, symbol, side, qty, price, fees, currency, mode, stop, target, setup, note)"
+                " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (datetime.now().isoformat(timespec="seconds"), m.key, symbol, side.lower(), qty, price,
+                 pv["fees"], m.currency, mode, stop, target, setup, note))
+            return int(cur.lastrowid)
+
+    def export_csv(self, path: str) -> str:
+        self.trades().to_csv(path, index=False)
+        return path

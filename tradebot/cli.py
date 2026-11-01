@@ -1,0 +1,232 @@
+"""Command line interface.
+
+  python -m tradebot market                 # market direction + world situation + headlines
+  python -m tradebot scan bursa             # Minervini / O'Neil proposals for Bursa
+  python -m tradebot scan us --min-tt 7     # include "almost" Stage-2 stocks
+  python -m tradebot btc                    # Bitcoin signal
+  python -m tradebot price 1155.KL
+  python -m tradebot buy AAPL 10 --price 230 --stop 213
+  python -m tradebot sell AAPL 10 --price 250
+  python -m tradebot log buy 1155.KL 100 --price 9.80 --stop 9.10   # record a real Bursa trade
+  python -m tradebot portfolio
+  python -m tradebot history
+  python -m tradebot universe --update      # refresh Bursa + S&P 1500 lists
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+
+import pandas as pd
+
+pd.set_option("display.width", 200)
+pd.set_option("display.max_columns", 30)
+
+
+def _price(symbol: str) -> float | None:
+    from .data.providers import get_provider
+    from .trading.risk import market_of
+
+    m = market_of(symbol)
+    return get_provider(m).quote(symbol)
+
+
+def cmd_market(a):
+    from .news.headlines import fetch_headlines
+    from .strategy.proposals import market_overview
+
+    ov = market_overview()
+    print("\n== MARKET DIRECTION ==")
+    for k, m in ov["markets"].items():
+        if not m.get("status"):
+            print(f"  {m['name']}: {m.get('note')}")
+            continue
+        lo, hi = m["exposure"]
+        print(f"  {m['name']:<32} {m['status']:<24} dist.days={m['distribution_days']} "
+              f"1m={m['chg_1m']:+.1%} off-high={m['pct_off_high']:+.1%}  exposure {lo:.0%}-{hi:.0%}")
+    print("\n== WORLD SITUATION ==")
+    for w in ov["world"]:
+        print(f"  {w['label']:<20} {w['last']:>10.2f} 1m={w['chg_1m']:+.1%}  {w['note']}")
+    if not a.no_news:
+        print("\n== HEADLINES ==")
+        for h in fetch_headlines()[:15]:
+            print(f"  [{h['source']}] {h['title']}")
+
+
+def cmd_scan(a):
+    from .strategy.proposals import scan
+
+    def prog(p, msg):
+        print(f"  [{p:4.0%}] {msg}", file=sys.stderr)
+
+    df, m = scan(a.market, min_tt=a.min_tt, progress=prog)
+    print(f"\nMarket: {m.get('status')} - {m.get('advice', '')}")
+    print(f"Universe {m['universe']} | with history {m['with_history']} | liquid {m['liquid']} | proposals {len(df)}\n")
+    if df.empty:
+        print("No stocks pass the Trend Template right now.")
+        return
+    cols = ["symbol", "name", "action", "styles", "score", "rs", "close", "entry", "stop", "stop_pct",
+            "shares", "canslim", "shariah"]
+    show = df[cols].head(a.top).copy()
+    show["stop_pct"] = (show["stop_pct"] * 100).round(1)
+    show["name"] = show["name"].str.slice(0, 22)
+    print(show.to_string(index=False))
+    print("\nCAN SLIM letters: UPPER=pass, lower=fail, ·=no data. shariah: yes/no/? (remark only)")
+    if a.csv:
+        df.to_csv(a.csv, index=False)
+        print(f"saved {a.csv}")
+
+
+def cmd_btc(a):
+    from .strategy.proposals import bitcoin_signal
+
+    s = bitcoin_signal()
+    print(f"BTC: {s['signal']}")
+    for r in s["reasons"]:
+        print("  -", r)
+    if "entry" in s:
+        print(f"  close {s['close']:,.2f} | pivot {s['entry']:,.2f} | stop {s['stop']:,.2f}")
+
+
+def cmd_price(a):
+    p = _price(a.symbol)
+    print(f"{a.symbol}: {p:,.4f}" if p else f"{a.symbol}: no data")
+
+
+def _order(a, side: str, mode: str):
+    from .trading.paper import OrderRejected, PaperAccount
+
+    acct = PaperAccount()
+    price = a.price or _price(a.symbol)
+    if not price:
+        sys.exit("no price available - pass --price")
+    pv = acct.preview(a.symbol, side, a.qty, price, a.stop, mode)
+    print(f"\n  {mode.upper()} {side.upper()} {a.qty:g} {a.symbol} @ {price:,.4f} {pv['currency']}")
+    print(f"  value {pv['value']:,.2f}  fees {pv['fees']:,.2f}  stop {a.stop or '-'}  target {a.target or '-'}")
+    if pv["risk_if_stopped"]:
+        print(f"  risk if stopped: {pv['risk_if_stopped']:,.2f} {pv['currency']}")
+    for w in pv["risk"].warnings:
+        print(f"  ! {w}")
+    for e in pv["risk"].errors:
+        print(f"  x {e}")
+    if not pv["risk"].ok:
+        sys.exit(1)
+    if not a.yes and input("  Confirm? [y/N] ").strip().lower() != "y":
+        print("  cancelled")
+        return
+    try:
+        tid = acct.place(a.symbol, side, a.qty, price, a.stop, a.target, note=a.note or "", mode=mode, confirmed=True)
+        print(f"  recorded trade #{tid}")
+    except OrderRejected as e:
+        sys.exit(f"  rejected: {e}")
+
+
+def cmd_portfolio(a):
+    from .config import SETTINGS
+    from .trading.paper import PaperAccount
+
+    acct = PaperAccount()
+    for mode in ("paper", "manual"):
+        pos = acct.positions(mode)
+        pos = pos[pos["qty"] > 0]
+        if mode == "paper":
+            print("\n== PAPER CASH ==")
+            for cur in SETTINGS.capital:
+                print(f"  {cur}: {acct.cash(cur):,.2f}")
+        print(f"\n== {mode.upper()} POSITIONS ==")
+        if pos.empty:
+            print("  (none)")
+            continue
+        pos = pos.copy()
+        pos["last"] = [_price(s) for s in pos["symbol"]]
+        pos["pnl"] = (pos["last"] - pos["avg_cost"]) * pos["qty"]
+        pos["pnl_pct"] = (pos["last"] / pos["avg_cost"] - 1) * 100
+        print(pos[["symbol", "currency", "qty", "avg_cost", "last", "pnl", "pnl_pct", "stop", "target"]].round(2).to_string(index=False))
+        for _, r in pos.iterrows():
+            if r["stop"] and r["last"] and r["last"] <= r["stop"]:
+                print(f"  !! {r['symbol']} is at/below its stop ({r['stop']}) - sell rule triggered")
+
+
+def cmd_history(a):
+    from .trading.paper import PaperAccount
+
+    df = PaperAccount().trades()
+    print(df.to_string(index=False) if not df.empty else "(no trades yet)")
+    if a.csv:
+        df.to_csv(a.csv, index=False)
+
+
+def cmd_universe(a):
+    from .data.universe import load_universe, update_bursa, update_us
+
+    if a.update:
+        for name, fn in (("bursa", update_bursa), ("us", update_us)):
+            try:
+                print(f"{name}: {len(fn())} symbols saved")
+            except Exception as e:
+                print(f"{name}: update failed ({e}) - seed list will be used")
+    for m in ("bursa", "us"):
+        print(f"{m}: {len(load_universe(m))} symbols in universe")
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="tradebot", description="Manual-first proposal maker (Bursa / US / BTC)")
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    s = sub.add_parser("market", help="market direction + world situation")
+    s.add_argument("--no-news", action="store_true")
+    s.set_defaults(fn=cmd_market)
+
+    s = sub.add_parser("scan", help="screen a market for Minervini/O'Neil setups")
+    s.add_argument("market", choices=["bursa", "us"])
+    s.add_argument("--min-tt", type=int, default=8, help="minimum Trend Template criteria passed (default 8)")
+    s.add_argument("--top", type=int, default=25)
+    s.add_argument("--csv")
+    s.set_defaults(fn=cmd_scan)
+
+    sub.add_parser("btc", help="Bitcoin signal").set_defaults(fn=cmd_btc)
+
+    s = sub.add_parser("price")
+    s.add_argument("symbol")
+    s.set_defaults(fn=cmd_price)
+
+    for side in ("buy", "sell"):
+        s = sub.add_parser(side, help=f"paper {side}")
+        s.add_argument("symbol")
+        s.add_argument("qty", type=float)
+        s.add_argument("--price", type=float)
+        s.add_argument("--stop", type=float)
+        s.add_argument("--target", type=float)
+        s.add_argument("--note")
+        s.add_argument("-y", "--yes", action="store_true", help="skip confirmation prompt")
+        s.set_defaults(fn=lambda a, side=side: _order(a, side, "paper"))
+
+    s = sub.add_parser("log", help="record a REAL trade you made at your broker")
+    s.add_argument("side", choices=["buy", "sell"])
+    s.add_argument("symbol")
+    s.add_argument("qty", type=float)
+    s.add_argument("--price", type=float, required=True)
+    s.add_argument("--stop", type=float)
+    s.add_argument("--target", type=float)
+    s.add_argument("--note")
+    s.add_argument("-y", "--yes", action="store_true")
+    s.set_defaults(fn=lambda a: _order(a, a.side, "manual"))
+
+    sub.add_parser("portfolio").set_defaults(fn=cmd_portfolio)
+    s = sub.add_parser("history")
+    s.add_argument("--csv")
+    s.set_defaults(fn=cmd_history)
+    s = sub.add_parser("universe")
+    s.add_argument("--update", action="store_true")
+    s.set_defaults(fn=cmd_universe)
+    return p
+
+
+def main(argv=None):
+    a = build_parser().parse_args(argv)
+    a.fn(a)
+
+
+if __name__ == "__main__":
+    main()
