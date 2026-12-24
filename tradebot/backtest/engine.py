@@ -25,6 +25,7 @@ class Rules:
     market_filter: bool = True    # no new buys in a Correction, half size and half invested under pressure
     vcp_only: bool = False
     costs: bool = True
+    max_step: float = 0.0         # skip stocks where one Bursa price step is more than this share of the entry
 
 
 def bursa_cost(value: float) -> float:
@@ -53,6 +54,8 @@ def run(market: str, hist: dict[str, pd.DataFrame], proposals: pd.DataFrame, sta
     p = proposals[proposals["setup"]]
     if rules.vcp_only:
         p = p[p["vcp"]]
+    if rules.max_step:
+        p = p[[tick(e, market) / e <= rules.max_step for e in p["entry"]]]
     if rules.market_filter:
         p = p[p["status"] != "Correction"]
     by_day = {d: g.sort_values("score", ascending=False).to_dict("records") for d, g in p.groupby("day")}

@@ -115,6 +115,18 @@ The selection rules beat random picks, but the average trade (about +0.7%) is to
 and fees and slippage take most of the gain. Not tested: earnings (C and A in CAN SLIM), because free
 sources have no point-in-time history. Delisted stocks are missing, which flatters the result.
 
+**Improvements tried.** 31 variants were compared on 2016-2026, then three were checked once on 2005-2015, which
+had not been looked at before. Return a year with RM10,000, median of 12 runs with random tie-breaking:
+
+| | 2005-2015 (unseen) | 2016-2026 |
+|---|---|---|
+| Current rules | +8.5% | +0.3% |
+| Skip stocks whose price step is over 0.7% (`--max-step 0.7`) | +7.1% | +4.9% |
+| ...and sell under the 50-day average (`--exit ma50`) | +7.9% | +8.0% |
+| ...and also buy in a Correction (`--ignore-market`) | +10.8% | +23.3% (mostly 2020-21) |
+
+The KLCI rose 5.9% a year in 2005-2015 before dividends. No variant is proven better. Paper trade before relying on one.
+
 ## Known limitations
 - Scans use completed trading days only; today's bar is ignored until after the close.
 - Yahoo often blocks profile data, so CAN SLIM "I" (institutional ownership) may show no data.

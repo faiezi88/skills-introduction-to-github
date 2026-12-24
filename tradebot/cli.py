@@ -169,14 +169,15 @@ def cmd_backtest(a):
     since = (pd.Timestamp(a.start) - pd.DateOffset(months=18)).date().isoformat()  # averages need a run-up
     index = MARKETS["bursa"].index_symbol
     print("Downloading price histories (first run takes a few minutes)...", file=sys.stderr)
-    index_df = load([index], since)[index]
-    hist = split_at_errors(load(list(load_universe("bursa")["symbol"]), since))
+    index_df = load([index], since)[index].loc[:a.end]
+    hist = {s: d.loc[:a.end] for s, d in load(list(load_universe("bursa")["symbol"]), since).items()}
+    hist = split_at_errors({s: d for s, d in hist.items() if len(d)})
     print("Replaying the screener for every past day...", file=sys.stderr)
     r = replay("bursa", hist, index_df, a.start)
     if r["proposals"].empty:
         sys.exit("no proposals in this period")
     res = run("bursa", hist, r["proposals"], r["statuses"], r["days"], a.capital,
-              Rules(exit=a.exit, market_filter=not a.ignore_market))
+              Rules(exit=a.exit, market_filter=not a.ignore_market, max_step=a.max_step / 100))
     s = res["stats"]
     print(f"\n{r['days'][0].date()} to {r['days'][-1].date()}, RM{a.capital:,.0f}, after fees and slippage")
     print(f"  return {s['total']:+.1%} ({s['cagr']:+.1%} a year), worst fall {s['max_dd']:.1%}, "
@@ -259,7 +260,10 @@ def build_parser() -> argparse.ArgumentParser:
     s.set_defaults(fn=cmd_history)
     s = sub.add_parser("backtest", help="replay the Bursa rules on past prices")
     s.add_argument("--start", default="2016-01-01")
+    s.add_argument("--end")
     s.add_argument("--capital", type=float, default=10_000)
+    s.add_argument("--max-step", type=float, default=0,
+                   help="skip stocks where one price step costs more than this %% of the price, e.g. 0.7")
     s.add_argument("--exit", choices=["target", "ma50"], default="target",
                    help="target: sell at the stop or +20%%. ma50: stop, or a close under the 50-day average")
     s.add_argument("--ignore-market", action="store_true", help="also buy during a Correction")

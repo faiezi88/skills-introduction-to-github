@@ -123,3 +123,9 @@ def test_history_is_cut_at_impossible_moves_only():
     assert len(impossible_moves(full(frame([0.10, 0.10, 0.21, 0.21])))) == 0  # a real penny-stock jump
     split = bad.assign(Raw=[10, 10, 5, 5], SplitClose=5.0)  # recorded split
     assert len(impossible_moves(split)) == 0
+
+
+def test_max_step_skips_stocks_with_costly_price_steps():
+    rows = [(0.98, 0.99, 0.97, 0.98), (0.99, 1.02, 0.98, 1.01), (1.0, 1.01, 0.99, 1.0)]  # RM1.00: one step is 1%
+    assert trade(rows, Rules(max_step=0.007))["trades"].empty
+    assert len(trade(rows, Rules(max_step=0.011))["trades"]) == 1
