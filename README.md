@@ -73,6 +73,9 @@ python -m tradebot portfolio
 python -m tradebot history --csv journal.csv
 ```
 
+**Tracker app (daily, automatic)**: `python -m tradebot daily bursa --state DIR --out DIR` writes the update
+for the private web app in [`tracker/`](tracker/README.md), which records your trades and Buy/Watch/Skip decisions.
+
 **Offline demo** (synthetic data, no internet): set `TRADEBOT_DEMO=1`.
 
 Best time to scan: after Bursa closes (after 5pm MYT), and in the Malaysian morning after the US close.
@@ -86,10 +89,12 @@ tradebot/
   data/                  providers (Yahoo, ccxt/Luno, demo), cache, universes
   analysis/              indicators, trend_template, rs, vcp, canslim, market
   strategy/proposals.py  the proposal maker
+  daily.py               daily update for the tracker app
   trading/               risk checks, paper account + journal
   news/headlines.py      free RSS headlines
   cli.py                 command line
 app/dashboard.py         Streamlit UI
+tracker/                 private web app + daily run steps
 data/universe/           stock lists + Shariah overlay
 tests/                   pytest suite (runs offline)
 ```

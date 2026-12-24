@@ -10,6 +10,7 @@
   python -m tradebot log buy 1155.KL 100 --price 9.80 --stop 9.10   # record a real Bursa trade
   python -m tradebot portfolio
   python -m tradebot history
+  python -m tradebot daily bursa --state state --out out   # daily update for the tracker app
   python -m tradebot universe --update      # refresh Bursa + S&P 1500 lists
 """
 
@@ -171,6 +172,16 @@ def cmd_universe(a):
         print(f"{m}: {len(load_universe(m))} symbols in universe")
 
 
+def cmd_daily(a):
+    from .daily import build_update, load_state, summary, write_update
+
+    state = load_state(a.state)
+    docs = build_update(a.market, state)
+    manifest = write_update(docs, state, a.out)
+    print(summary(docs, a.market))
+    print(f"\n{len(docs)} documents ready: {manifest}")
+
+
 def cmd_shariah(a):
     from .data.shariah import import_pdf
 
@@ -228,6 +239,11 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("universe")
     s.add_argument("--update", action="store_true")
     s.set_defaults(fn=cmd_universe)
+    s = sub.add_parser("daily", help="scan one market and write the tracker app's daily update")
+    s.add_argument("market", choices=["bursa", "us"])
+    s.add_argument("--state", required=True, help="folder with the app's exported collections")
+    s.add_argument("--out", required=True, help="folder for the documents and manifest.json")
+    s.set_defaults(fn=cmd_daily)
     s = sub.add_parser("shariah", help="import the SC Shariah-compliant list (PDF)")
     s.add_argument("pdf")
     s.set_defaults(fn=cmd_shariah)

@@ -1,0 +1,348 @@
+"""Daily update for the private tracker app.
+
+Reads the trades and decisions exported from the app, scans one market, and writes JSON
+documents for the app plus a manifest that says where each one goes. It never places an order.
+
+  python -m tradebot daily bursa --state STATE_DIR --out OUT_DIR
+
+STATE_DIR holds one file per app collection (trades.json, decisions.json, settings.json,
+latest.json, stocks.json, days.json). Each is a list, or one object per line, of
+{"id", "data", "version"}. Missing files mean "nothing stored yet".
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import math
+from datetime import datetime, timezone
+from pathlib import Path
+
+import pandas as pd
+
+from .analysis.indicators import sma
+from .analysis.rs import rs_ratings
+from .analysis.trend_template import trend_template
+from .analysis.vcp import detect_vcp
+from .config import MARKETS, SETTINGS
+from .data.providers import get_provider
+from .data.universe import load_universe
+from .strategy.proposals import bitcoin_signal, market_overview, scan
+from .trading.paper import positions_from
+from .trading.risk import market_of
+
+log = logging.getLogger(__name__)
+
+COLLECTIONS = ("trades", "decisions", "settings", "latest", "stocks", "days")
+TOP_PROPOSALS = 40          # the app shows the best N; the full count is stored too
+CHART_BARS = 90
+BREAKOUT_VOLUME = 1.4       # O'Neil: volume at least 40% above average on a breakout
+BTC = SETTINGS.crypto_symbol
+
+
+# ---------------------------------------------------------------- state from the app
+def doc_id(symbol: str) -> str:
+    return symbol.replace("/", "-")
+
+
+def load_state(folder: Path) -> dict[str, dict[str, dict]]:
+    """{collection: {id: {"data":..., "version":...}}}. Fails loudly on a file it can't read,
+    because treating it as empty would drop the user's positions from the update."""
+    out: dict[str, dict[str, dict]] = {}
+    for name in COLLECTIONS:
+        p = Path(folder) / f"{name}.json"
+        docs = {}
+        if p.exists() and p.read_text().strip():
+            text = p.read_text()
+            try:
+                rows = json.loads(text)
+                if isinstance(rows, dict):
+                    rows = rows["docs"] if "docs" in rows else [rows]
+            except json.JSONDecodeError:
+                rows = [json.loads(line) for line in text.splitlines() if line.strip()]
+            for r in rows:
+                docs[r["id"]] = {"data": r["data"], "version": r.get("version")}
+        out[name] = docs
+    return out
+
+
+def trades_frame(state: dict) -> pd.DataFrame:
+    cols = ["id", "at", "symbol", "side", "qty", "price", "fees", "stop", "target", "mode"]
+    rows = [{**{c: None for c in cols}, **d["data"], "id": i} for i, d in state["trades"].items()]
+    df = pd.DataFrame(rows, columns=cols)
+    df["fees"] = pd.to_numeric(df["fees"]).fillna(0.0)
+    df["market"] = [market_of(s) for s in df["symbol"]]
+    df["currency"] = [MARKETS[m].currency for m in df["market"]]
+    return df.sort_values(["at", "id"]).reset_index(drop=True)
+
+
+def apply_settings(state: dict) -> None:
+    s = state["settings"].get("main", {}).get("data", {})
+    for cur, key in (("MYR", "capitalMYR"), ("USD", "capitalUSD")):
+        if s.get(key):
+            SETTINGS.capital[cur] = float(s[key])
+    if s.get("riskPct"):
+        SETTINGS.risk_per_trade = float(s["riskPct"]) / 100
+
+
+# ---------------------------------------------------------------- one stock's situation
+def _chart(df: pd.DataFrame) -> dict:
+    bars = df.tail(CHART_BARS)
+    return {"dates": [d.date().isoformat() for d in bars.index], "close": [float(x) for x in bars["Close"]]}
+
+
+def assess_stock(df: pd.DataFrame, rs: float | None, held: dict | None, decision: dict | None,
+                 crypto: bool = False) -> dict:
+    """Latest numbers, a level (act / look / ok / info) and plain sentences on what changed."""
+    c, v = df["Close"], df["Volume"]
+    close, prev = float(c.iloc[-1]), float(c.iloc[-2])
+    ma50, ma200 = float(sma(c, 50).iloc[-1]), float(sma(c, 200).iloc[-1])
+    prev50 = float(sma(c, 50).iloc[-2])
+    avg_vol = float(v.iloc[-51:-1].mean())
+    vol_ratio = float(v.iloc[-1]) / avg_vol if avg_vol else None
+    tt = trend_template(df, 99 if crypto else rs)
+    vcp = detect_vcp(df)
+    notes: list[tuple[str, str, str]] = []  # (level, headline, sentence)
+
+    if held:
+        stop, avg = held.get("stop"), held["avg_cost"]
+        gain = close / avg - 1
+        if stop and close <= stop:
+            notes.append(("act", "Stop hit", f"Closed at {close:g}, at or below your stop of {stop:g}. The rule is to sell."))
+        elif stop and close <= stop * 1.03:
+            notes.append(("look", "Near stop", f"Only {close / stop - 1:.1%} above your stop of {stop:g}."))
+        if not stop:
+            notes.append(("look", "No stop set", "Set a stop for this position before anything else."))
+        if gain >= 0.20:
+            notes.append(("look", "Up 20% or more", f"Up {gain:.0%} from your cost. O'Neil's rule is to consider taking some profit."))
+        if close < ma50 and prev >= prev50:
+            heavy = vol_ratio is not None and vol_ratio >= BREAKOUT_VOLUME
+            notes.append(("act" if heavy else "look", "Fell below 50-day average",
+                          "Closed below its 50-day average" + (" on heavy volume, a sell signal." if heavy else ".")))
+    elif decision:
+        entry, stop = decision.get("entry"), decision.get("stop")
+        if entry:
+            gap = close / entry - 1
+            if gap > 0.05:
+                notes.append(("info", "Extended", f"{gap:.0%} above the buy point of {entry:g}. Don't chase it."))
+            elif gap >= 0:
+                strong = vol_ratio is not None and vol_ratio >= BREAKOUT_VOLUME
+                notes.append(("act" if strong and decision["action"] == "watch" else "look", "Above buy point",
+                              f"Closed above the buy point of {entry:g} on "
+                              + (f"{vol_ratio:.1f}x normal volume." if vol_ratio else "unknown volume.")
+                              + ("" if strong else " Volume does not confirm the breakout.")))
+            elif gap >= -0.03:
+                notes.append(("look", "Near buy point", f"{-gap:.1%} below the buy point of {entry:g}."))
+            elif stop and close <= stop:
+                notes.append(("info", "Setup failed", f"Fell to {close:g}, below the planned stop of {stop:g}."))
+    if not notes:
+        if close > ma50 > ma200:
+            notes.append(("ok", "Uptrend intact", "Above its 50-day and 200-day averages."))
+        elif close < ma200:
+            notes.append(("info", "Downtrend", "Below its 200-day average."))
+        else:
+            notes.append(("info", "Mixed trend", "Between its key averages or losing its uptrend."))
+    order = {"act": 0, "look": 1, "ok": 2, "info": 3}
+    notes.sort(key=lambda n: order[n[0]])
+    return {
+        "close": close, "prevClose": prev, "change": close / prev - 1,
+        "asOf": df.index[-1].date().isoformat(),
+        "ma50": ma50, "ma200": ma200, "volRatio": vol_ratio, "rs": None if crypto else rs,
+        "trendPassed": tt["passed"] - (1 if crypto and tt["passed"] else 0), "trendTotal": 7 if crypto else 8,
+        "pivot": vcp["pivot"], "vcp": vcp["is_vcp"],
+        "level": notes[0][0], "headline": notes[0][1], "notes": [n[2] for n in notes],
+        "chart": _chart(df),
+    }
+
+
+# ---------------------------------------------------------------- bitcoin
+def luno_last() -> float | None:
+    """Last BTC/MYR trade from Luno's public ticker (real time, no key)."""
+    import requests
+
+    if SETTINGS.demo:
+        return None
+    try:
+        r = requests.get("https://api.luno.com/api/1/ticker", params={"pair": "XBTMYR"}, timeout=20)
+        r.raise_for_status()
+        return float(r.json()["last_trade"])
+    except Exception as e:
+        log.warning("Luno ticker failed: %s", e)
+        return None
+
+
+def btc_history() -> tuple[pd.DataFrame, str, str]:
+    """(daily bars, currency, source). Luno's candles need a key, so the free daily bars are
+    Yahoo's BTC-USD, scaled so the last close equals the current ringgit price."""
+    if SETTINGS.demo:
+        return get_provider("crypto").history(BTC), "MYR", "demo data"
+    df = get_provider("stock").history("BTC-USD")
+    if df.empty:
+        return df, "MYR", "no Bitcoin price"
+    last, source = luno_last(), "Luno price now; past days are Yahoo BTC-USD converted at today's rate"
+    if last is None:   # never mix dollars into ringgit positions: convert, or show no price
+        rate = get_provider("stock").history("MYR=X", period="6mo")
+        if rate.empty:
+            return df.iloc[:0], "MYR", "no Bitcoin price in ringgit"
+        last, source = float(df["Close"].iloc[-1] * rate["Close"].iloc[-1]), "Yahoo BTC-USD converted to ringgit, delayed"
+    k = last / float(df["Close"].iloc[-1])
+    df = df.copy()
+    df[["Open", "High", "Low", "Close"]] *= k
+    return df, "MYR", source
+
+
+# ---------------------------------------------------------------- the update
+def _clean(x):
+    """JSON-safe: no NaN, numpy scalars or timestamps."""
+    if isinstance(x, dict):
+        return {str(k): _clean(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [_clean(v) for v in x]
+    if hasattr(x, "item"):
+        x = x.item()
+    if isinstance(x, float):
+        return round(x, 6) if math.isfinite(x) else None
+    if isinstance(x, (pd.Timestamp, datetime)):
+        return x.isoformat()
+    return x
+
+
+def tracked(state: dict) -> dict[str, dict]:
+    """Every symbol you ever decided on or traded: {symbol: {"decision", "paper", "manual"}}."""
+    out: dict[str, dict] = {}
+    for d in sorted((d["data"] for d in state["decisions"].values()), key=lambda d: d.get("at", "")):
+        out.setdefault(d["symbol"], {})["decision"] = d
+    df = trades_frame(state)
+    for s in df["symbol"].unique():
+        out.setdefault(s, {})
+    for mode in ("paper", "manual"):
+        pos = positions_from(df[df["mode"] == mode])
+        for _, p in pos[pos["qty"] > 1e-9].iterrows():
+            out[p["symbol"]][mode] = {k: (None if pd.isna(p[k]) else float(p[k])) for k in ("qty", "avg_cost", "stop", "target")}
+    return out
+
+
+def _stock_docs(follow: dict, frames: dict, rs: dict, names: dict, now: str, source: str,
+                currency: dict | None = None) -> dict[str, dict]:
+    docs = {}
+    for s, t in follow.items():
+        base = {"symbol": s, "name": names.get(s, s), "market": market_of(s), "updatedAt": now, "source": source,
+                "currency": (currency or {}).get(s, MARKETS[market_of(s)].currency)}
+        df = frames.get(s)
+        if df is None or len(df) < 60:
+            docs[doc_id(s)] = {**base, "level": "look", "headline": "No price data",
+                               "notes": ["The free price source returned nothing usable for this stock today."]}
+            continue
+        # A real position matters more than a paper one when both are open.
+        docs[doc_id(s)] = {**base, **assess_stock(df, rs.get(s), t.get("manual") or t.get("paper"),
+                                                 t.get("decision"), crypto=market_of(s) == "crypto")}
+    return docs
+
+
+def build_update(market: str, state: dict, now: datetime | None = None) -> dict[str, dict]:
+    """{document path: document} for one market's run."""
+    from .news.headlines import fetch_headlines
+
+    apply_settings(state)
+    now = (now or datetime.now(timezone.utc)).isoformat(timespec="seconds")
+    source = "Demo data, not real prices" if SETTINGS.demo else "Yahoo Finance daily closes (real, delayed)"
+    follow = tracked(state)
+
+    props, status = scan(market)
+    as_of = status.get("as_of")
+    if not as_of:
+        raise RuntimeError(f"no {market} price histories came back; nothing written")
+    uni = load_universe(market)
+    names = dict(zip(uni["symbol"], uni["name"]))
+    provider = get_provider("stock")
+    frames = provider.bulk_history(list(uni["symbol"]))   # same request as scan(), served from the cache
+    rs = rs_ratings({s: d for s, d in frames.items() if len(d) >= 130})
+    mine = {s: t for s, t in follow.items() if market_of(s) == market}
+    for s in mine:
+        if s not in frames:
+            frames[s] = provider.history(s)
+
+    rows = props.head(TOP_PROPOSALS).to_dict("records")
+    before = state["latest"].get(market, {}).get("data", {})
+    same_session = before.get("asOf") == as_of
+    if same_session:   # a re-run, or a holiday: keep the previous comparison
+        old_new = {p["symbol"] for p in before.get("proposals", []) if p.get("isNew")}
+        old_all = {p["symbol"] for p in before.get("proposals", [])}
+        for r in rows:
+            r["isNew"] = r["symbol"] in old_new or r["symbol"] not in old_all
+        dropped = before.get("dropped", [])
+    else:
+        old_all = {p["symbol"] for p in before.get("proposals", [])}
+        for r in rows:
+            r["isNew"] = bool(before) and r["symbol"] not in old_all
+        dropped = sorted(old_all - set(props["symbol"] if len(props) else []))
+
+    docs = {f"latest/{market}": {
+        "asOf": as_of, "updatedAt": now, "source": source, "demo": SETTINGS.demo,
+        "universe": status["universe"], "liquid": status["liquid"], "found": len(props),
+        "proposals": rows, "dropped": dropped, "newSession": not same_session,
+    }}
+    docs[f"days/{as_of}-{market}"] = {
+        "date": as_of, "market": market, "status": status.get("status"), "found": len(props),
+        "proposals": [{k: r[k] for k in ("symbol", "name", "action", "score", "close", "entry", "stop")} for r in rows],
+    }
+
+    btc_df, cur, btc_source = btc_history()
+    ov = market_overview()
+    docs["latest/overview"] = {
+        "updatedAt": now, "source": source, "demo": SETTINGS.demo, "markets": ov["markets"], "world": ov["world"],
+        "charts": {k: _chart(provider.history(MARKETS[k].index_symbol)) for k in ("bursa", "us")} | {"crypto": _chart(btc_df)},
+        "headlines": [{k: h[k] for k in ("title", "link", "source", "published")} for h in fetch_headlines()[:12]],
+    }
+
+    btc = bitcoin_signal()
+    if "entry" in btc and len(btc_df):
+        k = float(btc_df["Close"].iloc[-1]) / btc["close"]
+        btc.update({f: btc[f] * k for f in ("close", "entry", "stop")})
+    docs["latest/btc"] = {**btc, "symbol": BTC, "currency": cur, "source": btc_source, "updatedAt": now}
+
+    for path, d in _stock_docs(mine, frames, rs, names, now, source).items():
+        docs[f"stocks/{path}"] = d
+    coins = {s: t for s, t in follow.items() if market_of(s) == "crypto"}
+    for path, d in _stock_docs(coins, {s: btc_df for s in coins}, {}, {s: "Bitcoin" for s in coins}, now,
+                               btc_source, {s: cur for s in coins}).items():
+        docs[f"stocks/{path}"] = d
+    return {p: _clean(d) for p, d in docs.items()}
+
+
+def write_update(docs: dict[str, dict], state: dict, out: Path) -> Path:
+    """Write each document and a manifest ready for the app's database (path, file, version)."""
+    out = Path(out).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    files = []
+    for path, doc in docs.items():
+        col, i = path.split("/")
+        f = out / f"{col}__{i}.json"
+        f.write_text(json.dumps(doc, ensure_ascii=False, allow_nan=False))
+        entry = {"op": "set", "path": path, "file_path": str(f)}
+        version = state[col].get(i, {}).get("version")
+        if version:
+            entry["ifVersion"] = version
+        files.append(entry)
+    manifest = out / "manifest.json"
+    manifest.write_text(json.dumps(files, indent=1))
+    return manifest
+
+
+def summary(docs: dict[str, dict], market: str) -> str:
+    """Short text of what needs attention, for the daily message."""
+    d = docs[f"latest/{market}"]
+    m = docs["latest/overview"]["markets"].get(market, {})
+    lines = [f"{MARKETS[market].name}: {m.get('status') or 'no market status'}; data as of close {d['asOf']} ({d['source']})"]
+    if not d["newSession"]:
+        lines.append("No new trading session since the last update.")
+    new = [p["symbol"] for p in d["proposals"] if p["isNew"]]
+    lines.append(f"{d['found']} proposals, {len(new)} new" + (f": {', '.join(new[:10])}" if new else ""))
+    buys = [p["symbol"] for p in d["proposals"] if p["action"] == "BUY SETUP"]
+    if buys:
+        lines.append("Buy setups: " + ", ".join(buys[:10]))
+    lines.append(f"Bitcoin: {docs['latest/btc']['signal']}")
+    for p, s in docs.items():
+        if p.startswith("stocks/") and s["level"] in ("act", "look"):
+            lines.append(f"{'ACT' if s['level'] == 'act' else 'LOOK'} {s['symbol']} {s['name']}: {' '.join(s['notes'])}")
+    return "\n".join(lines)
