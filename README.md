@@ -73,6 +73,13 @@ python -m tradebot portfolio
 python -m tradebot history --csv journal.csv
 ```
 
+**Backtest** (Bursa only)
+```bash
+python -m tradebot backtest --start 2016-01-01 --capital 10000 --csv trades.csv
+```
+Replays the live screener for each past day and trades its BUY SETUPs with Moomoo MY fees and one price
+step of slippage. See "Backtest result" below.
+
 **Offline demo** (synthetic data, no internet): set `TRADEBOT_DEMO=1`.
 
 Best time to scan: after Bursa closes (after 5pm MYT), and in the Malaysian morning after the US close.
@@ -86,6 +93,7 @@ tradebot/
   data/                  providers (Yahoo, ccxt/Luno, demo), cache, universes
   analysis/              indicators, trend_template, rs, vcp, canslim, market
   strategy/proposals.py  the proposal maker
+  backtest/              replays the proposal maker on past prices
   trading/               risk checks, paper account + journal
   news/headlines.py      free RSS headlines
   cli.py                 command line
@@ -93,6 +101,19 @@ app/dashboard.py         Streamlit UI
 data/universe/           stock lists + Shariah overlay
 tests/                   pytest suite (runs offline)
 ```
+
+## Backtest result (Bursa, January 2016 to 24 December 2026)
+
+| | Return a year | Worst fall |
+|---|---|---|
+| Bot rules, RM10,000 | +2.8% | -35% |
+| Bot rules, RM100,000 | +3.8% | -38% |
+| Random liquid stocks, same entries and exits, RM100,000 (average of 20 runs) | -1.8% | -36% |
+| KLCI ETF (0820EA) with dividends | +1.8% | -29% |
+
+The selection rules beat random picks, but the average trade (about +0.7%) is too small to tell apart from luck,
+and fees and slippage take most of the gain. Not tested: earnings (C and A in CAN SLIM), because free
+sources have no point-in-time history. Delisted stocks are missing, which flatters the result.
 
 ## Known limitations
 - Scans use completed trading days only; today's bar is ignored until after the close.
@@ -103,7 +124,7 @@ tests/                   pytest suite (runs offline)
 ## Roadmap
 - **Phase 2**: AI "world situation" summary of headlines (Claude API, optional), Telegram alerts
   (pivot breakouts, stop hits), sell-rule monitor.
-- **Phase 3**: backtesting the screener on past data (win rate, drawdown, expectancy).
+- **Phase 3**: Bursa backtest done; improve the rules on older data and confirm on unseen years.
 - **Phase 4** (optional): broker connections: Alpaca paper (US), Luno (BTC), with kill switch & loss limits.
 
 Run tests: `pytest -q`

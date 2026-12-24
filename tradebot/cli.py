@@ -10,6 +10,7 @@
   python -m tradebot log buy 1155.KL 100 --price 9.80 --stop 9.10   # record a real Bursa trade
   python -m tradebot portfolio
   python -m tradebot history
+  python -m tradebot backtest --start 2016-01-01   # would the Bursa rules have made money?
   python -m tradebot universe --update      # refresh Bursa + S&P 1500 lists
 """
 
@@ -158,6 +159,37 @@ def cmd_history(a):
         df.to_csv(a.csv, index=False)
 
 
+def cmd_backtest(a):
+    from .backtest.data import load, split_at_errors
+    from .backtest.engine import Rules, run
+    from .backtest.signals import replay
+    from .config import MARKETS
+    from .data.universe import load_universe
+
+    since = (pd.Timestamp(a.start) - pd.DateOffset(months=18)).date().isoformat()  # averages need a run-up
+    index = MARKETS["bursa"].index_symbol
+    print("Downloading price histories (first run takes a few minutes)...", file=sys.stderr)
+    index_df = load([index], since)[index]
+    hist = split_at_errors(load(list(load_universe("bursa")["symbol"]), since))
+    print("Replaying the screener for every past day...", file=sys.stderr)
+    r = replay("bursa", hist, index_df, a.start)
+    if r["proposals"].empty:
+        sys.exit("no proposals in this period")
+    res = run("bursa", hist, r["proposals"], r["statuses"], r["days"], a.capital,
+              Rules(exit=a.exit, market_filter=not a.ignore_market))
+    s = res["stats"]
+    print(f"\n{r['days'][0].date()} to {r['days'][-1].date()}, RM{a.capital:,.0f}, after fees and slippage")
+    print(f"  return {s['total']:+.1%} ({s['cagr']:+.1%} a year), worst fall {s['max_dd']:.1%}, "
+          f"average {s['invested']:.0%} invested")
+    if s["trades"]:
+        print(f"  {s['trades']} trades, {s['win_rate']:.0%} won, average win {s['avg_win']:+.1%}, "
+              f"average loss {s['avg_loss']:+.1%}, average trade {s['avg_trade']:+.2%}")
+    print("Only stocks still listed today are included, so real results would probably have been worse.")
+    if a.csv:
+        res["trades"].to_csv(a.csv, index=False)
+        print(f"saved {a.csv}")
+
+
 def cmd_universe(a):
     from .data.universe import load_universe, update_bursa, update_us
 
@@ -225,6 +257,15 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("history")
     s.add_argument("--csv")
     s.set_defaults(fn=cmd_history)
+    s = sub.add_parser("backtest", help="replay the Bursa rules on past prices")
+    s.add_argument("--start", default="2016-01-01")
+    s.add_argument("--capital", type=float, default=10_000)
+    s.add_argument("--exit", choices=["target", "ma50"], default="target",
+                   help="target: sell at the stop or +20%%. ma50: stop, or a close under the 50-day average")
+    s.add_argument("--ignore-market", action="store_true", help="also buy during a Correction")
+    s.add_argument("--csv", help="save the trade list")
+    s.set_defaults(fn=cmd_backtest)
+
     s = sub.add_parser("universe")
     s.add_argument("--update", action="store_true")
     s.set_defaults(fn=cmd_universe)
