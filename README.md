@@ -95,10 +95,10 @@ tests/                   pytest suite (runs offline)
 ```
 
 ## Known limitations
-- Free Bursa data is delayed and sometimes incomplete; Bursa CAN SLIM relies mostly on
-  technical letters (N, S, L, M) because free earnings data is patchy.
+- Scans use completed trading days only; today's bar is ignored until after the close.
+- Yahoo often blocks profile data, so CAN SLIM "I" (institutional ownership) may show no data.
 - The VCP detector is a heuristic. Always confirm on the chart.
-- The Shariah list must be updated manually from the SC list (twice a year). See `data/universe/README.md`.
+- The Shariah list must be re-imported from the SC PDF twice a year (`python -m tradebot shariah list.pdf`). See `data/universe/README.md`.
 
 ## Roadmap
 - **Phase 2**: AI "world situation" summary of headlines (Claude API, optional), Telegram alerts

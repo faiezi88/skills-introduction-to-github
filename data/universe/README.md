@@ -9,10 +9,18 @@
 | `shariah_bursa.csv` | **Shariah remark** overlay: `symbol,shariah,source` where shariah is `yes`/`no`. |
 
 ## Updating the Shariah list
-The Securities Commission (SC) publishes the official *List of Shariah-compliant Securities*
-twice a year (late May and late November). Add/replace rows in `shariah_bursa.csv`
-(`symbol` uses the Yahoo format, e.g. `5347.KL`). Stocks not in the file show **"?"**
-(unknown); the bot only *remarks* on Shariah status, it never filters on it unless you ask.
+The Securities Commission (SC) publishes the official list twice a year (last Friday of May and
+November) at https://www.sc.com.my under "List of Shariah-Compliant Securities". Download the PDF, then:
 
-The seed file only contains clear-cut cases (conventional banks, gaming). Everything else
-must come from the official SC list.
+```bash
+python -m tradebot shariah path/to/list.pdf
+```
+
+The import is saved only if the number of codes equals the total printed in the PDF.
+Current file: **27 November 2026** edition (914 securities).
+
+- `yes`: on the SC list
+- `no`: not on the SC list
+- `?`: REITs and trusts, which the SC lists separately. Check those by hand.
+
+It is a remark only; the bot never filters on it unless you ask.

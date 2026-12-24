@@ -6,6 +6,8 @@ Nothing here places orders. It produces suggestions; you decide.
 from __future__ import annotations
 
 import logging
+import math
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, asdict, field
 
 import pandas as pd
@@ -87,6 +89,15 @@ def size_position(entry: float, stop: float, capital: float, lot: int, exposure:
     return shares, shares * per_share
 
 
+def round_tick(price: float, market: str, up: bool) -> float:
+    """Round to a price you can actually order (Bursa bid sizes; 1 cent in the US)."""
+    tick = 0.01
+    if market == "bursa":
+        tick = next(t for lim, t in ((1, 0.005), (10, 0.01), (100, 0.02), (float("inf"), 0.10)) if price < lim)
+    n = round(price / tick, 6)
+    return round((math.ceil(n) if up else math.floor(n)) * tick, 4)
+
+
 # ----------------------------------------------------------------- screener
 def build_proposal(market: str, symbol: str, name: str, shariah: str, df: pd.DataFrame,
                    rs: float | None, market_status: dict | None, fundamentals: dict | None,
@@ -112,6 +123,8 @@ def build_proposal(market: str, symbol: str, name: str, shariah: str, df: pd.Dat
     stop = max(structural_stop, entry * (1 - SETTINGS.max_stop_pct))
     if stop >= entry:
         stop = entry * (1 - SETTINGS.max_stop_pct)
+    entry = round_tick(entry, market, up=True)
+    stop = round_tick(max(stop, entry * (1 - SETTINGS.max_stop_pct)), market, up=True)  # up: never exceed the max loss
     stop_pct = 1 - stop / entry
 
     styles = []
@@ -153,7 +166,7 @@ def build_proposal(market: str, symbol: str, name: str, shariah: str, df: pd.Dat
     return Proposal(
         market=market, symbol=symbol, name=name, action=action, styles=", ".join(styles),
         score=round(score, 1), close=round(close, 4), entry=round(entry, 4), stop=round(stop, 4),
-        stop_pct=round(stop_pct, 4), target=round(entry * 1.20, 4), shares=shares,
+        stop_pct=round(stop_pct, 4), target=round_tick(entry * 1.20, market, up=False), shares=shares,
         position_value=round(shares * entry, 2), risk_amount=round(risk_amt, 2), rs=rs,
         tt_passed=tt["passed"], vcp=vcp["is_vcp"], contractions=depths, canslim=letters,
         shariah=shariah, currency=spec.currency, reasons=reasons,
@@ -179,6 +192,10 @@ def scan(market: str, min_tt: int = 8, max_fundamentals: int = 40,
         progress(0.1, f"Downloading {len(uni)} price histories")
     hist = provider.bulk_history(list(uni["symbol"]))
     hist = {s: df for s, df in hist.items() if len(df) >= 130}
+    if hist:  # drop suspended/delisted stocks that stopped trading
+        newest = max(df.index[-1] for df in hist.values())
+        hist = {s: df for s, df in hist.items() if (newest - df.index[-1]).days <= 7}
+        m_status["as_of"] = newest.date().isoformat()
     rs = rs_ratings(hist)  # ranked against the WHOLE universe
 
     liquid = {s: df for s, df in hist.items()
@@ -189,9 +206,13 @@ def scan(market: str, min_tt: int = 8, max_fundamentals: int = 40,
     pre = [(s, df) for s, df in liquid.items() if trend_template(df, rs.get(s))["passed"] >= min_tt]
     pre.sort(key=lambda x: rs.get(x[0], 0), reverse=True)
 
+    top = [s for s, _ in pre[:max_fundamentals]]
+    with ThreadPoolExecutor(max_workers=4) as ex:
+        funds = dict(zip(top, ex.map(provider.fundamentals, top)))
+
     rows = []
     for i, (s, df) in enumerate(pre):
-        fund = provider.fundamentals(s) if i < max_fundamentals else {}
+        fund = funds.get(s, {})
         if progress:
             progress(0.5 + 0.5 * (i + 1) / max(len(pre), 1), f"Analysing {s}")
         p = build_proposal(market, s, names.get(s) or (fund or {}).get("name") or s, shariah.get(s, "?"),

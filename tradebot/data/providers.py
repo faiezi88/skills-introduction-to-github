@@ -20,7 +20,27 @@ from .cache import cached
 
 log = logging.getLogger(__name__)
 OHLCV = ["Open", "High", "Low", "Close", "Volume"]
-DAY = 60 * 60 * 6  # refresh daily data every 6h
+
+
+def last_close(symbol: str, now: pd.Timestamp | None = None) -> pd.Timestamp:
+    """When the most recent full session ended (plus Yahoo's delay). Holidays are treated as weekdays."""
+    bursa = symbol.endswith(".KL") or symbol == "^KLSE"
+    tz, close = ("Asia/Kuala_Lumpur", "17:20") if bursa else ("America/New_York", "16:20")
+    now = (now or pd.Timestamp.now(tz="UTC")).tz_convert(tz)
+    t = pd.Timestamp(f"{now.date()} {close}", tz=tz)
+    while t > now or t.weekday() >= 5:
+        t = pd.Timestamp(f"{(t - pd.Timedelta(days=1)).date()} {close}", tz=tz)
+    return t
+
+
+def _age_limit(symbol: str) -> float:
+    """Cached daily data is fresh only if it was saved after the last close."""
+    return (pd.Timestamp.now(tz="UTC") - last_close(symbol)).total_seconds()
+
+
+def drop_unfinished(df: pd.DataFrame, symbol: str, now: pd.Timestamp | None = None) -> pd.DataFrame:
+    """Remove today's bar while the market is open: its partial volume fakes a 'dry-up'."""
+    return df[df.index.normalize() <= pd.Timestamp(last_close(symbol, now).date())]
 
 
 def _clean(df: pd.DataFrame) -> pd.DataFrame:
@@ -33,16 +53,32 @@ def _clean(df: pd.DataFrame) -> pd.DataFrame:
     return df.sort_index()
 
 
+def _rows(get) -> tuple[pd.Series | None, pd.Series | None]:
+    """(EPS, net income) from a Yahoo income statement, oldest first."""
+    try:
+        st = get()
+    except Exception:
+        return None, None
+
+    def row(name):
+        r = st.loc[name].dropna().sort_index().astype(float) if st is not None and name in st.index else None
+        return r if r is not None and len(r) else None
+
+    return row("Diluted EPS"), row("Net Income")
+
+
 class YahooProvider:
+    _info_blocked = False
+
     def history(self, symbol: str, period: str | None = None) -> pd.DataFrame:
         import yfinance as yf
 
         period = period or SETTINGS.history_period
 
         def fetch():
-            return _clean(yf.Ticker(symbol).history(period=period, auto_adjust=True))
+            return drop_unfinished(_clean(yf.Ticker(symbol).history(period=period, auto_adjust=True)), symbol)
 
-        return cached(f"hist:{symbol}:{period}", DAY, fetch)
+        return cached(f"hist:{symbol}:{period}", _age_limit(symbol), fetch)
 
     def bulk_history(self, symbols: list[str], period: str | None = None,
                      chunk: int = 150) -> dict[str, pd.DataFrame]:
@@ -61,18 +97,20 @@ class YahooProvider:
                 for s in part:
                     try:
                         sub = raw[s] if isinstance(raw.columns, pd.MultiIndex) else raw
-                        df = _clean(sub)
+                        df = drop_unfinished(_clean(sub), s)
                         if not df.empty:
                             res[s] = df
                     except (KeyError, ValueError):
                         continue
                 return res
 
-            out.update(cached(f"bulk:{','.join(part)}:{period}", DAY, fetch) or {})
+            out.update(cached(f"bulk:{','.join(part)}:{period}", _age_limit(part[0]), fetch) or {})
         return out
 
     def quote(self, symbol: str) -> float | None:
-        df = self.history(symbol, period="5d")
+        import yfinance as yf
+
+        df = cached(f"quote:{symbol}", 60 * 5, lambda: _clean(yf.Ticker(symbol).history(period="5d")))
         return float(df["Close"].iloc[-1]) if not df.empty else None
 
     def fundamentals(self, symbol: str) -> dict:
@@ -81,28 +119,18 @@ class YahooProvider:
 
         def fetch():
             t = yf.Ticker(symbol)
+            q_eps, q_net = _rows(lambda: t.quarterly_income_stmt)
+            a_eps, a_net = _rows(lambda: t.income_stmt)
             info = {}
-            try:
-                info = t.info or {}
-            except Exception:
-                pass
-            q_eps = a_eps = None
-            try:
-                qi = t.quarterly_income_stmt
-                if qi is not None and "Diluted EPS" in qi.index:
-                    q_eps = qi.loc["Diluted EPS"].dropna().sort_index()
-                elif qi is not None and "Net Income" in qi.index:
-                    q_eps = qi.loc["Net Income"].dropna().sort_index()
-            except Exception:
-                pass
-            try:
-                ai = t.income_stmt
-                if ai is not None and "Diluted EPS" in ai.index:
-                    a_eps = ai.loc["Diluted EPS"].dropna().sort_index()
-                elif ai is not None and "Net Income" in ai.index:
-                    a_eps = ai.loc["Net Income"].dropna().sort_index()
-            except Exception:
-                pass
+            if not YahooProvider._info_blocked:
+                try:
+                    info = t.info or {}
+                except Exception:
+                    pass
+                # Yahoo often refuses profile data (HTTP 401/429); don't retry it for every stock.
+                YahooProvider._info_blocked = not info.get("marketCap")
+            if q_eps is None and q_net is None and not info:
+                raise RuntimeError("no fundamentals returned")  # don't cache an empty answer
             return {
                 "name": info.get("shortName") or info.get("longName"),
                 "sector": info.get("sector"),
@@ -114,7 +142,8 @@ class YahooProvider:
                 "pe": info.get("trailingPE"),
                 "div_yield": info.get("dividendYield"),
                 "q_eps": q_eps,
-                "a_eps": a_eps,
+                "q_net": q_net,
+                "a_eps": a_eps if a_eps is not None and len(a_eps) >= 3 else a_net,
             }
 
         try:

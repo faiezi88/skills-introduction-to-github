@@ -61,7 +61,8 @@ def cmd_scan(a):
         print(f"  [{p:4.0%}] {msg}", file=sys.stderr)
 
     df, m = scan(a.market, min_tt=a.min_tt, progress=prog)
-    print(f"\nMarket: {m.get('status')} - {m.get('advice', '')}")
+    print(f"\nData as of close: {m.get('as_of', '?')}")
+    print(f"Market: {m.get('status')} - {m.get('advice', '')}")
     print(f"Universe {m['universe']} | with history {m['with_history']} | liquid {m['liquid']} | proposals {len(df)}\n")
     if df.empty:
         print("No stocks pass the Trend Template right now.")
@@ -170,6 +171,13 @@ def cmd_universe(a):
         print(f"{m}: {len(load_universe(m))} symbols in universe")
 
 
+def cmd_shariah(a):
+    from .data.shariah import import_pdf
+
+    r = import_pdf(a.pdf)
+    print(f"saved {r['count']} Shariah-compliant securities (SC list, {r['edition']})")
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="tradebot", description="Manual-first proposal maker (Bursa / US / BTC)")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -220,6 +228,9 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("universe")
     s.add_argument("--update", action="store_true")
     s.set_defaults(fn=cmd_universe)
+    s = sub.add_parser("shariah", help="import the SC Shariah-compliant list (PDF)")
+    s.add_argument("pdf")
+    s.set_defaults(fn=cmd_shariah)
     return p
 
 
