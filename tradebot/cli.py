@@ -5,6 +5,8 @@
   python -m tradebot scan us --min-tt 7     # include "almost" Stage-2 stocks
   python -m tradebot btc                    # Bitcoin signal
   python -m tradebot price 1155.KL
+  python -m tradebot check-us               # compare all US prices: Yahoo vs Alpaca
+  python -m tradebot earnings AAPL          # official quarterly earnings (SEC)
   python -m tradebot buy AAPL 10 --price 230 --stop 213
   python -m tradebot sell AAPL 10 --price 250
   python -m tradebot log buy 1155.KL 100 --price 9.80 --stop 9.10   # record a real Bursa trade
@@ -63,6 +65,8 @@ def cmd_scan(a):
     df, m = scan(a.market, min_tt=a.min_tt, progress=prog)
     print(f"\nData as of close: {m.get('as_of', '?')}")
     print(f"Market: {m.get('status')} - {m.get('advice', '')}")
+    if a.market == "us":
+        print(f"Prices: {m['price_source']}")
     print(f"Universe {m['universe']} | with history {m['with_history']} | liquid {m['liquid']} | proposals {len(df)}\n")
     if df.empty:
         print("No stocks pass the Trend Template right now.")
@@ -73,6 +77,8 @@ def cmd_scan(a):
     show["stop_pct"] = (show["stop_pct"] * 100).round(1)
     show["name"] = show["name"].str.slice(0, 22)
     print(show.to_string(index=False))
+    for _, r in df[df["price_check"].str.startswith("differs")].iterrows():
+        print(f"  ! check the price of {r['symbol']}: Yahoo vs Alpaca {r['price_check']}")
     print("\nCAN SLIM letters: UPPER=pass, lower=fail, ·=no data. shariah: yes/no/? (remark only)")
     if a.csv:
         df.to_csv(a.csv, index=False)
@@ -93,6 +99,37 @@ def cmd_btc(a):
 def cmd_price(a):
     p = _price(a.symbol)
     print(f"{a.symbol}: {p:,.4f}" if p else f"{a.symbol}: no data")
+
+
+def cmd_check_us(a):
+    from .data.alpaca import get_alpaca
+    from .data.providers import get_provider
+    from .data.universe import load_universe
+    from .strategy.proposals import check_prices
+
+    if get_alpaca() is None:
+        sys.exit("Alpaca is not set up: put ALPACA_API_KEY_ID and ALPACA_API_SECRET_KEY in .env")
+    symbols = [s.upper() for s in a.symbols] or list(load_universe("us")["symbol"])
+    verdicts, summary = check_prices(get_provider().bulk_history(symbols))
+    for s, v in sorted(verdicts.items()):
+        if v != "ok":
+            print(f"  {s:<8} {v}")
+    print(summary)
+
+
+def cmd_earnings(a):
+    from .config import SETTINGS
+    from .data.sec import SecClient
+
+    if not SETTINGS.sec_contact:
+        sys.exit("SEC data is not set up: put a contact email in SEC_CONTACT in .env")
+    e = SecClient(SETTINGS.sec_contact).earnings(a.symbol, a.as_of)
+    if not e:
+        sys.exit(f"{a.symbol}: no SEC reports found")
+    print(f"{a.symbol.upper()} from SEC reports" + (f" filed before {a.as_of}" if a.as_of else ""))
+    for key, label in (("q_eps", "Quarterly EPS"), ("q_net", "Quarterly net income"), ("a_eps", "Annual EPS")):
+        if e[key] is not None:
+            print(f"\n{label}\n{e[key].tail(8).to_string()}")
 
 
 def _order(a, side: str, mode: str):
@@ -198,6 +235,14 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("price")
     s.add_argument("symbol")
     s.set_defaults(fn=cmd_price)
+
+    s = sub.add_parser("check-us", help="compare Yahoo's US prices with Alpaca's")
+    s.add_argument("symbols", nargs="*", help="default: the whole US list")
+    s.set_defaults(fn=cmd_check_us)
+    s = sub.add_parser("earnings", help="official US earnings from the SEC")
+    s.add_argument("symbol")
+    s.add_argument("--as-of", help="only reports filed before this day, e.g. 2020-03-01")
+    s.set_defaults(fn=cmd_earnings)
 
     for side in ("buy", "sell"):
         s = sub.add_parser(side, help=f"paper {side}")
