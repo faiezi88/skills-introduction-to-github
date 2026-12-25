@@ -37,7 +37,7 @@ and Phase 1 trades only with paper money (or logs real trades you made at your o
 |---|---|---|---|
 | Bursa | Yahoo Finance (`yfinance`, `.KL`) | No | ~15 min delayed, unofficial; cached locally |
 | US | Yahoo Finance | No | S&P 1500 universe from Wikipedia |
-| Bitcoin | Luno via [`ccxt`](https://github.com/ccxt/ccxt) | Luno needs one for daily bars | Without it: Yahoo `BTC-USD` at each day's USD/MYR rate |
+| Bitcoin | Luno via [`ccxt`](https://github.com/ccxt/ccxt) | No (public data) | Falls back to Yahoo `BTC-USD` |
 | Macro | Yahoo (VIX, yields, FX, oil, gold) | No | |
 | News | RSS feeds (`tradebot/config.py`) | No | Edit the list freely |
 
@@ -101,6 +101,8 @@ tests/                   pytest suite (runs offline)
 - The Shariah list must be re-imported from the SC PDF twice a year (`python -m tradebot shariah list.pdf`). See `data/universe/README.md`.
 
 ## Bitcoin backtest
+
+Luno's daily bars need a key, so the bot uses Yahoo `BTC-USD` at each day's USD/MYR rate.
 
 `python -m tradebot btc --backtest --start 2018-01-01`. Real daily prices in ringgit to 23 December 2026, all in or
 all out, 0.70% cost per order (Luno's 0.60% taker fee plus 0.10% assumed slippage). Return a year / worst fall:
