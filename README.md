@@ -150,17 +150,18 @@ had not been looked at before. Return a year with RM10,000, median of 12 runs wi
 The KLCI rose 5.9% a year in 2005-2015 before dividends. No variant is proven better. Paper trade before relying on one.
 
 **Portfolio limits (6% open risk, 25% a sector, pause at -10%).** Bursa prices, RM10,000, after fees and slippage,
-median of 12 runs with small random changes to the ranking:
+median of 40 runs with random tie-breaking:
 
 | | Return a year, without / with | Worst fall, without / with |
 |---|---|---|
-| Current rules, 2005-2015 | +7.3% / +5.5% | -34% / -32% |
-| Current rules, 2016-2026 | -3.2% / +0.9% | -51% / -32% |
-| Improved rules, 2005-2015 | +7.2% / +8.6% | -39% / -30% |
-| Improved rules, 2016-2026 | +8.2% / +9.4% | -32% / -29% |
+| Current rules, 2005-2015 | +6.1% / +6.3% | -32% / -29% |
+| Current rules, 2016-2026 | +2.2% / +0.7% | -33% / -30% |
+| Improved rules, 2005-2015 | +6.3% / +12.3% | -36% / -26% |
+| Improved rules, 2016-2026 | +9.3% / +9.1% | -32% / -29% |
 
-The worst fall was usually smaller, mostly thanks to the sector limit. The change in return is not consistent, so
-don't expect more profit. The pause does not cap losses at 10%: buying resumes after 30 days and several smaller falls
+The worst fall was usually a little smaller. No single limit did that consistently, and the change in return is not
+consistent either, so don't expect more profit. Results depend heavily on which stock is bought first: with the ranking
+shuffled more (up to 2 points), the current rules without limits returned -1.1% a year in 2016-2026. The pause does not cap losses at 10%: buying resumes after 30 days and several smaller falls
 can add up to about 30%. Today's sectors were used for past years. Not tested on US stocks or Bitcoin.
 
 ## Known limitations
