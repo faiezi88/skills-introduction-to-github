@@ -94,6 +94,11 @@ data/universe/           stock lists + Shariah overlay
 tests/                   pytest suite (runs offline)
 ```
 
+## Market sentiment
+
+`python -m tradebot sentiment bursa` (or `us`) judges whether a move looks lasting, temporary or like
+hype. Sources, rules and test results: [docs/sentiment.md](docs/sentiment.md).
+
 ## Known limitations
 - Scans use completed trading days only; today's bar is ignored until after the close.
 - Yahoo often blocks profile data, so CAN SLIM "I" (institutional ownership) may show no data.
