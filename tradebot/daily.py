@@ -91,15 +91,34 @@ def _chart(df: pd.DataFrame) -> dict:
     return {"dates": [d.date().isoformat() for d in bars.index], "close": [float(x) for x in bars["Close"]]}
 
 
+def volume_ratio(df: pd.DataFrame) -> float | None:
+    """The last day's volume against the average of the 50 days before it."""
+    avg = float(df["Volume"].iloc[-51:-1].mean())
+    return float(df["Volume"].iloc[-1]) / avg if avg else None
+
+
+def broke_out(before: list[dict], frames: dict, skip: set[str]) -> list[dict]:
+    """Buy setups of the previous session that closed above their buy point on strong volume,
+    without being more than 5% past it. Best score first, leaving out stocks you already follow."""
+    out = []
+    for p in before:
+        df, entry = frames.get(p["symbol"]), p.get("entry")
+        if p.get("action") != "BUY SETUP" or p["symbol"] in skip or df is None or not entry or p["close"] >= entry:
+            continue
+        close, vol = float(df["Close"].iloc[-1]), volume_ratio(df)
+        if entry <= close <= entry * 1.05 and vol is not None and vol >= BREAKOUT_VOLUME:
+            out.append({"symbol": p["symbol"], "name": p["name"], "entry": entry, "close": close, "volRatio": vol})
+    return out
+
+
 def assess_stock(df: pd.DataFrame, rs: float | None, held: dict | None, decision: dict | None,
                  crypto: bool = False) -> dict:
     """Latest numbers, a level (act / look / ok / info) and plain sentences on what changed."""
-    c, v = df["Close"], df["Volume"]
+    c = df["Close"]
     close, prev = float(c.iloc[-1]), float(c.iloc[-2])
     ma50, ma200 = float(sma(c, 50).iloc[-1]), float(sma(c, 200).iloc[-1])
     prev50 = float(sma(c, 50).iloc[-2])
-    avg_vol = float(v.iloc[-51:-1].mean())
-    vol_ratio = float(v.iloc[-1]) / avg_vol if avg_vol else None
+    vol_ratio = volume_ratio(df)
     tt = trend_template(df, 99 if crypto else rs)
     vcp = detect_vcp(df)
     notes: list[tuple[str, str, str]] = []  # (level, headline, sentence)
@@ -281,6 +300,8 @@ def build_update(market: str, state: dict, now: datetime | None = None) -> dict[
         "asOf": as_of, "updatedAt": now, "source": source, "demo": SETTINGS.demo,
         "universe": status["universe"], "liquid": status["liquid"], "found": len(props),
         "proposals": rows, "dropped": dropped, "newSession": not same_session,
+        "reached": [] if same_session or status.get("status") == "Correction"
+                   else broke_out(before.get("proposals", []), frames, set(follow)),
     }}
     docs[f"days/{as_of}-{market}"] = {
         "date": as_of, "market": market, "status": status.get("status"), "found": len(props),

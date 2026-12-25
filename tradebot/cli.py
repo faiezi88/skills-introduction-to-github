@@ -11,12 +11,14 @@
   python -m tradebot portfolio
   python -m tradebot history
   python -m tradebot daily bursa --state state --out out   # daily update for the tracker app
+  python -m tradebot alert --out out --topic-file FILE     # send that run's alerts to the phone
   python -m tradebot universe --update      # refresh Bursa + S&P 1500 lists
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 
 import pandas as pd
@@ -173,13 +175,31 @@ def cmd_universe(a):
 
 
 def cmd_daily(a):
+    from .alerts import find_alerts
     from .daily import build_update, load_state, summary, write_update
 
     state = load_state(a.state)
     docs = build_update(a.market, state)
+    alerts = find_alerts(docs, state, a.market)   # also marks the stock documents, so before writing them
     manifest = write_update(docs, state, a.out)
+    (manifest.parent / "alerts.json").write_text(json.dumps(alerts, ensure_ascii=False))
     print(summary(docs, a.market))
+    for x in alerts["alerts"]:
+        print(f"PHONE ALERT {x['text']}")
     print(f"\n{len(docs)} documents ready: {manifest}")
+
+
+def cmd_alert(a):
+    from .alerts import AlertNotSent, send, send_run
+
+    try:
+        if a.test:
+            send("Trading bot test", "Phone alerts work. This is a test, not a trade signal.", a.topic_file)
+            print("Test message sent.")
+        else:
+            print(send_run(a.out, a.topic_file))
+    except (AlertNotSent, OSError) as e:
+        sys.exit(f"Alert NOT sent: {e}")
 
 
 def cmd_shariah(a):
@@ -244,6 +264,12 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--state", required=True, help="folder with the app's exported collections")
     s.add_argument("--out", required=True, help="folder for the documents and manifest.json")
     s.set_defaults(fn=cmd_daily)
+    s = sub.add_parser("alert", help="send a daily run's alerts to the phone through ntfy.sh")
+    s.add_argument("--topic-file", required=True, help="private file holding the ntfy topic; never commit it")
+    g = s.add_mutually_exclusive_group(required=True)
+    g.add_argument("--out", help="the --out folder of the daily run")
+    g.add_argument("--test", action="store_true", help="send a test message instead")
+    s.set_defaults(fn=cmd_alert)
     s = sub.add_parser("shariah", help="import the SC Shariah-compliant list (PDF)")
     s.add_argument("pdf")
     s.set_defaults(fn=cmd_shariah)

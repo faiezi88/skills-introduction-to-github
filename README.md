@@ -106,8 +106,8 @@ tests/                   pytest suite (runs offline)
 - The Shariah list must be re-imported from the SC PDF twice a year (`python -m tradebot shariah list.pdf`). See `data/universe/README.md`.
 
 ## Roadmap
-- **Phase 2**: AI "world situation" summary of headlines (Claude API, optional), Telegram alerts
-  (pivot breakouts, stop hits), sell-rule monitor.
+- **Phase 2**: AI "world situation" summary of headlines (Claude API, optional), sell-rule monitor.
+  Phone alerts for buy points, stops and market direction are built: see `tracker/README.md`.
 - **Phase 3**: backtesting the screener on past data (win rate, drawdown, expectancy).
 - **Phase 4** (optional): broker connections: Alpaca paper (US), Luno (BTC), with kill switch & loss limits.
 
