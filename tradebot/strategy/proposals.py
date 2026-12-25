@@ -232,7 +232,10 @@ def scan(market: str, min_tt: int = 8, max_fundamentals: int = 40,
 
 # ----------------------------------------------------------------- bitcoin
 def bitcoin_signal() -> dict:
-    df = get_provider("crypto").history(SETTINGS.crypto_symbol)
+    return bitcoin_signal_from(get_provider("crypto").history(SETTINGS.crypto_symbol))
+
+
+def bitcoin_signal_from(df: pd.DataFrame | None) -> dict:
     if df is None or len(df) < 220:
         return {"signal": "NO DATA", "reasons": ["not enough BTC history"]}
     tt = trend_template(df, rs_rating=99)  # RS not meaningful for one asset

@@ -79,7 +79,21 @@ def cmd_scan(a):
         print(f"saved {a.csv}")
 
 
+def _btc_backtest(start: str) -> None:
+    from .backtest import bitcoin as b
+
+    print("Replaying the signal for every past day (about a minute)...", file=sys.stderr)
+    res = b.compare(b.load(), start)
+    days = next(iter(res.values()))["curve"].index
+    print(f"{days[0].date()} to {days[-1].date()}, in ringgit, all in or all out, {b.COST:.2%} cost per order")
+    for name, r in res.items():
+        s = b.stats(r["curve"])
+        print(f"  {name:<48} {s['cagr']:+7.1%} a year, worst fall {s['max_dd']:6.1%}, {len(r['trades'])} trades")
+
+
 def cmd_btc(a):
+    if a.backtest:
+        return _btc_backtest(a.start)
     from .strategy.proposals import bitcoin_signal
 
     s = bitcoin_signal()
@@ -193,7 +207,10 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--csv")
     s.set_defaults(fn=cmd_scan)
 
-    sub.add_parser("btc", help="Bitcoin signal").set_defaults(fn=cmd_btc)
+    s = sub.add_parser("btc", help="Bitcoin signal")
+    s.add_argument("--backtest", action="store_true", help="test the signal on past prices against holding")
+    s.add_argument("--start", default="2015-05-01", help="first day of the backtest")
+    s.set_defaults(fn=cmd_btc)
 
     s = sub.add_parser("price")
     s.add_argument("symbol")
