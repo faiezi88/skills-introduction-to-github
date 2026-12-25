@@ -61,6 +61,7 @@ def cmd_market(a):
 
 
 def cmd_scan(a):
+    from .config import MARKETS
     from .strategy.proposals import scan
 
     def prog(p, msg):
@@ -83,6 +84,8 @@ def cmd_scan(a):
     print(show.to_string(index=False))
     for _, r in df[df["price_check"].str.startswith("differs")].iterrows():
         print(f"  ! check the price of {r['symbol']}: Yahoo vs Alpaca {r['price_check']}")
+    if MARKETS[a.market].buy_warning and (df["action"] == "BUY SETUP").any():
+        print(f"\n! Buy setups: {MARKETS[a.market].buy_warning}")
     print("\nCAN SLIM letters: UPPER=pass, lower=fail, ·=no data. shariah: yes/no/? (remark only)")
     if a.csv:
         df.to_csv(a.csv, index=False)

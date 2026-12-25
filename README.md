@@ -169,6 +169,8 @@ changes to the ranking, because a single run depends a lot on which of ~180 dail
 than the average liquid S&P 1500 stock over the next month (-0.4 points, within the range of luck). Fees are not the
 main cause: without any costs the rules still made only 3.0% a year.
 
+US buy setups therefore carry a backtest warning in the scan, the dashboard and each proposal's reasons.
+
 How it was tested:
 - Prices are Alpaca's, from all US exchanges. `data/universe/us_history.csv` holds the S&P 1500 members at the start of
   each quarter, taken from old versions of Wikipedia's lists, so delisted companies are included.

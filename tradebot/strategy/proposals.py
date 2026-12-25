@@ -152,6 +152,8 @@ def build_proposal(market: str, symbol: str, name: str, shariah: str, df: pd.Dat
         action = "EXTENDED - don't chase"
     elif vcp["is_vcp"] or close >= entry * 0.95:
         action = "BUY SETUP"
+        if spec.buy_warning:
+            reasons.insert(0, spec.buy_warning)
     else:
         action = "WATCH"
 
