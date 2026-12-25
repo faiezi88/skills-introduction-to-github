@@ -125,3 +125,48 @@ def test_backtest_command_prints_every_rule(monkeypatch, capsys):
     a.fn(a)
     out = capsys.readouterr().out
     assert "Just holding" in out and "Bot signal" in out and "0.70%" in out
+
+
+# ------------------------------------------------------------ paper test
+def test_paper_test_catching_up_equals_stepwise_updates(tmp_path):
+    from tradebot.btc_papertest import accounts, record
+
+    df = walk(420)
+    start = str(df.index[250].date())
+    for end in (251, 252, 300, 420):
+        a = record(tmp_path / "a", df.iloc[:end], start)
+    b = record(tmp_path / "b", df, start)
+    pd.testing.assert_frame_equal(a, b)
+    assert len(b) == 170
+    ra = accounts(a, df)
+    assert sum(len(r["trades"]) for r in ra.values()) >= 3
+    assert set(ra) == {"Bot signal", "200-day average", "Just holding"}
+
+
+def test_paper_test_never_rewrites_a_recorded_day(tmp_path):
+    from tradebot.btc_papertest import record
+
+    df = walk(400)
+    record(tmp_path, df.iloc[:390], str(df.index[380].date()))
+    before = (tmp_path / "signals.csv").read_text()
+    halved = df.copy()
+    halved[["Open", "High", "Low", "Close"]] *= 0.5
+    record(tmp_path, halved.iloc[:390], None)
+    assert (tmp_path / "signals.csv").read_text() == before
+    record(tmp_path, halved, None)
+    assert (tmp_path / "signals.csv").read_text().startswith(before)
+
+
+def test_paper_test_first_run_needs_a_start_day(tmp_path):
+    from tradebot.btc_papertest import record
+
+    with pytest.raises(SystemExit):
+        record(tmp_path, walk(300), None)
+
+
+def test_paper_test_report_shows_money_and_open_position(tmp_path):
+    from tradebot.btc_papertest import accounts, record, report
+
+    df = walk(420)
+    text = report(accounts(record(tmp_path, df, str(df.index[250].date())), df), df)
+    assert "Just holding: RM" in text and "OPEN" in text

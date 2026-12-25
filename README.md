@@ -119,6 +119,10 @@ The bot's signal reduced the falls but did not beat holding or the plain 200-day
 four-year periods it returned more than holding in 10%. It made only 12 trades, and one (2015 to 2018) made most of
 the gain, so nothing here is statistically proven. Prices are Yahoo's world average, not Luno's own.
 
+**Paper test.** `python -m tradebot btc --papertest DIR` follows the bot's signal, the 200-day average and holding with
+RM10,000 of pretend money each (`--start` on the first run only). It catches up on missed days, saves each day's
+decision once and never recalculates it. Keep `DIR` outside this public repository.
+
 ## Roadmap
 - **Phase 2**: AI "world situation" summary of headlines (Claude API, optional), Telegram alerts
   (pivot breakouts, stop hits), sell-rule monitor.

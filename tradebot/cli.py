@@ -92,8 +92,12 @@ def _btc_backtest(start: str) -> None:
 
 
 def cmd_btc(a):
+    if a.papertest:
+        from .btc_papertest import update
+
+        return print(update(a.papertest, a.start))
     if a.backtest:
-        return _btc_backtest(a.start)
+        return _btc_backtest(a.start or "2015-05-01")
     from .strategy.proposals import bitcoin_signal
 
     s = bitcoin_signal()
@@ -209,7 +213,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("btc", help="Bitcoin signal")
     s.add_argument("--backtest", action="store_true", help="test the signal on past prices against holding")
-    s.add_argument("--start", default="2015-05-01", help="first day of the backtest")
+    s.add_argument("--start", help="first day of the backtest, or of a new paper test")
+    s.add_argument("--papertest", metavar="DIR", help="update the pretend-money accounts kept in this private folder")
     s.set_defaults(fn=cmd_btc)
 
     s = sub.add_parser("price")
