@@ -11,6 +11,7 @@
   python -m tradebot portfolio
   python -m tradebot history
   python -m tradebot backtest --start 2016-01-01   # would the Bursa rules have made money?
+  python -m tradebot papertest --state DIR   # current and improved Bursa rules, side by side
   python -m tradebot universe --update      # refresh Bursa + S&P 1500 lists
 """
 
@@ -191,6 +192,12 @@ def cmd_backtest(a):
         print(f"saved {a.csv}")
 
 
+def cmd_papertest(a):
+    from .papertest import update
+
+    print(update(a.state, a.start))
+
+
 def cmd_universe(a):
     from .data.universe import load_universe, update_bursa, update_us
 
@@ -269,6 +276,11 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--ignore-market", action="store_true", help="also buy during a Correction")
     s.add_argument("--csv", help="save the trade list")
     s.set_defaults(fn=cmd_backtest)
+
+    s = sub.add_parser("papertest", help="update the two rule-following Bursa paper accounts")
+    s.add_argument("--state", required=True, help="private folder that keeps the signals (never in this repo)")
+    s.add_argument("--start", help="first signal day; needed only on the first run")
+    s.set_defaults(fn=cmd_papertest)
 
     s = sub.add_parser("universe")
     s.add_argument("--update", action="store_true")

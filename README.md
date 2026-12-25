@@ -80,6 +80,13 @@ python -m tradebot backtest --start 2016-01-01 --capital 10000 --csv trades.csv
 Replays the live screener for each past day and trades its BUY SETUPs with Moomoo MY fees and one price
 step of slippage. See "Backtest result" below.
 
+**Paper test** (Bursa: current rules beside improved rules, RM10,000 each, no real orders)
+```bash
+python -m tradebot papertest --state ~/papertest --start 2026-12-24   # --start on the first run only
+```
+Run it after any close; it catches up on missed sessions. Signals are saved once and never recalculated.
+Improved rules: skip stocks whose price step is over 0.7%, and sell below the 50-day average instead of at +20%.
+
 **Offline demo** (synthetic data, no internet): set `TRADEBOT_DEMO=1`.
 
 Best time to scan: after Bursa closes (after 5pm MYT), and in the Malaysian morning after the US close.

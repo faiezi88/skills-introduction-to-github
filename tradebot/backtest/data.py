@@ -7,7 +7,7 @@ import logging
 import pandas as pd
 
 from ..data.cache import cached
-from ..data.providers import drop_unfinished
+from ..data.providers import _age_limit, drop_unfinished
 
 log = logging.getLogger(__name__)
 DAY = 86_400
@@ -59,9 +59,11 @@ def split_at_errors(hist: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
     return out
 
 
-def load(symbols: list[str], start: str, chunk: int = 60) -> dict[str, pd.DataFrame]:
+def load(symbols: list[str], start: str, chunk: int = 60, fresh: bool = False) -> dict[str, pd.DataFrame]:
+    """`fresh` reloads anything saved before the last market close; otherwise a week-old copy will do."""
     import yfinance as yf
 
+    max_age = _age_limit(symbols[0]) if fresh and symbols else 7 * DAY
     out = {}
     for i in range(0, len(symbols), chunk):
         part = symbols[i:i + chunk]
@@ -77,7 +79,7 @@ def load(symbols: list[str], start: str, chunk: int = 60) -> dict[str, pd.DataFr
                         res[s] = drop_unfinished(df, s)
             return res
 
-        got = cached(f"backtest:{','.join(part)}:{start}", 7 * DAY, fetch) or {}
+        got = cached(f"backtest:{','.join(part)}:{start}", max_age, fetch) or {}
         log.info("%d/%d: %d histories", i + len(part), len(symbols), len(got))
         out.update(got)
     return out

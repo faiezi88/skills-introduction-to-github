@@ -155,7 +155,7 @@ def curve_stats(eq: pd.Series, start_value: float | None = None) -> dict:
     s0 = start_value or float(eq.iloc[0])
     years = (eq.index[-1] - eq.index[0]).days / 365.25
     full = pd.concat([pd.Series([s0]), eq])
-    return {"total": float(eq.iloc[-1] / s0 - 1), "cagr": float((eq.iloc[-1] / s0) ** (1 / years) - 1),
+    return {"total": float(eq.iloc[-1] / s0 - 1), "cagr": float((eq.iloc[-1] / s0) ** (1 / years) - 1) if years else 0.0,
             "max_dd": float((full / full.cummax() - 1).min())}
 
 
