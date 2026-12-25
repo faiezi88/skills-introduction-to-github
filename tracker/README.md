@@ -24,6 +24,17 @@ must stay in `.cache/` (git-ignored) and must never be committed.** Nothing here
    where FILE is the private topic file. It sends at most one phone message, and none when nothing changed.
    If it prints `Alert NOT sent`, put the run's `PHONE ALERT` lines in the daily message instead.
 
+## Check during trading hours (MARKET is `bursa` or `us`)
+
+1. `pip install -r requirements.txt`; empty `.cache/tracker/state`.
+2. Export `trades`, `decisions`, `stocks` and `latest` as in step 2 of the daily run. If any call fails, stop.
+3. `python -m tradebot check MARKET --state .cache/tracker/state --sent SENT --topic-file FILE`, where SENT is a
+   private file that remembers today's alerts. Without `--topic-file` it only shows the result.
+
+It writes nothing to the app. It looks at the stops and buy points of the stocks you follow, and at the bot's
+buy setups whose volume already beats 1.4x a normal full day. Market direction is only judged after the close.
+A level alerts once a day here, and the daily run then says whether the close confirmed it.
+
 ## Phone alerts
 
 The free [ntfy](https://ntfy.sh) app shows one message per run when, since the last run:
@@ -35,8 +46,8 @@ The free [ntfy](https://ntfy.sh) app shows one message per run when, since the l
 - the KLCI, S&P 500, Nasdaq or Bitcoin changed direction.
 
 Each level alerts once, and can alert again after the price has moved 3% back. Prices are closing prices
-from the free, delayed feeds, so an alert comes after the close, not during trading. It does not replace a
-stop order at your broker. After a share split, check the stop you entered, because past prices are
+from the free, delayed feeds, so these alerts come after the close. Neither they nor the check during trading
+hours replace a stop order at your broker. After a share split, check the stop you entered, because past prices are
 adjusted and your stop is not.
 
 Anyone who knows the topic can read the messages, so it is a long random name kept outside this public

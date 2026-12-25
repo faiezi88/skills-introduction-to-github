@@ -12,6 +12,7 @@
   python -m tradebot history
   python -m tradebot daily bursa --state state --out out   # daily update for the tracker app
   python -m tradebot alert --out out --topic-file FILE     # send that run's alerts to the phone
+  python -m tradebot check us --state state --sent FILE --topic-file FILE   # price check during trading
   python -m tradebot universe --update      # refresh Bursa + S&P 1500 lists
 """
 
@@ -202,6 +203,17 @@ def cmd_alert(a):
         sys.exit(f"Alert NOT sent: {e}")
 
 
+def cmd_check(a):
+    from .alerts import AlertNotSent
+    from .daily import load_state
+    from .intraday import run
+
+    try:
+        print(run(a.market, load_state(a.state), a.sent, a.topic_file))
+    except AlertNotSent as e:
+        sys.exit(f"Alert NOT sent: {e}")
+
+
 def cmd_shariah(a):
     from .data.shariah import import_pdf
 
@@ -270,6 +282,12 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--out", help="the --out folder of the daily run")
     g.add_argument("--test", action="store_true", help="send a test message instead")
     s.set_defaults(fn=cmd_alert)
+    s = sub.add_parser("check", help="price check of followed stocks and buy setups while the market is open")
+    s.add_argument("market", choices=["bursa", "us"])
+    s.add_argument("--state", required=True, help="folder with the app's exported collections")
+    s.add_argument("--sent", required=True, help="private file that remembers today's alerts; never commit it")
+    s.add_argument("--topic-file", help="private file holding the ntfy topic; leave out to only show the result")
+    s.set_defaults(fn=cmd_check)
     s = sub.add_parser("shariah", help="import the SC Shariah-compliant list (PDF)")
     s.add_argument("pdf")
     s.set_defaults(fn=cmd_shariah)
