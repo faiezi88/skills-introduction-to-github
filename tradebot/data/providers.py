@@ -178,7 +178,9 @@ class CryptoProvider:
             return cached(f"crypto:{self.exchange_id}:{symbol}", 60 * 30, fetch)
         except Exception as e:
             log.warning("ccxt %s failed (%s); falling back to Yahoo BTC-USD", self.exchange_id, e)
-            return YahooProvider().history("BTC-USD", period)
+            df = YahooProvider().history("BTC-USD", period)
+            df.attrs["currency"] = "USD"  # so nobody mixes it with ringgit prices
+            return df
 
     def quote(self, symbol: str | None = None) -> float | None:
         symbol = symbol or SETTINGS.crypto_symbol

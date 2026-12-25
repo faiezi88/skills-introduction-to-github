@@ -9,6 +9,7 @@
   python -m tradebot sell AAPL 10 --price 250
   python -m tradebot log buy 1155.KL 100 --price 9.80 --stop 9.10   # record a real Bursa trade
   python -m tradebot portfolio
+  python -m tradebot risk                   # how close each account is to the portfolio limits
   python -m tradebot history
   python -m tradebot backtest --start 2016-01-01   # would the Bursa rules have made money?
   python -m tradebot papertest --state DIR   # current and improved Bursa rules, side by side
@@ -104,7 +105,8 @@ def _order(a, side: str, mode: str):
     price = a.price or _price(a.symbol)
     if not price:
         sys.exit("no price available - pass --price")
-    pv = acct.preview(a.symbol, side, a.qty, price, a.stop, mode)
+    ignore = getattr(a, "ignore_limits", False)
+    pv = acct.preview(a.symbol, side, a.qty, price, a.stop, mode, ignore)
     print(f"\n  {mode.upper()} {side.upper()} {a.qty:g} {a.symbol} @ {price:,.4f} {pv['currency']}")
     print(f"  value {pv['value']:,.2f}  fees {pv['fees']:,.2f}  stop {a.stop or '-'}  target {a.target or '-'}")
     if pv["risk_if_stopped"]:
@@ -119,7 +121,8 @@ def _order(a, side: str, mode: str):
         print("  cancelled")
         return
     try:
-        tid = acct.place(a.symbol, side, a.qty, price, a.stop, a.target, note=a.note or "", mode=mode, confirmed=True)
+        tid = acct.place(a.symbol, side, a.qty, price, a.stop, a.target, note=a.note or "", mode=mode, confirmed=True,
+                         ignore_limits=ignore)
         print(f"  recorded trade #{tid}")
     except OrderRejected as e:
         sys.exit(f"  rejected: {e}")
@@ -151,6 +154,27 @@ def cmd_portfolio(a):
                 print(f"  !! {r['symbol']} is at/below its stop ({r['stop']}) - sell rule triggered")
 
 
+def cmd_risk(a):
+    from .config import SETTINGS
+    from .trading.limits import Limits
+    from .trading.paper import PaperAccount
+
+    acct, lim = PaperAccount(), Limits.from_settings()
+    cap = lambda x: f"{x:.0%}" if x else "off"  # noqa: E731
+    for mode in ("paper", "manual"):
+        for cur in SETTINGS.capital:
+            s = acct.state(cur, mode)
+            print(f"\n== {mode.upper()} {cur}: {s.equity:,.2f} ==")
+            print(f"  open risk {s.open_risk / s.equity:.1%} of {cap(lim.open_risk)}")
+            print(f"  below peak {abs(s.drawdown):.1%} (pause at {cap(lim.drawdown)})"
+                  + (f" - NEW BUYS PAUSED until {s.paused_until.date()}" if s.paused_until is not None else ""))
+            for name, v in sorted(s.sectors.items(), key=lambda x: -x[1]):
+                print(f"  {name}: {v / s.equity:.0%} of {cap(lim.sector)}")
+            for n in s.notes:
+                print(f"  ! {n}")
+    print("\nValued at the last daily close (Yahoo, delayed; Bitcoin from Luno or Yahoo).")
+
+
 def cmd_history(a):
     from .trading.paper import PaperAccount
 
@@ -165,7 +189,8 @@ def cmd_backtest(a):
     from .backtest.engine import Rules, run
     from .backtest.signals import replay
     from .config import MARKETS
-    from .data.universe import load_universe
+    from .data.universe import load_sectors, load_universe
+    from .trading.limits import Limits
 
     since = (pd.Timestamp(a.start) - pd.DateOffset(months=18)).date().isoformat()  # averages need a run-up
     index = MARKETS["bursa"].index_symbol
@@ -178,7 +203,8 @@ def cmd_backtest(a):
     if r["proposals"].empty:
         sys.exit("no proposals in this period")
     res = run("bursa", hist, r["proposals"], r["statuses"], r["days"], a.capital,
-              Rules(exit=a.exit, market_filter=not a.ignore_market, max_step=a.max_step / 100))
+              Rules(exit=a.exit, market_filter=not a.ignore_market, max_step=a.max_step / 100),
+              limits=Limits.from_settings() if a.limits else None, sectors=load_sectors())
     s = res["stats"]
     print(f"\n{r['days'][0].date()} to {r['days'][-1].date()}, RM{a.capital:,.0f}, after fees and slippage")
     print(f"  return {s['total']:+.1%} ({s['cagr']:+.1%} a year), worst fall {s['max_dd']:.1%}, "
@@ -199,10 +225,10 @@ def cmd_papertest(a):
 
 
 def cmd_universe(a):
-    from .data.universe import load_universe, update_bursa, update_us
+    from .data.universe import load_universe, update_bursa, update_sectors, update_us
 
     if a.update:
-        for name, fn in (("bursa", update_bursa), ("us", update_us)):
+        for name, fn in (("bursa", update_bursa), ("us", update_us), ("sectors", update_sectors)):
             try:
                 print(f"{name}: {len(fn())} symbols saved")
             except Exception as e:
@@ -248,6 +274,8 @@ def build_parser() -> argparse.ArgumentParser:
         s.add_argument("--target", type=float)
         s.add_argument("--note")
         s.add_argument("-y", "--yes", action="store_true", help="skip confirmation prompt")
+        if side == "buy":
+            s.add_argument("--ignore-limits", action="store_true", help="place it even if it breaks a portfolio limit")
         s.set_defaults(fn=lambda a, side=side: _order(a, side, "paper"))
 
     s = sub.add_parser("log", help="record a REAL trade you made at your broker")
@@ -262,6 +290,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.set_defaults(fn=lambda a: _order(a, a.side, "manual"))
 
     sub.add_parser("portfolio").set_defaults(fn=cmd_portfolio)
+    sub.add_parser("risk", help="portfolio risk limits: open risk, sectors, pause").set_defaults(fn=cmd_risk)
     s = sub.add_parser("history")
     s.add_argument("--csv")
     s.set_defaults(fn=cmd_history)
@@ -271,6 +300,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--capital", type=float, default=10_000)
     s.add_argument("--max-step", type=float, default=0,
                    help="skip stocks where one price step costs more than this %% of the price, e.g. 0.7")
+    s.add_argument("--limits", action="store_true", help="apply the portfolio risk limits")
     s.add_argument("--exit", choices=["target", "ma50"], default="target",
                    help="target: sell at the stop or +20%%. ma50: stop, or a close under the 50-day average")
     s.add_argument("--ignore-market", action="store_true", help="also buy during a Correction")
