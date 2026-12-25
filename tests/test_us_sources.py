@@ -221,3 +221,25 @@ def test_scan_command_prints_price_warnings(monkeypatch, capsys):
                         lambda h: ({s: "differs: latest close +9.0%" for s in h}, "summary"))
     cli.main(["scan", "us"])
     assert "latest close +9.0%" in capsys.readouterr().out
+
+
+def test_history_continues_when_a_company_switches_eps_tag():
+    old = {"units": {"USD/shares": [fact("2023-01-01", "2023-03-31", 1.0, "2023-05-01")]}}
+    new = {"units": {"USD/shares": [fact("2024-01-01", "2024-03-31", 1.5, "2024-05-01")]}}
+    r = sec.rows({"facts": {"us-gaap": {"EarningsPerShareDiluted": old, "EarningsPerShareBasicAndDiluted": new}}})
+    assert list(sec.earnings(r)["q_eps"]) == [1.0, 1.5]
+
+
+def test_eps_that_stopped_years_ago_is_dropped():
+    r = company([fact("2013-01-01", "2013-03-31", 1.0, "2013-05-01")],
+                [fact("2024-01-01", "2024-03-31", 5, "2024-05-01")])
+    e = sec.earnings(r)
+    assert e["q_eps"] is None and list(e["q_net"]) == [5]
+
+
+def test_annual_profit_does_not_replace_yahoos_annual_eps():
+    net = [fact(f"{y}-01-01", f"{y}-12-31", 1e9, f"{y + 1}-02-01", "10-K") for y in (2021, 2022, 2023)]
+    e = sec.earnings(company([], net))
+    eps = pd.Series([1.0, 2, 3], index=pd.to_datetime(["2021-12-31", "2022-12-31", "2023-12-31"]))
+    assert sec.merge({"a_eps": eps}, e)["a_eps"] is eps
+    assert list(sec.merge({}, e)["a_eps"]) == [1e9] * 3

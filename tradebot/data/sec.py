@@ -37,12 +37,14 @@ def rows(facts: dict) -> pd.DataFrame:
     gaap = facts.get("facts", {}).get("us-gaap", {})
     out = []
     for metric, tags in TAGS.items():
-        best: list[dict] = []
-        for tag in tags:
-            found = [f for unit in gaap.get(tag, {}).get("units", {}).values() for f in unit
-                     if f.get("start") and f.get("form") in FORMS]
-            if found and (not best or max(f["end"] for f in found) > max(f["end"] for f in best)):
-                best = found
+        by_tag = [[f for unit in gaap.get(tag, {}).get("units", {}).values() for f in unit
+                   if f.get("start") and f.get("form") in FORMS] for tag in tags]
+        by_tag = sorted(filter(None, by_tag), key=lambda fs: max(f["end"] for f in fs), reverse=True)
+        best = list(by_tag[0]) if by_tag else []
+        if metric == "eps":  # companies switch tags; profit tags differ in meaning, so those are never mixed
+            for older in by_tag[1:]:
+                have = {(f["start"], f["end"]) for f in best}
+                best += [f for f in older if (f["start"], f["end"]) not in have]
         for f in best:
             length = (pd.Timestamp(f["end"]) - pd.Timestamp(f["start"])).days
             span = next((k for k, (lo, hi) in SPANS.items() if lo <= length <= hi), None)
@@ -86,15 +88,19 @@ def _annual(df: pd.DataFrame) -> pd.Series | None:
         s = d[d["accn"] == accn].drop_duplicates("end", keep="last").set_index("end")["val"].sort_index()
         if len(s) >= 3:
             return s
-    net = _latest(df, "net", "year")["val"]  # total profit is not affected by splits
-    return net if len(net) >= 3 else None
+    return None
 
 
 def earnings(df: pd.DataFrame, as_of=None) -> dict:
-    """{q_eps, q_net, a_eps}, oldest first. as_of: only reports filed before that day."""
+    """{q_eps, q_net, a_eps, a_net}, oldest first. as_of: only reports filed before that day."""
     if as_of is not None:
         df = df[df["filed"] < pd.Timestamp(as_of)]
-    out = {"q_eps": _with_q4(df, "eps"), "q_net": _with_q4(df, "net"), "a_eps": _annual(df)}
+    out = {"q_eps": _with_q4(df, "eps"), "q_net": _with_q4(df, "net"), "a_eps": _annual(df),
+           "a_net": _latest(df, "net", "year")["val"]}
+    for eps, net in (("q_eps", "q_net"), ("a_eps", "a_net")):  # some companies stopped reporting EPS in this format
+        if out[eps] is not None and len(out[eps]) and len(out[net]):
+            if (out[net].index[-1] - out[eps].index[-1]).days > 200:
+                out[eps] = None
     return {k: (v if v is not None and len(v) else None) for k, v in out.items()}
 
 
@@ -107,6 +113,9 @@ def merge(yahoo: dict, official: dict | None) -> dict:
             continue
         if old is None or not len(old) or new.index[-1] >= pd.Timestamp(old.index[-1]) - pd.Timedelta(days=10):
             out[k], used = new, True
+    net = (official or {}).get("a_net")
+    if out.get("a_eps") is None and net is not None and len(net) >= 3:  # total profit is the fallback, as with Yahoo
+        out["a_eps"], used = net, True
     out["eps_source"] = "SEC" if used else "Yahoo"
     return out
 
