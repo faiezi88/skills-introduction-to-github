@@ -37,6 +37,8 @@ and Phase 1 trades only with paper money (or logs real trades you made at your o
 |---|---|---|---|
 | Bursa | Yahoo Finance (`yfinance`, `.KL`) | No | ~15 min delayed, unofficial; cached locally |
 | US | Yahoo Finance | No | S&P 1500 universe from Wikipedia |
+| US price check | [Alpaca](https://alpaca.markets) Basic plan | Yes, free | Optional. Compares the last year of Yahoo prices; history from 2016 |
+| US earnings | [SEC EDGAR](https://www.sec.gov/search-filings/edgar-application-programming-interfaces) | No, but needs a contact email | Optional. Official EPS with filing dates |
 | Bitcoin | Luno via [`ccxt`](https://github.com/ccxt/ccxt) | No (public data) | Falls back to Yahoo `BTC-USD` |
 | Macro | Yahoo (VIX, yields, FX, oil, gold) | No | |
 | News | RSS feeds (`tradebot/config.py`) | No | Edit the list freely |
@@ -78,12 +80,24 @@ python -m tradebot history --csv journal.csv
 Best time to scan: after Bursa closes (after 5pm MYT), and in the Malaysian morning after the US close.
 The first full scan downloads ~1,000 Bursa histories; later runs use the local cache.
 
+## Optional US sources
+
+Put these in `.env` (never in the code; this repository is public):
+- **Alpaca**: `ALPACA_API_KEY_ID` and `ALPACA_API_SECRET_KEY` from a free account. `scan us` then marks each
+  proposal `ok` or `differs`, and `python -m tradebot check-us` compares the whole list. A warning never changes
+  the action. The bot only reads prices from Alpaca and has no order code for it.
+- **SEC**: `SEC_CONTACT`, an email address sent to the SEC with each request, which its access rules ask for.
+  `scan us` then uses official earnings for C and A, unless Yahoo has a newer quarter.
+  `python -m tradebot earnings AAPL --as-of 2020-03-01` shows only what had been filed by then.
+
+Q4 is worked out as the full year minus nine months, because companies don't report it separately.
+
 ## Project layout
 
 ```
 tradebot/
   config.py              markets, risk settings, indicators, news feeds
-  data/                  providers (Yahoo, ccxt/Luno, demo), cache, universes
+  data/                  providers (Yahoo, ccxt/Luno, demo), alpaca, sec, cache, universes
   analysis/              indicators, trend_template, rs, vcp, canslim, market
   strategy/proposals.py  the proposal maker
   trading/               risk checks, paper account + journal

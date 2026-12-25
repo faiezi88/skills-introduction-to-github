@@ -19,7 +19,9 @@ from ..analysis.rs import rs_ratings
 from ..analysis.trend_template import trend_template
 from ..analysis.vcp import detect_vcp
 from ..config import MARKETS, SETTINGS, WORLD_INDICATORS
+from ..data.alpaca import compare, describe, get_alpaca
 from ..data.providers import get_provider
+from ..data.sec import add_official_earnings
 from ..data.universe import load_universe
 
 log = logging.getLogger(__name__)
@@ -48,6 +50,7 @@ class Proposal:
     canslim: str
     shariah: str
     currency: str
+    price_check: str = ""  # US: does Alpaca agree with Yahoo?
     reasons: list = field(default_factory=list)
 
     def as_row(self) -> dict:
@@ -173,6 +176,28 @@ def build_proposal(market: str, symbol: str, name: str, shariah: str, df: pd.Dat
     )
 
 
+def check_prices(hist: dict[str, pd.DataFrame]) -> tuple[dict[str, str], str]:
+    """Compare Yahoo's US prices with Alpaca's: ({symbol: verdict}, one-line summary). Never blocks a scan."""
+    client = get_alpaca()
+    if client is None and SETTINGS.demo:
+        return {}, "synthetic demo data"
+    if client is None:
+        return {}, "Yahoo only (Alpaca not set up)"
+    if not hist:
+        return {}, "Yahoo (nothing to check with Alpaca)"
+    start = (max(df.index[-1] for df in hist.values()) - pd.Timedelta(days=370)).date().isoformat()
+    try:
+        other = client.bars(list(hist), start)
+    except Exception as e:
+        log.warning("Alpaca check failed: %s", e)
+        return {}, f"Yahoo only (Alpaca check failed: {e})"
+    out = {s: describe(compare(df, other.get(s))) for s, df in hist.items()}
+    n_ok, n_bad = (sum(v.startswith(k) for v in out.values()) for k in ("ok", "differs"))
+    feed = "all exchanges" if client.feed == "sip" else "IEX exchange only"
+    return out, (f"Yahoo, checked against Alpaca ({feed}): {n_ok} agree, {n_bad} differ, "
+                 f"{len(out) - n_ok - n_bad} not checked")
+
+
 def scan(market: str, min_tt: int = 8, max_fundamentals: int = 40,
          symbols: list[str] | None = None, progress=None) -> tuple[pd.DataFrame, dict]:
     """Run the full screen for 'bursa' or 'us'. Returns (proposals DataFrame, market status)."""
@@ -208,7 +233,10 @@ def scan(market: str, min_tt: int = 8, max_fundamentals: int = 40,
 
     top = [s for s, _ in pre[:max_fundamentals]]
     with ThreadPoolExecutor(max_workers=4) as ex:
-        funds = dict(zip(top, ex.map(provider.fundamentals, top)))
+        get = (lambda s: add_official_earnings(s, provider.fundamentals(s))) if market == "us" else provider.fundamentals
+        funds = dict(zip(top, ex.map(get, top)))
+
+    checks, m_status["price_source"] = check_prices(dict(pre)) if market == "us" else ({}, "Yahoo")
 
     rows = []
     for i, (s, df) in enumerate(pre):
@@ -218,6 +246,9 @@ def scan(market: str, min_tt: int = 8, max_fundamentals: int = 40,
         p = build_proposal(market, s, names.get(s) or (fund or {}).get("name") or s, shariah.get(s, "?"),
                            df, rs.get(s), m_status, fund, min_tt)
         if p:
+            p.price_check = checks.get(s, "")
+            if p.price_check.startswith("differs"):
+                p.reasons.append(f"CHECK THE PRICE: Yahoo vs Alpaca {p.price_check}")
             rows.append(p.as_row())
     out = pd.DataFrame(rows)
     if not out.empty:
