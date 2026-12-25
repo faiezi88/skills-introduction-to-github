@@ -130,3 +130,9 @@ def test_reddit_rising_needs_a_real_jump():
     got = report.reddit_rising({"A": {"mentions": 90, "before": 30}, "B": {"mentions": 90, "before": 80},
                                 "C": {"mentions": 5, "before": 0}})
     assert [m["symbol"] for m in got] == ["A"] and report.reddit_rising(None) == []
+
+
+def test_takeover_talk_is_temporary_not_hype():
+    p = {**CALM, "close": 0.35, "r5": 0.35, "vol": 3.5}
+    r = classify("bursa", p, 81, 5, {"growth": -0.07, "loss": False, "year_fell": False}, news("Acme hits high on takeover speculation"))
+    assert r["label"] == TEMPORARY and any("deal" in x for x in r["risks"])

@@ -30,7 +30,7 @@ what changed since the report before. It proposes nothing to buy by itself and n
    | Label | Rule |
    |---|---|
    | FALLING | down 15% in 5 days or 20% in 20 days |
-   | HYPE RISK | pinned price, UMA query, SEC suspension, or three hype signs: sharp rise, 3x volume, low price, loss-making, no business news, Reddit mentions doubled |
+   | HYPE RISK | pinned price, UMA query, SEC suspension, or (without takeover news) three hype signs: sharp rise, 3x volume, low price, loss-making, no business news, Reddit mentions doubled |
    | LASTING | quarterly earnings up 25%+, RS 80+, 7 of 8 trend checks, no 40% fall in 60 sessions |
    | TEMPORARY | sharp rise or burst of headlines without that support |
    | UNCLEAR | everything else |
