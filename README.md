@@ -75,6 +75,20 @@ python -m tradebot portfolio
 python -m tradebot history --csv journal.csv
 ```
 
+**Backtest** (Bursa only)
+```bash
+python -m tradebot backtest --start 2016-01-01 --capital 10000 --csv trades.csv
+```
+Replays the live screener for each past day and trades its BUY SETUPs with Moomoo MY fees and one price
+step of slippage. See "Backtest result" below.
+
+**Paper test** (Bursa: current rules beside improved rules, RM10,000 each, no real orders)
+```bash
+python -m tradebot papertest --state ~/papertest --start 2026-12-24   # --start on the first run only
+```
+Run it after any close; it catches up on missed sessions. Signals are saved once and never recalculated.
+Improved rules: skip stocks whose price step is over 0.7%, and sell below the 50-day average instead of at +20%.
+
 **Offline demo** (synthetic data, no internet): set `TRADEBOT_DEMO=1`.
 
 Best time to scan: after Bursa closes (after 5pm MYT), and in the Malaysian morning after the US close.
@@ -100,6 +114,7 @@ tradebot/
   data/                  providers (Yahoo, ccxt/Luno, demo), alpaca, sec, cache, universes
   analysis/              indicators, trend_template, rs, vcp, canslim, market
   strategy/proposals.py  the proposal maker
+  backtest/              replays the proposal maker on past prices
   trading/               risk checks, paper account + journal
   news/headlines.py      free RSS headlines
   cli.py                 command line
@@ -107,6 +122,31 @@ app/dashboard.py         Streamlit UI
 data/universe/           stock lists + Shariah overlay
 tests/                   pytest suite (runs offline)
 ```
+
+## Backtest result (Bursa, January 2016 to 24 December 2026)
+
+| | Return a year | Worst fall |
+|---|---|---|
+| Bot rules, RM10,000 | +2.8% | -35% |
+| Bot rules, RM100,000 | +3.8% | -38% |
+| Random liquid stocks, same entries and exits, RM100,000 (average of 20 runs) | -1.8% | -36% |
+| KLCI ETF (0820EA) with dividends | +1.8% | -29% |
+
+The selection rules beat random picks, but the average trade (about +0.7%) is too small to tell apart from luck,
+and fees and slippage take most of the gain. Not tested: earnings (C and A in CAN SLIM), because free
+sources have no point-in-time history. Delisted stocks are missing, which flatters the result.
+
+**Improvements tried.** 31 variants were compared on 2016-2026, then three were checked once on 2005-2015, which
+had not been looked at before. Return a year with RM10,000, median of 12 runs with random tie-breaking:
+
+| | 2005-2015 (unseen) | 2016-2026 |
+|---|---|---|
+| Current rules | +8.5% | +0.3% |
+| Skip stocks whose price step is over 0.7% (`--max-step 0.7`) | +7.1% | +4.9% |
+| ...and sell under the 50-day average (`--exit ma50`) | +7.9% | +8.0% |
+| ...and also buy in a Correction (`--ignore-market`) | +10.8% | +23.3% (mostly 2020-21) |
+
+The KLCI rose 5.9% a year in 2005-2015 before dividends. No variant is proven better. Paper trade before relying on one.
 
 ## Known limitations
 - Scans use completed trading days only; today's bar is ignored until after the close.
@@ -117,7 +157,7 @@ tests/                   pytest suite (runs offline)
 ## Roadmap
 - **Phase 2**: AI "world situation" summary of headlines (Claude API, optional), Telegram alerts
   (pivot breakouts, stop hits), sell-rule monitor.
-- **Phase 3**: backtesting the screener on past data (win rate, drawdown, expectancy).
+- **Phase 3**: Bursa backtest done; improve the rules on older data and confirm on unseen years.
 - **Phase 4** (optional): broker connections: Alpaca paper (US), Luno (BTC), with kill switch & loss limits.
 
 Run tests: `pytest -q`
