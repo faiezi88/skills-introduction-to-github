@@ -13,8 +13,10 @@
   python -m tradebot portfolio
   python -m tradebot history
   python -m tradebot backtest --start 2016-01-01   # would the Bursa rules have made money?
+  python -m tradebot backtest us            # the same for US stocks, from 2017 (needs the Alpaca key)
   python -m tradebot papertest --state DIR   # current and improved Bursa rules, side by side
   python -m tradebot universe --update      # refresh Bursa + S&P 1500 lists
+  python -m tradebot universe --history     # rebuild the past S&P 1500 lists for the US backtest
 """
 
 from __future__ import annotations
@@ -198,32 +200,47 @@ def cmd_history(a):
 
 
 def cmd_backtest(a):
+    from .backtest import us
     from .backtest.data import load, split_at_errors
     from .backtest.engine import Rules, run
     from .backtest.signals import replay
-    from .config import MARKETS
+    from .config import MARKETS, SETTINGS
     from .data.universe import load_universe
 
-    since = (pd.Timestamp(a.start) - pd.DateOffset(months=18)).date().isoformat()  # averages need a run-up
-    index = MARKETS["bursa"].index_symbol
-    print("Downloading price histories (first run takes a few minutes)...", file=sys.stderr)
-    index_df = load([index], since)[index].loc[:a.end]
-    hist = {s: d.loc[:a.end] for s, d in load(list(load_universe("bursa")["symbol"]), since).items()}
-    hist = split_at_errors({s: d for s, d in hist.items() if len(d)})
+    spec, members = MARKETS[a.market], None
+    start = a.start or (us.FIRST_TEST_DAY if a.market == "us" else "2016-01-01")
+    if a.market == "us" and start < us.FIRST_TEST_DAY:
+        sys.exit(f"US prices start in 2016 and the averages need a year, so --start must be {us.FIRST_TEST_DAY} or later")
+    capital = a.capital or SETTINGS.capital[spec.currency]
+    since = (pd.Timestamp(start) - pd.DateOffset(months=18)).date().isoformat()  # averages need a run-up
+    print("Downloading price histories (first run takes a while)...", file=sys.stderr)
+    index_df = load([spec.index_symbol], since)[spec.index_symbol].loc[:a.end]
+    if a.market == "us":
+        history = us.load_history()
+        hist = us.load(history)
+        members = us.member_table(history, index_df.index)
+    else:
+        hist = load(list(load_universe("bursa")["symbol"]), since)
+    hist = {s: d.loc[:a.end] for s, d in hist.items() if len(d.loc[:a.end])}
+    if a.market == "bursa":
+        hist = split_at_errors(hist)  # Bursa's price limits reveal bad prices; the US has no such limits
     print("Replaying the screener for every past day...", file=sys.stderr)
-    r = replay("bursa", hist, index_df, a.start)
+    r = replay(a.market, hist, index_df, start, members=members)
     if r["proposals"].empty:
         sys.exit("no proposals in this period")
-    res = run("bursa", hist, r["proposals"], r["statuses"], r["days"], a.capital,
+    res = run(a.market, hist, r["proposals"], r["statuses"], r["days"], capital,
               Rules(exit=a.exit, market_filter=not a.ignore_market, max_step=a.max_step / 100))
     s = res["stats"]
-    print(f"\n{r['days'][0].date()} to {r['days'][-1].date()}, RM{a.capital:,.0f}, after fees and slippage")
+    print(f"\n{r['days'][0].date()} to {r['days'][-1].date()}, {spec.currency} {capital:,.0f}, after fees and slippage")
     print(f"  return {s['total']:+.1%} ({s['cagr']:+.1%} a year), worst fall {s['max_dd']:.1%}, "
           f"average {s['invested']:.0%} invested")
     if s["trades"]:
         print(f"  {s['trades']} trades, {s['win_rate']:.0%} won, average win {s['avg_win']:+.1%}, "
               f"average loss {s['avg_loss']:+.1%}, average trade {s['avg_trade']:+.2%}")
-    print("Only stocks still listed today are included, so real results would probably have been worse.")
+    if a.market == "us":
+        print("Includes stocks that were later delisted. Earnings are not used.")
+    else:
+        print("Only stocks still listed today are included, so real results would probably have been worse.")
     if a.csv:
         res["trades"].to_csv(a.csv, index=False)
         print(f"saved {a.csv}")
@@ -238,6 +255,10 @@ def cmd_papertest(a):
 def cmd_universe(a):
     from .data.universe import load_universe, update_bursa, update_us
 
+    if a.history:
+        from .backtest.us import update_history
+
+        print(f"us history: {update_history()['symbol'].nunique()} symbols saved")
     if a.update:
         for name, fn in (("bursa", update_bursa), ("us", update_us)):
             try:
@@ -310,10 +331,11 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("history")
     s.add_argument("--csv")
     s.set_defaults(fn=cmd_history)
-    s = sub.add_parser("backtest", help="replay the Bursa rules on past prices")
-    s.add_argument("--start", default="2016-01-01")
+    s = sub.add_parser("backtest", help="replay the rules on past prices")
+    s.add_argument("market", nargs="?", choices=["bursa", "us"], default="bursa")
+    s.add_argument("--start", help="default 2016-01-01 for Bursa, 2017-01-03 for the US")
     s.add_argument("--end")
-    s.add_argument("--capital", type=float, default=10_000)
+    s.add_argument("--capital", type=float, help="default: your capital setting for that market")
     s.add_argument("--max-step", type=float, default=0,
                    help="skip stocks where one price step costs more than this %% of the price, e.g. 0.7")
     s.add_argument("--exit", choices=["target", "ma50"], default="target",
@@ -329,6 +351,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("universe")
     s.add_argument("--update", action="store_true")
+    s.add_argument("--history", action="store_true", help="rebuild the past S&P 1500 lists from Wikipedia")
     s.set_defaults(fn=cmd_universe)
     s = sub.add_parser("shariah", help="import the SC Shariah-compliant list (PDF)")
     s.add_argument("pdf")

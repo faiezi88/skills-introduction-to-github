@@ -1,10 +1,11 @@
 """Trade the replayed proposals through one account, with real order rules and costs.
 
 A proposal made at a close becomes a buy-stop order for the next session only:
-  * filled if the high reaches the entry, at the entry or the open if higher, plus one price step
+  * filled if the high reaches the entry, at the entry or the open if higher, plus slippage
   * skipped if it opens more than 5% above the entry ("don't chase")
-  * stop-loss filled at the stop, or the open if it gaps lower, minus one price step
+  * stop-loss filled at the stop, or the open if it gaps lower, minus slippage
   * if one day touches both the stop and the target, the stop is assumed to come first
+Slippage is one price step on Bursa and a share of the price in the US, where a 1 cent step is too kind.
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from ..config import SETTINGS
+from ..config import MARKETS
 from ..strategy.proposals import round_tick, size_position
 
 
@@ -25,10 +26,11 @@ class Rules:
     market_filter: bool = True    # no new buys in a Correction, half size and half invested under pressure
     vcp_only: bool = False
     costs: bool = True
+    us_slip: float = 0.0005       # US slippage per order, as a share of the price
     max_step: float = 0.0         # skip stocks where one Bursa price step is more than this share of the entry
 
 
-def bursa_cost(value: float) -> float:
+def bursa_cost(value: float, shares: float = 0, sell: bool = False) -> float:
     """Fees for one order, from Moomoo MY's published list (a low-cost broker, checked December 2026).
 
     Commission 0.03% + RM3 platform fee + 0.03% clearing, all with 8% SST, then stamp duty of RM1 per RM1,000.
@@ -36,21 +38,43 @@ def bursa_cost(value: float) -> float:
     return (value * 0.0003 + 3 + min(value * 0.0003, 1000)) * 1.08 + min(math.ceil(value / 1000), 1000)
 
 
+def us_cost(value: float, shares: float, sell: bool = False) -> float:
+    """Fees for one US order at Moomoo MY (published reviews of its price list, checked December 2026).
+
+    Commission 0.03% + USD0.99 platform fee, both with 8% SST (assumed to apply), then USD0.003 a share for
+    settlement (at most 1%), and about 0.003% in SEC and FINRA fees on sales. Currency conversion is not included.
+    """
+    return (value * 0.0003 + 0.99) * 1.08 + min(shares * 0.003, value * 0.01) + (value * 0.00003 if sell else 0.0)
+
+
+COSTS = {"bursa": bursa_cost, "us": us_cost}
+
+
 def tick(price: float, market: str) -> float:
     return round(round_tick(price + 1e-6, market, up=True) - round_tick(price, market, up=False), 4) or 0.005
 
 
+def _bars(df: pd.DataFrame) -> dict:
+    """day -> (open, high, low, close, volume, 50-day average, quoted price / adjusted price)"""
+    ma = df["Close"].rolling(50).mean()
+    return dict(zip(df.index, zip(df["Open"], df["High"], df["Low"], df["Close"], df["Volume"], ma,
+                                  df["Raw"] / df["Close"])))
+
+
 def run(market: str, hist: dict[str, pd.DataFrame], proposals: pd.DataFrame, statuses: dict,
-        days: pd.DatetimeIndex, capital: float, rules: Rules = Rules(), lot: int = 100) -> dict:
-    cost = bursa_cost if rules.costs else (lambda v: 0.0)
-    slip = 1 if rules.costs else 0
+        days: pd.DatetimeIndex, capital: float, rules: Rules = Rules()) -> dict:
+    lot = MARKETS[market].lot_size
+    cost = COSTS[market] if rules.costs else (lambda value, shares, sell=False: 0.0)
+
+    def slip(price):  # in the currency of the quoted price
+        if not rules.costs:
+            return 0.0
+        return price * rules.us_slip if market == "us" else tick(price, market)
+
     bars, last_bar = {}, {}
     for s in proposals["symbol"].unique():
-        df = hist[s]
-        ma = df["Close"].rolling(50).mean()
-        last_bar[s] = df.index[-1]
-        bars[s] = {d: t for d, t in zip(df.index, zip(df["Open"], df["High"], df["Low"], df["Close"],
-                                                       df["Volume"], ma, df["Raw"] / df["Close"]))}
+        last_bar[s] = hist[s].index[-1]
+        bars[s] = _bars(hist[s])
     p = proposals[proposals["setup"]]
     if rules.vcp_only:
         p = p[p["vcp"]]
@@ -62,13 +86,14 @@ def run(market: str, hist: dict[str, pd.DataFrame], proposals: pd.DataFrame, sta
 
     cash, open_pos, trades, curve = float(capital), {}, [], []
     last_close: dict[str, float] = {}
+    last_k: dict[str, float] = {}  # quoted price / adjusted price
 
-    def close_out(s, day, price, reason):
-        """price is in adjusted units; Bursa steps and costs use that day's quoted value."""
+    def close_out(s, day, price, reason, k):
+        """price is in adjusted units; k turns it into that day's quoted price."""
         nonlocal cash
         pos = open_pos.pop(s)
         value = pos["units"] * price
-        fee = cost(value)
+        fee = cost(value, pos["units"] / k, sell=True)
         cash += value - fee
         net = value - fee - pos["paid"]
         trades.append({"symbol": s, "signal": pos["signal"], "entry_day": pos["day"], "exit_day": day,
@@ -85,12 +110,12 @@ def run(market: str, hist: dict[str, pd.DataFrame], proposals: pd.DataFrame, sta
         if v <= 0:
             return
         if pos["exit_next_open"] and not entered_today:
-            close_out(s, day, o - slip * tick(o * k, market) / k, "below 50-day average")
+            close_out(s, day, o - slip(o * k) / k, "below 50-day average", k)
         elif l <= pos["stop"]:
             fill = pos["stop"] if entered_today else min(o, pos["stop"])
-            close_out(s, day, fill - slip * tick(fill * k, market) / k, "stop")
+            close_out(s, day, fill - slip(fill * k) / k, "stop", k)
         elif rules.exit == "target" and not entered_today and h >= pos["target"]:
-            close_out(s, day, max(o, pos["target"]), "target")
+            close_out(s, day, max(o, pos["target"]), "target", k)
         elif rules.exit == "ma50" and c < ma:
             pos["exit_next_open"] = True
 
@@ -102,7 +127,7 @@ def run(market: str, hist: dict[str, pd.DataFrame], proposals: pd.DataFrame, sta
             if b is not None:
                 manage(s, day, b)
             elif day > last_bar[s]:  # history ends: sell at the last price
-                close_out(s, day, last_close[s], "history ends")
+                close_out(s, day, last_close[s], "history ends", last_k[s])
         if prev is not None:
             # Orders decided at the previous close. Best score first, within cash and the exposure limit.
             hi = (statuses[prev]["exposure"][1] if rules.market_filter and statuses[prev]["status"] else 1.0)
@@ -124,9 +149,9 @@ def run(market: str, hist: dict[str, pd.DataFrame], proposals: pd.DataFrame, sta
                 if h < q["entry"] or o > q["entry"] * 1.05:
                     continue
                 price = max(o, q["entry"])
-                price += slip * tick(price, market)
+                price += slip(price)
                 value = shares * price
-                paid = value + cost(value)
+                paid = value + cost(value, shares)
                 if paid > cash:
                     continue
                 cash -= paid
@@ -135,17 +160,17 @@ def run(market: str, hist: dict[str, pd.DataFrame], proposals: pd.DataFrame, sta
                 open_pos[s] = {"units": value / (price / k0), "price": price / k0, "paid": paid, "risk": risk,
                                "stop": q["stop"] / k0, "target": q["target"] / k0, "signal": prev, "day": day,
                                "status": q["status"], "vcp": q["vcp"], "score": q["score"], "exit_next_open": False}
-                last_close[s] = b[3]
+                last_close[s], last_k[s] = b[3], b[6]
                 manage(s, day, b, entered_today=True)
         for s in open_pos:
             b = bars[s].get(day)
             if b is not None:
-                last_close[s] = b[3]
+                last_close[s], last_k[s] = b[3], b[6]
         eq = equity()
         curve.append((day, eq, 1 - cash / eq))
         prev = day
     for s in list(open_pos):  # value what is still held at the last price
-        close_out(s, days[-1], last_close[s], "still open")
+        close_out(s, days[-1], last_close[s], "still open", last_k[s])
     curve[-1] = (days[-1], cash, curve[-1][2])
     c = pd.DataFrame(curve, columns=["day", "equity", "invested"]).set_index("day")
     return {"trades": pd.DataFrame(trades), "curve": c, "stats": stats(c, pd.DataFrame(trades), capital)}

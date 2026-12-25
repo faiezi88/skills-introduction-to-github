@@ -43,31 +43,38 @@ class AlpacaClient:
             self._sleep(15 * (attempt + 1))
         raise AlpacaError("rate limit still reached after waiting")
 
-    def bars(self, symbols: list[str], start: str, chunk: int = 100) -> dict[str, pd.DataFrame]:
-        """Split- and dividend-adjusted daily bars, keyed by the Yahoo symbol (BRK-B, not BRK.B)."""
+    def bars(self, symbols: list[str], start: str, chunk: int = 100, adjustment: str = "all",
+             asof: str | None = None) -> dict[str, pd.DataFrame]:
+        """Daily bars, keyed by the Yahoo symbol (BRK-B, not BRK.B). Split- and dividend-adjusted by default.
+
+        `asof` finds the company that used the symbol on that day, which matters for renamed and delisted stocks.
+        """
         out: dict[str, pd.DataFrame] = {}
         for i in range(0, len(symbols), chunk):
-            out.update(self._batch(symbols[i:i + chunk], start))
+            out.update(self._batch(symbols[i:i + chunk], start, adjustment, asof))
         return out
 
-    def _batch(self, symbols: list[str], start: str) -> dict[str, pd.DataFrame]:
+    def _batch(self, symbols: list[str], start: str, adjustment: str, asof: str | None) -> dict[str, pd.DataFrame]:
         names = {s.replace("-", "."): s for s in symbols}
-        params = {"symbols": ",".join(names), "timeframe": "1Day", "adjustment": "all", "start": start,
+        params = {"symbols": ",".join(names), "timeframe": "1Day", "adjustment": adjustment, "start": start,
                   "end": (pd.Timestamp.now(tz="UTC") - pd.Timedelta(minutes=16)).strftime("%Y-%m-%dT%H:%M:%SZ"),
                   "limit": 10000}
+        if asof:
+            params["asof"] = asof
         raw: dict[str, list] = {}
         while True:
             r = self._page(params)
             if r.status_code == 403 and self.feed == "sip":
                 self.feed = "iex"
-                return self._batch(symbols, start)
+                return self._batch(symbols, start, adjustment, asof)
             if r.status_code in (401, 403):
                 raise AlpacaError("Alpaca rejected the API keys")
             if r.status_code == 400:  # one unknown symbol fails the whole request: split to isolate it
                 if len(symbols) == 1:
                     return {}
                 mid = len(symbols) // 2
-                return {**self._batch(symbols[:mid], start), **self._batch(symbols[mid:], start)}
+                return {**self._batch(symbols[:mid], start, adjustment, asof),
+                        **self._batch(symbols[mid:], start, adjustment, asof)}
             if r.status_code != 200:
                 raise AlpacaError(f"Alpaca answered HTTP {r.status_code}")
             body = r.json()

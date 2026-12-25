@@ -75,12 +75,14 @@ python -m tradebot portfolio
 python -m tradebot history --csv journal.csv
 ```
 
-**Backtest** (Bursa only)
+**Backtest**
 ```bash
-python -m tradebot backtest --start 2016-01-01 --capital 10000 --csv trades.csv
+python -m tradebot backtest --start 2016-01-01 --capital 10000 --csv trades.csv   # Bursa
+python -m tradebot backtest us --capital 5000 --csv us-trades.csv                 # US, from 2017
 ```
+The US test needs the Alpaca key and takes about 20 minutes the first time. The rest of this section is about Bursa.
 Replays the live screener for each past day and trades its BUY SETUPs with Moomoo MY fees and one price
-step of slippage. See "Backtest result" below.
+step of slippage. See the backtest results below.
 
 **Paper test** (Bursa: current rules beside improved rules, RM10,000 each, no real orders)
 ```bash
@@ -148,6 +150,32 @@ had not been looked at before. Return a year with RM10,000, median of 12 runs wi
 
 The KLCI rose 5.9% a year in 2005-2015 before dividends. No variant is proven better. Paper trade before relying on one.
 
+## Backtest result (US, January 2017 to 24 December 2026)
+
+After Moomoo MY fees and 0.05% slippage per order, starting with USD5,000. Median of 12 runs with small random
+changes to the ranking, because a single run depends a lot on which of ~180 daily setups gets the cash.
+
+| | Return a year | Range of the 12 runs | Worst fall (median) |
+|---|---|---|---|
+| Current rules | +0.7% | -4.7% to +4.1% | -33% |
+| Current rules, ranking also uses SEC earnings filed by then | -0.3% | -5.9% to +4.7% | -41% |
+| Sell under the 50-day average instead of at +20% | -2.4% | -6.1% to +0.3% | -44% |
+| ...and also buy in a Correction | -6.2% | -12.1% to -2.1% | -60% |
+| VCP setups only | -1.6% | -5.3% to +2.8% | -37% |
+| Random liquid stocks, same entries and exits | +4.2% | -0.8% to +7.8% | -27% |
+| S&P 500 ETF (SPY), dividends taxed at 30% | +13.8% | | -34% |
+
+**The rules did not beat holding the index, or even random liquid stocks.** The proposed stocks rose slightly less
+than the average liquid S&P 1500 stock over the next month (-0.4 points, within the range of luck). Fees are not the
+main cause: without any costs the rules still made only 3.0% a year.
+
+How it was tested:
+- Prices are Alpaca's, from all US exchanges. `data/universe/us_history.csv` holds the S&P 1500 members at the start of
+  each quarter, taken from old versions of Wikipedia's lists, so delisted companies are included.
+- `us_price_fixes.csv` lists 58 splits and spin-offs that Alpaca misses or adjusts the wrong way. Smaller ones may remain.
+- Small caps join in October 2018, when Wikipedia's S&P 600 list begins, and that list was partly out of date until 2021.
+- Not included: currency conversion, tax on dividends in the bot's own trades, institutional ownership (I).
+
 ## Known limitations
 - Scans use completed trading days only; today's bar is ignored until after the close.
 - Yahoo often blocks profile data, so CAN SLIM "I" (institutional ownership) may show no data.
@@ -157,7 +185,7 @@ The KLCI rose 5.9% a year in 2005-2015 before dividends. No variant is proven be
 ## Roadmap
 - **Phase 2**: AI "world situation" summary of headlines (Claude API, optional), Telegram alerts
   (pivot breakouts, stop hits), sell-rule monitor.
-- **Phase 3**: Bursa backtest done; improve the rules on older data and confirm on unseen years.
+- **Phase 3**: Bursa and US backtests done; improve the rules on older data and confirm on unseen years.
 - **Phase 4** (optional): broker connections: Alpaca paper (US), Luno (BTC), with kill switch & loss limits.
 
 Run tests: `pytest -q`
