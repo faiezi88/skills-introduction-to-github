@@ -31,12 +31,15 @@ what changed since the report before. It proposes nothing to buy by itself and n
    | Label | Rule |
    |---|---|
    | FALLING | down 15% in 5 days or 20% in 20 days |
-   | HYPE RISK | pinned price, UMA query, SEC suspension, or (without takeover news) three hype signs: sharp rise, 3x volume, low price, loss-making, no business news, Reddit mentions doubled |
-   | LASTING | quarterly earnings up 25%+, RS 80+, 7 of 8 trend checks, no 40% fall in 60 sessions |
-   | TEMPORARY | sharp rise or burst of headlines without that support |
+   | HYPE RISK | pinned price, UMA query, SEC suspension, or (without takeover news) three hype signs: sharp rise, 3x volume, low price, loss-making, no results, contract or guidance headline, Reddit mentions doubled |
+   | LASTING | quarterly earnings up 25%+ and no loss, RS 80+, 7 of 8 trend checks, at or above the 50-day average, up less than 25% in 5 days and 30% in a month, no 40% fall in 60 sessions |
+   | TEMPORARY | sharp rise or burst of headlines that does not meet the LASTING rules |
    | UNCLEAR | everything else |
 
-HYPE RISK describes a pattern. It is not evidence that anyone is manipulating the stock.
+Risk is never `lower` for a TEMPORARY move, a price under its 50-day average, bad or unchecked news, or a market in a
+Correction. Headlines are judged by keywords, so some are misread: open them before relying on a label.
+
+The labels are not backtested, and each report says so. HYPE RISK describes a pattern. It is not evidence that anyone is manipulating the stock.
 
 ## Outside forces
 

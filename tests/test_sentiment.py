@@ -54,6 +54,23 @@ def test_reddit_jump_counts_only_when_big_and_sudden():
     assert say(20, 2) != HYPE and say(400, 390) != HYPE
 
 
+@pytest.mark.parametrize("title", ["Why Acme earnings could be up next", "Acme profit jumps on disposal gain", "Acme targets 20pc sales growth in FY2027"])
+def test_guesses_and_one_off_gains_are_not_good_news(title):
+    assert news(title)["good"] == [] and news("Acme profit jumps 40%")["good"]
+
+
+def test_lasting_needs_an_uptrend_that_is_not_overheated():
+    label = lambda **p: classify("us", {**CALM, **p}, 92, 8, GROWING, news("Acme profit jumps"))["label"]
+    assert label() == LASTING and label(r20=0.89, above50=0.49) == TEMPORARY and label(r20=0.31) == TEMPORARY and label(above50=-0.1) != LASTING
+
+
+def test_a_correction_is_never_lower_risk():
+    r = classify("bursa", CALM, 92, 8, GROWING, news(), correction=True)
+    assert r["label"] == LASTING and r["risk"] == "medium"
+    weak = classify("us", {**CALM, "above50": -0.18}, 5, 0, GROWING, news())
+    assert weak["risk"] == "medium"
+
+
 def test_exchange_query_or_pinned_price_is_hype_and_a_crash_is_falling():
     assert classify("bursa", CALM, 92, 8, GROWING, news(), uma=True)["label"] == HYPE
     assert classify("bursa", {**CALM, "pinned": True, "turnover": 0.02}, 92, 8, GROWING, news())["label"] == HYPE
@@ -83,7 +100,13 @@ def test_headline_heat_compares_this_week_with_the_three_before():
 
 @pytest.mark.parametrize("title,red", [
     ("PJBumi gets Bursa UMA query", True), ("Acme prices $100 million stock offering", True),
-    ("Acme profit falls 20%", True), ("Acme profit rises 20%", False), ("Acme offers new product", False)])
+    ("Acme profit falls 20%", True), ("Acme profit rises 20%", False), ("Acme offers new product", False),
+    ("Acme issues profit warning", True), ("Acme losses rise on weak demand", True), ("Acme loses contract with Petronas", True),
+    ("Acme cuts full-year guidance", True), ("Acme raises guidance", False), ("Acme wins contract", False), ("Acme losses narrow", False),
+    ("Acme slashes guidance", True), ("Net profit down 45%", True), ("Contract terminated by Petronas", True), ("Acme posts wider loss", True),
+    ("Acme files for Chapter 11 bankruptcy", True), ("Q3 loss narrows, revenue grows 30%", False), ("Acme cuts losses as sales grow", False),
+    ("Acme cuts loss forecast", False), ("Rate cut lifts market outlook", False), ("Hims weight loss revenue jumps 80%", False),
+    ("Investigational therapy shows promise", False)])
 def test_red_flags(title, red):
     assert bool(RED_FLAG.search(title)) == red
 

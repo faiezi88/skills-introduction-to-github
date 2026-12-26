@@ -20,6 +20,8 @@ from . import macro, sources
 from .classify import FALLING, HYPE, LASTING, TEMPORARY, UNCLEAR, classify, earnings, headline_counts, price_facts
 
 ORDER = [LASTING, TEMPORARY, HYPE, FALLING, UNCLEAR]
+UNTESTED = ("The labels are NOT backtested. LASTING means backed by earnings and an uptrend today, not a forecast; "
+            "HYPE RISK is a pattern, not proof of manipulation.")
 MIN_VALUE = {"bursa": 200_000, "us": 5_000_000}   # daily value traded; lower than the scan, to catch small-cap hype
 
 
@@ -88,7 +90,8 @@ def analyse(market: str, progress=None) -> dict:
         p, n = price_facts(frames[s], (shares or {}).get(s)), headline_counts(news.get(s))
         e = earnings(funds[s])
         r = classify(market, p, rs.get(s), tt[s], e, n, (reddit or {}).get(s), s in queried,
-                     any(names[s].lower() in h["title"].lower() for h in halted or []))
+                     any(names[s].lower() in h["title"].lower() for h in halted or []),
+                     correction=status.get("status") == "Correction")
         rows.append({"symbol": s, "name": names[s], "shariah": shariah[s], **r, **p,
                      "macro": macro.effect(macro.linked(market, s, funds[s].get("industry")), world["drivers"]), "rs": rs.get(s), "tt": tt[s],
                      "eps_growth": e["growth"], "sector": funds[s].get("sector"),
@@ -107,7 +110,7 @@ def analyse(market: str, progress=None) -> dict:
                     "Share counts": shares is not None}
     return {"market": market, "asOf": newest.date().isoformat(), "createdAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "data": "demo data, not real" if demo else "real, delayed (Yahoo daily closes)",
-            "status": status.get("status"), "advice": status.get("advice"), "sources": checked,
+            "note": UNTESTED, "status": status.get("status"), "advice": status.get("advice"), "sources": checked,
             "reddit_rising": reddit_rising(reddit), "world": world, "scanned": len(frames), "rows": rows}
 
 
@@ -154,6 +157,7 @@ def text(rep: dict, top: int = 12) -> str:
            f"Market: {rep['status']}. {rep['advice'] or ''}",
            "Sources: " + ", ".join(f"{k} {'ok' if v else 'NOT CHECKED'}" for k, v in rep["sources"].items()),
            *macro.lines(rep["world"]),
+           UNTESTED,
            f"{len(rep['rows'])} of {rep['scanned']} stocks looked at"]
     for label in ORDER[:-1]:
         rows = [r for r in rep["rows"] if r["label"] == label]

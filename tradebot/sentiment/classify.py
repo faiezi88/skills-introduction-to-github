@@ -23,12 +23,28 @@ GOOD_NEWS = re.compile(
     r"|(win|won|secure|bag|land|award)(s|ed)?\b.{0,40}(contract|order|job|project|deal|tender)"
     r"|long-term .{0,20}agreement|(fda|regulatory) approv", re.I)
 SHORT_LIVED = re.compile(
-    r"upgrade|price target|target price|top pick|rumou?r|speculat|takeover|buyout|privati[sz]ation|general offer|short squeeze|meme|most active"
+    r"upgrade(?! \w+ (system|plant|network))|price target|target price|top pick|rumou?r|speculat|takeover|buyout|privati[sz]ation|general offer|short squeeze|meme|most active"
     r"|(join|added to|inclusion in)\b.{0,25}(index|s&p|nasdaq|klci)|stock split|bonus issue", re.I)
+# Guesses about future results, and one-off gains, say nothing about how the business is doing.
+NOT_GOOD = re.compile(
+    r"\b(could|might|will|targets|expected|likely|preview)\b|(?<!in )(?<!after )(?<!since )(?<!from )(?<!by )\bmay\b(?! \d)"
+    r"|up next|\?|(?<!waste )disposal (gain|of)|gain (on|from) (the )?(disposal|sale)|divest|one-off|asset sale", re.I)
+# Checked against made-up and real headlines in tests/test_sentiment.py; add a headline there before changing it.
 RED_FLAG = re.compile(
-    r"\bUMA\b|unusual market activity|limit[- ]down|probe|investigat|lawsuit|sued|fraud|delist|going concern|PN17"
-    r"|reverse (stock )?split|private placement|(share|stock|public|direct) offering|trading halt|suspen(d|sion)"
-    r"|downgrade|(profit|earnings|revenue)\b.{0,25}\b(fall|fell|drop|plunge|slump|decline|miss)|net loss|short seller", re.I)
+    r"\bUMA\b|unusual market activity|limit[- ]down|probe|investigat(?!ional)|(?<!dismisses )lawsuit|sued|fraud|delist|going concern|PN17"
+    r"|reverse (stock )?split|private placement|(share|stock|public|direct) offering|trading halt|suspen(d|sion)|downgrade|short seller"
+    r"|bankrupt|chapter 11|legal action|summons|unpaid|\bdefault(s|ed)?\b|reprimand|restate"
+    # falling profits
+    r"|(profit|earnings|revenue)\b.{0,25}\b(fall|fell|drop|plunge|slump|decline|miss|tumble|slide|sink|halve)|(profit|earnings|revenue) (down|lower)\b"
+    r"|profit warning|net loss(?! narrow)|\b(wider|bigger|larger|deeper|surprise|unexpected) (net |quarterly )?loss"
+    r"|(?<!weight )(?<!weight-)\bloss(es)?\b((?!\b(narrow|as|while|sales|revenue|profit))[^,;]){0,25}\b(rise|rose|widen|grow|grew|deepen|jump|surge)"
+    r"|\b(swing|slip|fall|sink)s?\b[^,;]{0,15}\b(loss|the red)\b"
+    # cut guidance
+    r"|\b(cut|lower|slash|withdraw)(s|es|ed)?\b(?!.{0,12}\b(loss|capex|rates?|lift|boost|rais))[^,;]{0,25}(guidance|outlook|forecast)"
+    r"|(guidance|outlook|forecast) (is )?(cut|lowered|slashed)"
+    # lost business
+    r"|\b(lose|loses|lost|terminate[sd]?|cancel(s|led)?)\b.{0,40}\b(contract|(?<!in )order|deal|tender|licen[cs]e|customer)"
+    r"|\b(contract|order|deal|tender)\b.{0,15}\b(terminated|cancelled|canceled)", re.I)
 
 
 def headline_counts(news: list[dict] | None, now: datetime | None = None) -> dict | None:
@@ -44,7 +60,7 @@ def headline_counts(news: list[dict] | None, now: datetime | None = None) -> dic
 
     red = pick(RED_FLAG)
     return {"week": len(recent), "usual": round(usual, 1), "heat": round(len(recent) / max(usual, 1), 1),
-            "good": [n for n in pick(GOOD_NEWS) if n not in red], "short": pick(SHORT_LIVED), "red": red}
+            "good": [n for n in pick(GOOD_NEWS) if n not in red and not NOT_GOOD.search(n["title"])], "short": pick(SHORT_LIVED), "red": red}
 
 
 def is_pinned(turnover: float | None, daily_vol: float, value: float) -> bool:
@@ -82,7 +98,7 @@ def earnings(fund: dict | None) -> dict:
 
 
 def classify(market: str, p: dict, rs: float | None, tt: int, earn: dict, news: dict | None,
-             reddit: dict | None = None, uma: bool = False, suspended: bool = False) -> dict:
+             reddit: dict | None = None, uma: bool = False, suspended: bool = False, correction: bool = False) -> dict:
     """{"label", "why", "risks", "risk"}: reasons and risks are plain sentences."""
     cheap = 0.50 if market == "bursa" else 5.0
     thin = 500_000 if market == "bursa" else 10_000_000
@@ -104,7 +120,7 @@ def classify(market: str, p: dict, rs: float | None, tt: int, earn: dict, news: 
     if jumped and loss:
         hype.append("the company made a loss last quarter")
     if jumped and news is not None and not news["good"] and not any(DEAL.search(n["title"]) for n in news["short"]):
-        hype.append("no business news found that explains the rise")
+        hype.append("no results, contract or guidance headline found to explain the rise")
     if reddit and reddit["mentions"] >= 50 and reddit["mentions"] >= 2 * max(reddit["before"], 1):
         hype.append(f"Reddit mentions jumped from {reddit['before']} to {reddit['mentions']} in a day")
     if p["worst_fall"] <= -0.40:
@@ -116,6 +132,10 @@ def classify(market: str, p: dict, rs: float | None, tt: int, earn: dict, news: 
 
     if p["above50"] >= 0.25:
         risks.append(f"{p['above50']:.0%} above its 50-day average, so a pullback could be sharp")
+    if p["above50"] < 0:
+        risks.append(f"{-p['above50']:.1%} below its 50-day average, a sign of weakness")
+    if correction:
+        risks.append("the whole market is in a correction, when most stocks fall")
     if p["value"] < thin:
         risks.append(f"thin trading, about {cur}{p['value'] / 1e6:.1f}m a day, so it can be hard to sell")
     if loss:
@@ -143,7 +163,8 @@ def classify(market: str, p: dict, rs: float | None, tt: int, earn: dict, news: 
     elif uma or suspended or (len(hype) >= 3 and not deal):
         label = HYPE
         why += hype or ["regulator or exchange action, see the risks"]
-    elif grew and tt >= 7 and (rs or 0) >= 80 and p["r5"] < 0.25 and p["worst_fall"] > -0.40:
+    elif grew and tt >= 7 and (rs or 0) >= 80 and p["r5"] < 0.25 and p["r20"] < 0.30 \
+            and p["above50"] >= 0 and p["worst_fall"] > -0.40:
         label = LASTING
         why += [f"earnings up {g:.0%} on a year ago" if g < 5 else "earnings up more than 5 times on a year ago, from a low base",
                 f"stronger than {rs:.0f}% of the market over 12 months", f"passes {tt} of 8 uptrend checks"]
@@ -151,19 +172,22 @@ def classify(market: str, p: dict, rs: float | None, tt: int, earn: dict, news: 
             why.append(f"news: \"{news['good'][0]['title']}\"")
     elif jumped or (news and news["heat"] >= 2.5 and news["week"] >= 5):
         label = TEMPORARY
-        why += hype or [f"{p['r5']:+.0%} in 5 days and {p['r20']:+.0%} in a month"]
+        why += hype or ([f"{p['r5']:+.0%} in 5 days and {p['r20']:+.0%} in a month"] if jumped else [])
         if news and news["heat"] >= 2.5 and news["week"] >= 5:
             why.append(f"{news['week']} headlines this week against about {news['usual']:g} normally")
         if news and news["short"]:
             why.append(f"news: \"{(deal or news['short'])[0]['title']}\"")
         if deal:
             risks.append("the price depends on a deal that may not happen")
-        if not grew:
+        if grew:
+            why.append("earnings are growing, but the price or trend does not meet the LASTING rules")
+        else:
             why.append("no earnings growth of 25% or more to support it")
     else:
         label = UNCLEAR
         why.append("strong price, but the earnings or trend evidence is incomplete" if (rs or 0) >= 80 else "nothing stands out")
     points = len(risks) + (4 if label in (HYPE, FALLING) else 1 if label == TEMPORARY else 0)
-    if news is None or news["red"]:   # unknown or bad news is never "lower" risk
+    # Unknown or bad news, a weak price, a short-lived move or a falling market is never "lower" risk.
+    if news is None or news["red"] or correction or p["above50"] < 0 or label == TEMPORARY:
         points = max(points, 2)
     return {"label": label, "why": why, "risks": risks, "risk": "high" if points >= 4 else "medium" if points >= 2 else "lower"}
