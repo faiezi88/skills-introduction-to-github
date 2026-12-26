@@ -11,10 +11,14 @@
   python -m tradebot sell AAPL 10 --price 250
   python -m tradebot log buy 1155.KL 100 --price 9.80 --stop 9.10   # record a real Bursa trade
   python -m tradebot portfolio
+  python -m tradebot risk                   # how close each account is to the portfolio limits
   python -m tradebot history
   python -m tradebot backtest --start 2016-01-01   # would the Bursa rules have made money?
   python -m tradebot backtest us            # the same for US stocks, from 2017 (needs the Alpaca key)
   python -m tradebot papertest --state DIR   # current and improved Bursa rules, side by side
+  python -m tradebot daily bursa --state state --out out   # daily update for the tracker app
+  python -m tradebot alert --out out --chat-file FILE     # send that run's alerts to the phone
+  python -m tradebot check us --state state --sent FILE --chat-file FILE   # price check during trading
   python -m tradebot universe --update      # refresh Bursa + S&P 1500 lists
   python -m tradebot universe --history     # rebuild the past S&P 1500 lists for the US backtest
 """
@@ -22,6 +26,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 
 import pandas as pd
@@ -92,7 +97,25 @@ def cmd_scan(a):
         print(f"saved {a.csv}")
 
 
+def _btc_backtest(start: str) -> None:
+    from .backtest import bitcoin as b
+
+    print("Replaying the signal for every past day (about a minute)...", file=sys.stderr)
+    res = b.compare(b.load(), start)
+    days = next(iter(res.values()))["curve"].index
+    print(f"{days[0].date()} to {days[-1].date()}, in ringgit, all in or all out, {b.COST:.2%} cost per order")
+    for name, r in res.items():
+        s = b.stats(r["curve"])
+        print(f"  {name:<48} {s['cagr']:+7.1%} a year, worst fall {s['max_dd']:6.1%}, {len(r['trades'])} trades")
+
+
 def cmd_btc(a):
+    if a.papertest:
+        from .btc_papertest import update
+
+        return print(update(a.papertest, a.start))
+    if a.backtest:
+        return _btc_backtest(a.start or "2015-05-01")
     from .strategy.proposals import bitcoin_signal
 
     s = bitcoin_signal()
@@ -146,7 +169,8 @@ def _order(a, side: str, mode: str):
     price = a.price or _price(a.symbol)
     if not price:
         sys.exit("no price available - pass --price")
-    pv = acct.preview(a.symbol, side, a.qty, price, a.stop, mode)
+    ignore = getattr(a, "ignore_limits", False)
+    pv = acct.preview(a.symbol, side, a.qty, price, a.stop, mode, ignore)
     print(f"\n  {mode.upper()} {side.upper()} {a.qty:g} {a.symbol} @ {price:,.4f} {pv['currency']}")
     print(f"  value {pv['value']:,.2f}  fees {pv['fees']:,.2f}  stop {a.stop or '-'}  target {a.target or '-'}")
     if pv["risk_if_stopped"]:
@@ -161,7 +185,8 @@ def _order(a, side: str, mode: str):
         print("  cancelled")
         return
     try:
-        tid = acct.place(a.symbol, side, a.qty, price, a.stop, a.target, note=a.note or "", mode=mode, confirmed=True)
+        tid = acct.place(a.symbol, side, a.qty, price, a.stop, a.target, note=a.note or "", mode=mode, confirmed=True,
+                         ignore_limits=ignore)
         print(f"  recorded trade #{tid}")
     except OrderRejected as e:
         sys.exit(f"  rejected: {e}")
@@ -193,6 +218,27 @@ def cmd_portfolio(a):
                 print(f"  !! {r['symbol']} is at/below its stop ({r['stop']}) - sell rule triggered")
 
 
+def cmd_risk(a):
+    from .config import SETTINGS
+    from .trading.limits import Limits
+    from .trading.paper import PaperAccount
+
+    acct, lim = PaperAccount(), Limits.from_settings()
+    cap = lambda x: f"{x:.0%}" if x else "off"  # noqa: E731
+    for mode in ("paper", "manual"):
+        for cur in SETTINGS.capital:
+            s = acct.state(cur, mode)
+            print(f"\n== {mode.upper()} {cur}: {s.equity:,.2f} ==")
+            print(f"  open risk {s.open_risk / s.equity:.1%} of {cap(lim.open_risk)}")
+            print(f"  below peak {abs(s.drawdown):.1%} (pause at {cap(lim.drawdown)})"
+                  + (f" - NEW BUYS PAUSED until {s.paused_until.date()}" if s.paused_until is not None else ""))
+            for name, v in sorted(s.sectors.items(), key=lambda x: -x[1]):
+                print(f"  {name}: {v / s.equity:.0%} of {cap(lim.sector)}")
+            for n in s.notes:
+                print(f"  ! {n}")
+    print("\nValued at the last daily close (Yahoo, delayed; Bitcoin from Luno or Yahoo).")
+
+
 def cmd_history(a):
     from .trading.paper import PaperAccount
 
@@ -208,7 +254,8 @@ def cmd_backtest(a):
     from .backtest.engine import Rules, run
     from .backtest.signals import replay
     from .config import MARKETS, SETTINGS
-    from .data.universe import load_universe
+    from .data.universe import load_sectors, load_universe
+    from .trading.limits import Limits
 
     spec, members = MARKETS[a.market], None
     start = a.start or (us.FIRST_TEST_DAY if a.market == "us" else "2016-01-01")
@@ -232,7 +279,8 @@ def cmd_backtest(a):
     if r["proposals"].empty:
         sys.exit("no proposals in this period")
     res = run(a.market, hist, r["proposals"], r["statuses"], r["days"], capital,
-              Rules(exit=a.exit, market_filter=not a.ignore_market, max_step=a.max_step / 100))
+              Rules(exit=a.exit, market_filter=not a.ignore_market, max_step=a.max_step / 100),
+              limits=Limits.from_settings() if a.limits else None, sectors=load_sectors())
     s = res["stats"]
     print(f"\n{r['days'][0].date()} to {r['days'][-1].date()}, {spec.currency} {capital:,.0f}, after fees and slippage")
     print(f"  return {s['total']:+.1%} ({s['cagr']:+.1%} a year), worst fall {s['max_dd']:.1%}, "
@@ -256,20 +304,61 @@ def cmd_papertest(a):
 
 
 def cmd_universe(a):
-    from .data.universe import load_universe, update_bursa, update_us
+    from .data.universe import load_universe, update_bursa, update_sectors, update_us
 
     if a.history:
         from .backtest.us import update_history
 
         print(f"us history: {update_history()['symbol'].nunique()} symbols saved")
     if a.update:
-        for name, fn in (("bursa", update_bursa), ("us", update_us)):
+        for name, fn in (("bursa", update_bursa), ("us", update_us), ("sectors", update_sectors)):
             try:
                 print(f"{name}: {len(fn())} symbols saved")
             except Exception as e:
                 print(f"{name}: update failed ({e}) - seed list will be used")
     for m in ("bursa", "us"):
         print(f"{m}: {len(load_universe(m))} symbols in universe")
+
+
+def cmd_daily(a):
+    from .alerts import find_alerts
+    from .daily import build_update, load_state, summary, write_update
+
+    state = load_state(a.state)
+    docs = build_update(a.market, state)
+    alerts = find_alerts(docs, state, a.market)   # also marks the stock documents, so before writing them
+    manifest = write_update(docs, state, a.out)
+    (manifest.parent / "alerts.json").write_text(json.dumps(alerts, ensure_ascii=False))
+    print(summary(docs, a.market))
+    for x in alerts["alerts"]:
+        print(f"PHONE ALERT {x['text']}")
+    print(f"\n{len(docs)} documents ready: {manifest}")
+
+
+def cmd_alert(a):
+    from .alerts import AlertNotSent, find_chat, send, send_run
+
+    try:
+        if a.test:
+            send("Trading bot test", "Phone alerts work. This is a test, not a trade signal.", a.chat_file)
+            print("Test message sent.")
+        elif a.find_chat:
+            print(f"Saved the chat with {find_chat(a.chat_file)}.")
+        else:
+            print(send_run(a.out, a.chat_file))
+    except (AlertNotSent, OSError) as e:
+        sys.exit(f"Alert NOT sent: {e}")
+
+
+def cmd_check(a):
+    from .alerts import AlertNotSent
+    from .daily import load_state
+    from .intraday import run
+
+    try:
+        print(run(a.market, load_state(a.state), a.sent, a.chat_file))
+    except AlertNotSent as e:
+        sys.exit(f"Alert NOT sent: {e}")
 
 
 def cmd_shariah(a):
@@ -294,7 +383,11 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--csv")
     s.set_defaults(fn=cmd_scan)
 
-    sub.add_parser("btc", help="Bitcoin signal").set_defaults(fn=cmd_btc)
+    s = sub.add_parser("btc", help="Bitcoin signal")
+    s.add_argument("--backtest", action="store_true", help="test the signal on past prices against holding")
+    s.add_argument("--start", help="first day of the backtest, or of a new paper test")
+    s.add_argument("--papertest", metavar="DIR", help="update the pretend-money accounts kept in this private folder")
+    s.set_defaults(fn=cmd_btc)
 
     s = sub.add_parser("price")
     s.add_argument("symbol")
@@ -317,6 +410,8 @@ def build_parser() -> argparse.ArgumentParser:
         s.add_argument("--target", type=float)
         s.add_argument("--note")
         s.add_argument("-y", "--yes", action="store_true", help="skip confirmation prompt")
+        if side == "buy":
+            s.add_argument("--ignore-limits", action="store_true", help="place it even if it breaks a portfolio limit")
         s.set_defaults(fn=lambda a, side=side: _order(a, side, "paper"))
 
     s = sub.add_parser("log", help="record a REAL trade you made at your broker")
@@ -331,6 +426,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.set_defaults(fn=lambda a: _order(a, a.side, "manual"))
 
     sub.add_parser("portfolio").set_defaults(fn=cmd_portfolio)
+    sub.add_parser("risk", help="portfolio risk limits: open risk, sectors, pause").set_defaults(fn=cmd_risk)
     s = sub.add_parser("history")
     s.add_argument("--csv")
     s.set_defaults(fn=cmd_history)
@@ -341,6 +437,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--capital", type=float, help="default: your capital setting for that market")
     s.add_argument("--max-step", type=float, default=0,
                    help="skip stocks where one price step costs more than this %% of the price, e.g. 0.7")
+    s.add_argument("--limits", action="store_true", help="apply the portfolio risk limits")
     s.add_argument("--exit", choices=["target", "ma50"], default="target",
                    help="target: sell at the stop or +20%%. ma50: stop, or a close under the 50-day average")
     s.add_argument("--ignore-market", action="store_true", help="also buy during a Correction")
@@ -356,6 +453,24 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--update", action="store_true")
     s.add_argument("--history", action="store_true", help="rebuild the past S&P 1500 lists from Wikipedia")
     s.set_defaults(fn=cmd_universe)
+    s = sub.add_parser("daily", help="scan one market and write the tracker app's daily update")
+    s.add_argument("market", choices=["bursa", "us"])
+    s.add_argument("--state", required=True, help="folder with the app's exported collections")
+    s.add_argument("--out", required=True, help="folder for the documents and manifest.json")
+    s.set_defaults(fn=cmd_daily)
+    s = sub.add_parser("alert", help="send a daily run's alerts to the phone through Telegram")
+    s.add_argument("--chat-file", required=True, help="private file holding the Telegram chat number; never commit it")
+    g = s.add_mutually_exclusive_group(required=True)
+    g.add_argument("--out", help="the --out folder of the daily run")
+    g.add_argument("--test", action="store_true", help="send a test message instead")
+    g.add_argument("--find-chat", action="store_true", help="first set-up: save the chat of whoever wrote to the bot")
+    s.set_defaults(fn=cmd_alert)
+    s = sub.add_parser("check", help="price check of followed stocks and buy setups while the market is open")
+    s.add_argument("market", choices=["bursa", "us"])
+    s.add_argument("--state", required=True, help="folder with the app's exported collections")
+    s.add_argument("--sent", required=True, help="private file that remembers today's alerts; never commit it")
+    s.add_argument("--chat-file", help="private file holding the Telegram chat number; leave out to only show the result")
+    s.set_defaults(fn=cmd_check)
     s = sub.add_parser("shariah", help="import the SC Shariah-compliant list (PDF)")
     s.add_argument("pdf")
     s.set_defaults(fn=cmd_shariah)

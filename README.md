@@ -67,13 +67,28 @@ Tabs: 🌍 Market · 🔎 Proposals · 📊 Chart · 🛒 Trade · 💼 Portfoli
 python -m tradebot market                 # market direction + world + headlines
 python -m tradebot scan bursa             # proposals for Bursa
 python -m tradebot scan us --min-tt 7     # include near-misses (7/8 criteria)
-python -m tradebot btc                    # Bitcoin signal
+python -m tradebot btc                    # Bitcoin signal (--backtest: test it on past prices)
 python -m tradebot price 1155.KL
 python -m tradebot buy 7277.KL 1000 --price 1.25 --stop 1.16   # paper trade
 python -m tradebot log buy 1155.KL 100 --price 9.80 --stop 9.10  # record a REAL trade
 python -m tradebot portfolio
 python -m tradebot history --csv journal.csv
 ```
+
+**Portfolio limits**
+```bash
+python -m tradebot risk        # how close each account is to its limits
+```
+| Limit | Default | Setting in `.env` (0 = off) |
+|---|---|---|
+| Total loss if every stop is hit | 6% of the account | `TRADEBOT_MAX_OPEN_RISK` |
+| One sector | 25% of the account | `TRADEBOT_MAX_SECTOR_PCT` |
+| Pause new buys after a fall from the peak | 10%, for 30 days | `TRADEBOT_PAUSE_DRAWDOWN`, `TRADEBOT_PAUSE_DAYS` |
+
+A paper buy that breaks a limit is refused, with the largest buy that fits, unless you add `--ignore-limits`.
+Logging a real trade only warns. Selling is never limited. MYR (Bursa and Bitcoin) and USD are separate accounts.
+After a pause, the peak is measured again from the account's value on that day. Past values use dividend-adjusted
+closes, so the peak can be slightly low. Sectors: `data/universe/sectors.csv` (Yahoo, and GICS from Wikipedia).
 
 **Backtest**
 ```bash
@@ -82,7 +97,7 @@ python -m tradebot backtest us --capital 5000 --csv us-trades.csv               
 ```
 The US test needs the Alpaca key and takes about 20 minutes the first time. The rest of this section is about Bursa.
 Replays the live screener for each past day and trades its BUY SETUPs with Moomoo MY fees and one price
-step of slippage. See the backtest results below.
+step of slippage. Add `--limits` to apply the portfolio limits (US too). See the backtest results below.
 
 **Paper test** (Bursa: current rules beside improved rules, RM10,000 each, no real orders)
 ```bash
@@ -90,6 +105,9 @@ python -m tradebot papertest --state ~/papertest --start 2026-12-24   # --start 
 ```
 Run it after any close; it catches up on missed sessions. Signals are saved once and never recalculated.
 Improved rules: skip stocks whose price step is over 0.7%, and sell below the 50-day average instead of at +20%.
+
+**Tracker app (daily, automatic)**: `python -m tradebot daily bursa --state DIR --out DIR` writes the update
+for the private web app in [`tracker/`](tracker/README.md), which records your trades and Buy/Watch/Skip decisions.
 
 **Offline demo** (synthetic data, no internet): set `TRADEBOT_DEMO=1`.
 
@@ -117,10 +135,12 @@ tradebot/
   analysis/              indicators, trend_template, rs, vcp, canslim, market
   strategy/proposals.py  the proposal maker
   backtest/              replays the proposal maker on past prices
-  trading/               risk checks, paper account + journal
+  daily.py               daily update for the tracker app
+  trading/               risk checks, portfolio limits, paper account + journal
   news/headlines.py      free RSS headlines
   cli.py                 command line
 app/dashboard.py         Streamlit UI
+tracker/                 private web app + daily run steps
 data/universe/           stock lists + Shariah overlay
 tests/                   pytest suite (runs offline)
 ```
@@ -149,6 +169,21 @@ had not been looked at before. Return a year with RM10,000, median of 12 runs wi
 | ...and also buy in a Correction (`--ignore-market`) | +10.8% | +23.3% (mostly 2020-21) |
 
 The KLCI rose 5.9% a year in 2005-2015 before dividends. No variant is proven better. Paper trade before relying on one.
+
+**Portfolio limits (6% open risk, 25% a sector, pause at -10%).** Bursa prices, RM10,000, after fees and slippage,
+median of 40 runs with random tie-breaking:
+
+| | Return a year, without / with | Worst fall, without / with |
+|---|---|---|
+| Current rules, 2005-2015 | +6.1% / +6.3% | -32% / -29% |
+| Current rules, 2016-2026 | +2.2% / +0.7% | -33% / -30% |
+| Improved rules, 2005-2015 | +6.3% / +12.3% | -36% / -26% |
+| Improved rules, 2016-2026 | +9.3% / +9.1% | -32% / -29% |
+
+The worst fall was usually a little smaller. No single limit did that consistently, and the change in return is not
+consistent either, so don't expect more profit. Results depend heavily on which stock is bought first: with the ranking
+shuffled more (up to 2 points), the current rules without limits returned -1.1% a year in 2016-2026. The pause does not cap losses at 10%: buying resumes after 30 days and several smaller falls
+can add up to about 30%. Today's sectors were used for past years. Not tested on US stocks or Bitcoin.
 
 ## Backtest result (US, January 2017 to 24 December 2026)
 
@@ -184,9 +219,32 @@ How it was tested:
 - The VCP detector is a heuristic. Always confirm on the chart.
 - The Shariah list must be re-imported from the SC PDF twice a year (`python -m tradebot shariah list.pdf`). See `data/universe/README.md`.
 
+## Bitcoin backtest
+
+Luno's daily bars need a key, so the bot uses Yahoo `BTC-USD` at each day's USD/MYR rate.
+
+`python -m tradebot btc --backtest --start 2018-01-01`. Real daily prices in ringgit to 23 December 2026, all in or
+all out, 0.70% cost per order (Luno's 0.60% taker fee plus 0.10% assumed slippage). Return a year / worst fall:
+
+| | From May 2015 | From January 2018 |
+|---|---|---|
+| Bot signal, with its buy point and stop | +49.7% / -67% | +12.9% / -52% |
+| Bot signal only | +52.1% / -66% | +14.2% / -59% |
+| Above the 200-day average | +58.0% / -65% | +16.9% / -62% |
+| 50-day above the 200-day average | +49.2% / -69% | +8.5% / -69% |
+| Just holding | +59.7% / -83% | +15.2% / -81% |
+
+The bot's signal reduced the falls but did not beat holding or the plain 200-day average. Over 92 overlapping
+four-year periods it returned more than holding in 10%. It made only 12 trades, and one (2015 to 2018) made most of
+the gain, so nothing here is statistically proven. Prices are Yahoo's world average, not Luno's own.
+
+**Paper test.** `python -m tradebot btc --papertest DIR` follows the bot's signal, the 200-day average and holding with
+RM10,000 of pretend money each (`--start` on the first run only). It catches up on missed days, saves each day's
+decision once and never recalculates it. Keep `DIR` outside this public repository.
+
 ## Roadmap
-- **Phase 2**: AI "world situation" summary of headlines (Claude API, optional), Telegram alerts
-  (pivot breakouts, stop hits), sell-rule monitor.
+- **Phase 2**: AI "world situation" summary of headlines (Claude API, optional), sell-rule monitor.
+  Phone alerts for buy points, stops and market direction are built: see `tracker/README.md`.
 - **Phase 3**: Bursa and US backtests done; improve the rules on older data and confirm on unseen years.
 - **Phase 4** (optional): broker connections: Alpaca paper (US), Luno (BTC), with kill switch & loss limits.
 

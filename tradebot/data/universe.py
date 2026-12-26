@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import logging
+from functools import lru_cache
 
 import pandas as pd
 
 from ..config import UNIVERSE_DIR
 
 log = logging.getLogger(__name__)
+YAHOO_SECTORS = ("Basic Materials", "Communication Services", "Consumer Cyclical", "Consumer Defensive", "Energy",
+                 "Financial Services", "Healthcare", "Industrials", "Real Estate", "Technology", "Utilities")
 
 
 def load_universe(market: str) -> pd.DataFrame:
@@ -35,6 +38,49 @@ def load_shariah() -> dict[str, str]:
         return {}
     df = pd.read_csv(p, dtype=str).fillna("")
     return dict(zip(df["symbol"].str.strip(), df["shariah"].str.strip().str.lower()))
+
+
+@lru_cache(maxsize=1)
+def load_sectors() -> dict[str, str]:
+    p = UNIVERSE_DIR / "sectors.csv"
+    if not p.exists():
+        return {}
+    df = pd.read_csv(p, dtype=str)
+    return dict(zip(df["symbol"], df["sector"]))
+
+
+def sector_of(symbol: str) -> str | None:
+    if "/" in symbol or symbol.upper().startswith("BTC"):
+        return "Bitcoin"
+    return load_sectors().get(symbol.upper())
+
+
+def update_sectors() -> pd.DataFrame:
+    """Yahoo's sectors for Bursa and the official GICS sectors (from Wikipedia) for the S&P 1500."""
+    import yfinance as yf
+    from yfinance import EquityQuery
+
+    rows = []
+    for sector in YAHOO_SECTORS:
+        q = EquityQuery("and", [EquityQuery("eq", ["exchange", "KLS"]), EquityQuery("eq", ["sector", sector])])
+        offset = 0
+        while True:
+            quotes = yf.screen(q, offset=offset, size=250).get("quotes", [])
+            rows += [(x["symbol"], sector, "Yahoo") for x in quotes]
+            offset += len(quotes)
+            if len(quotes) < 250:
+                break
+    if not rows:
+        raise RuntimeError("Yahoo screener returned no sectors")
+    for n in (500, 400, 600):
+        tables = pd.read_html(f"https://en.wikipedia.org/wiki/List_of_S%26P_{n}_companies",
+                              storage_options={"User-Agent": "Mozilla/5.0 tradebot"})
+        t = next(t for t in tables if "GICS Sector" in t.columns)
+        rows += [(s.replace(".", "-"), g, "GICS via Wikipedia") for s, g in zip(t["Symbol"].astype(str), t["GICS Sector"])]
+    df = pd.DataFrame(rows, columns=["symbol", "sector", "source"]).drop_duplicates("symbol").sort_values("symbol")
+    df.to_csv(UNIVERSE_DIR / "sectors.csv", index=False)
+    load_sectors.cache_clear()
+    return df
 
 
 def update_bursa(max_symbols: int = 2000) -> pd.DataFrame:

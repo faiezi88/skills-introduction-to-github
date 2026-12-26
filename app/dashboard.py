@@ -209,7 +209,9 @@ with tab_trade:
                                            stop=stop or None, target=target or None, note=note, mode=mode)
     pend = st.session_state.get("pending")
     if pend:
-        pv = acct.preview(pend["symbol"], pend["side"], pend["qty"], pend["price"], pend["stop"], pend["mode"])
+        ignore = pend["mode"] == "paper" and pend["side"] == "buy" and st.checkbox(
+            "Place it even if it breaks a portfolio limit", key="ignore_limits")
+        pv = acct.preview(pend["symbol"], pend["side"], pend["qty"], pend["price"], pend["stop"], pend["mode"], ignore)
         st.markdown(f"#### {pend['mode'].upper()} {pend['side'].upper()} {pend['qty']:g} **{pend['symbol']}** "
                     f"@ {pend['price']:,.4f} {pv['currency']}")
         st.write(f"Value **{pv['value']:,.2f}** · fees {pv['fees']:,.2f}"
@@ -222,7 +224,8 @@ with tab_trade:
         if c1.button("✅ Confirm", disabled=not pv["risk"].ok, type="primary"):
             try:
                 tid = acct.place(pend["symbol"], pend["side"], pend["qty"], pend["price"], pend["stop"],
-                                 pend["target"], note=pend["note"], mode=pend["mode"], confirmed=True)
+                                 pend["target"], note=pend["note"], mode=pend["mode"], confirmed=True,
+                                 ignore_limits=ignore)
                 st.success(f"Recorded trade #{tid}")
                 st.session_state.pop("pending")
             except OrderRejected as e:

@@ -18,6 +18,7 @@ import pandas as pd
 
 from ..config import MARKETS
 from ..strategy.proposals import round_tick, size_position
+from ..trading.limits import AccountState, DrawdownPause, Limits, check_limits
 
 
 @dataclass(frozen=True)
@@ -62,7 +63,9 @@ def _bars(df: pd.DataFrame) -> dict:
 
 
 def run(market: str, hist: dict[str, pd.DataFrame], proposals: pd.DataFrame, statuses: dict,
-        days: pd.DatetimeIndex, capital: float, rules: Rules = Rules()) -> dict:
+        days: pd.DatetimeIndex, capital: float, rules: Rules = Rules(),
+        limits: Limits | None = None, sectors: dict[str, str] | None = None) -> dict:
+    """`limits` adds the portfolio limits: a buy that breaks one is skipped, as a refused order would be."""
     lot = MARKETS[market].lot_size
     cost = COSTS[market] if rules.costs else (lambda value, shares, sell=False: 0.0)
 
@@ -87,6 +90,18 @@ def run(market: str, hist: dict[str, pd.DataFrame], proposals: pd.DataFrame, sta
     cash, open_pos, trades, curve = float(capital), {}, [], []
     last_close: dict[str, float] = {}
     last_k: dict[str, float] = {}  # quoted price / adjusted price
+    pause = DrawdownPause(limits) if limits else None
+
+    def sector(s):
+        return (sectors or {}).get(s.split("#")[0])  # 5182.KL#2 is a later piece of 5182.KL
+
+    def book(eq):
+        """The account as known at the last close."""
+        st = AccountState("", eq, pause.peak, sum(q["risk"] for q in open_pos.values()), {}, pause.until)
+        for s, q in open_pos.items():
+            if sector(s):
+                st.sectors[sector(s)] = st.sectors.get(sector(s), 0.0) + q["units"] * last_close[s]
+        return st
 
     def close_out(s, day, price, reason, k):
         """price is in adjusted units; k turns it into that day's quoted price."""
@@ -122,6 +137,9 @@ def run(market: str, hist: dict[str, pd.DataFrame], proposals: pd.DataFrame, sta
     prev = None
     for day in days:
         eq0 = equity()
+        if limits and prev is not None:
+            pause.update(prev, eq0)
+            state = book(eq0)
         for s in list(open_pos):
             b = bars[s].get(day)
             if b is not None:
@@ -141,6 +159,12 @@ def run(market: str, hist: dict[str, pd.DataFrame], proposals: pd.DataFrame, sta
                 need = shares * q["entry"] * 1.01 + 10
                 if shares == 0 or reserved + need > cash or invested + reserved + need > eq0 * hi + 11:
                     continue
+                if limits:
+                    if check_limits(state, limits, sector(s), shares, q["entry"], q["stop"], lot):
+                        continue
+                    state.open_risk += risk      # counted even if the order turns out not to fill
+                    if sector(s):
+                        state.sectors[sector(s)] = state.sectors.get(sector(s), 0.0) + shares * q["entry"]
                 reserved += need
                 b = bars[s].get(day)
                 if b is None or b[4] <= 0:

@@ -13,6 +13,8 @@ from pathlib import Path
 import pandas as pd
 
 from ..config import DB_PATH, MARKETS, SETTINGS
+from ..data.universe import sector_of
+from .limits import AccountState, Limits, account_state, check_limits, closes
 from .risk import check_order, market_of
 
 SCHEMA = """
@@ -39,9 +41,33 @@ class OrderRejected(Exception):
     pass
 
 
+def positions_from(df: pd.DataFrame) -> pd.DataFrame:
+    """Positions from a trade list in time order (average cost)."""
+    rows = {}
+    for _, t in df.iterrows():
+        p = rows.setdefault(t["symbol"], {"symbol": t["symbol"], "market": t["market"], "currency": t["currency"],
+                                          "qty": 0.0, "cost": 0.0, "realised": 0.0, "stop": None, "target": None})
+        if t["side"] == "buy":
+            p["qty"] += t["qty"]
+            p["cost"] += t["qty"] * t["price"] + t["fees"]
+            p["stop"] = t["stop"] if pd.notna(t["stop"]) else p["stop"]
+            p["target"] = t["target"] if pd.notna(t["target"]) else p["target"]
+        else:
+            avg = p["cost"] / p["qty"] if p["qty"] else 0
+            p["realised"] += t["qty"] * (t["price"] - avg) - t["fees"]
+            p["cost"] -= avg * t["qty"]
+            p["qty"] -= t["qty"]
+    out = pd.DataFrame(rows.values())
+    if out.empty:
+        return pd.DataFrame(columns=["symbol", "market", "currency", "qty", "avg_cost", "realised", "stop", "target"])
+    out["avg_cost"] = out["cost"] / out["qty"].where(out["qty"] > 0)
+    return out.drop(columns="cost")
+
+
 class PaperAccount:
-    def __init__(self, db_path: Path | str | None = None):
+    def __init__(self, db_path: Path | str | None = None, prices=None):
         self.db_path = str(db_path or DB_PATH)
+        self.prices = prices or closes  # symbol -> daily closes, used to value the account for the portfolio limits
         with self._conn() as c:
             c.executescript(SCHEMA)
 
@@ -67,26 +93,7 @@ class PaperAccount:
 
     def positions(self, mode: str | None = "paper") -> pd.DataFrame:
         """Open positions with average cost (FIFO-free average-cost method) and realised P&L."""
-        df = self.trades(mode)
-        rows = {}
-        for _, t in df.iterrows():
-            p = rows.setdefault(t["symbol"], {"symbol": t["symbol"], "market": t["market"], "currency": t["currency"],
-                                              "qty": 0.0, "cost": 0.0, "realised": 0.0, "stop": None, "target": None})
-            if t["side"] == "buy":
-                p["qty"] += t["qty"]
-                p["cost"] += t["qty"] * t["price"] + t["fees"]
-                p["stop"] = t["stop"] if pd.notna(t["stop"]) else p["stop"]
-                p["target"] = t["target"] if pd.notna(t["target"]) else p["target"]
-            else:
-                avg = p["cost"] / p["qty"] if p["qty"] else 0
-                p["realised"] += t["qty"] * (t["price"] - avg) - t["fees"]
-                p["cost"] -= avg * t["qty"]
-                p["qty"] -= t["qty"]
-        out = pd.DataFrame(rows.values())
-        if out.empty:
-            return pd.DataFrame(columns=["symbol", "market", "currency", "qty", "avg_cost", "realised", "stop", "target"])
-        out["avg_cost"] = out["cost"] / out["qty"].where(out["qty"] > 0)
-        return out.drop(columns="cost")
+        return positions_from(self.trades(mode))
 
     def held(self, symbol: str, mode: str = "paper") -> float:
         pos = self.positions(mode)
@@ -94,25 +101,45 @@ class PaperAccount:
         return float(row["qty"].iloc[0]) if len(row) else 0.0
 
     # ---------------------------------------------------------------- orders
-    def preview(self, symbol: str, side: str, qty: float, price: float, stop: float | None = None, mode: str = "paper"):
+    def state(self, currency: str, mode: str = "paper") -> AccountState:
+        return account_state(self.trades(mode), currency, SETTINGS.capital.get(currency, 0.0), self.prices,
+                             Limits.from_settings(), sector_of)
+
+    def preview(self, symbol: str, side: str, qty: float, price: float, stop: float | None = None, mode: str = "paper",
+                ignore_limits: bool = False):
+        """A paper buy over a portfolio limit is refused unless you overrule it. A real trade already happened,
+        so it only gets a warning."""
         m = MARKETS[market_of(symbol)]
         cash = self.cash(m.currency, mode) if mode == "paper" else float("inf")
         risk = check_order(symbol, side, qty, price, cash, self.held(symbol, mode), stop)
+        over = []
+        if side.lower() == "buy" and risk.ok:
+            state, sector = self.state(m.currency, mode), sector_of(symbol)
+            over = check_limits(state, Limits.from_settings(), sector, qty, price, stop,
+                                1e-6 if m.key == "crypto" else m.lot_size)
+            if mode == "paper" and not ignore_limits:
+                risk.errors += over
+                risk.ok = not over
+            else:
+                risk.warnings += [f"over limit: {o}" for o in over]
+            risk.warnings += state.notes + ([] if sector else [f"{symbol}: sector unknown, sector limit not checked"])
         fees = qty * price * m.fee_pct
         return {"symbol": symbol, "side": side, "qty": qty, "price": price, "value": qty * price,
                 "fees": fees, "currency": m.currency, "stop": stop, "cash_before": cash,
                 "risk_if_stopped": (price - stop) * qty if stop and side == "buy" else None,
-                "risk": risk}
+                "over_limits": over, "risk": risk}
 
     def place(self, symbol: str, side: str, qty: float, price: float, stop: float | None = None,
               target: float | None = None, setup: str = "", note: str = "", mode: str = "paper",
-              confirmed: bool = False) -> int:
+              confirmed: bool = False, ignore_limits: bool = False) -> int:
         """Record an order. `confirmed=True` is required: the bot never trades on its own."""
         if not confirmed:
             raise OrderRejected("order not confirmed by user")
-        pv = self.preview(symbol, side, qty, price, stop, mode)
+        pv = self.preview(symbol, side, qty, price, stop, mode, ignore_limits)
         if not pv["risk"].ok:
             raise OrderRejected("; ".join(pv["risk"].errors))
+        if pv["over_limits"]:
+            note = f"{note} [over limit: {'; '.join(pv['over_limits'])}]".strip()
         m = MARKETS[market_of(symbol)]
         with self._conn() as c:
             cur = c.execute(

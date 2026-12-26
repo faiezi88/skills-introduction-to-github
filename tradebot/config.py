@@ -86,6 +86,11 @@ class Settings:
     risk_per_trade: float = _f("TRADEBOT_RISK_PER_TRADE", 0.01)
     max_position_pct: float = _f("TRADEBOT_MAX_POSITION_PCT", 0.25)
     max_stop_pct: float = _f("TRADEBOT_MAX_STOP_PCT", 0.08)
+    # Portfolio limits, as shares of each currency account. 0 switches one off.
+    max_open_risk: float = _f("TRADEBOT_MAX_OPEN_RISK", 0.06)
+    max_sector_pct: float = _f("TRADEBOT_MAX_SECTOR_PCT", 0.25)
+    pause_drawdown: float = _f("TRADEBOT_PAUSE_DRAWDOWN", 0.10)
+    pause_days: float = _f("TRADEBOT_PAUSE_DAYS", 30)
     history_period: str = "2y"
     demo: bool = os.getenv("TRADEBOT_DEMO", "0").strip() == "1"
     crypto_exchange: str = os.getenv("TRADEBOT_CRYPTO_EXCHANGE", "luno")
