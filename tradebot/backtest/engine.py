@@ -20,6 +20,9 @@ from ..trading.fees import bursa_cost
 from ..trading.limits import AccountState, DrawdownPause, Limits, check_limits
 
 
+NOISE = 1e-6  # Yahoo's prices are only good to about 7 digits, so a low of 0.3900001 did touch a stop at 0.39
+
+
 @dataclass(frozen=True)
 class Rules:
     exit: str = "target"          # "target": stop or +20%.  "ma50": stop, or a close under the 50-day average
@@ -95,10 +98,10 @@ def run(market: str, hist: dict[str, pd.DataFrame], proposals: pd.DataFrame, sta
             return
         if pos["exit_next_open"] and not entered_today:
             close_out(s, day, o - slip * tick(o * k, market) / k, "below 50-day average")
-        elif l <= pos["stop"]:
+        elif l <= pos["stop"] * (1 + NOISE):
             fill = pos["stop"] if entered_today else min(o, pos["stop"])
             close_out(s, day, fill - slip * tick(fill * k, market) / k, "stop")
-        elif rules.exit == "target" and not entered_today and h >= pos["target"]:
+        elif rules.exit == "target" and not entered_today and h >= pos["target"] * (1 - NOISE):
             close_out(s, day, max(o, pos["target"]), "target")
         elif rules.exit == "ma50" and c < ma:
             pos["exit_next_open"] = True
@@ -139,7 +142,7 @@ def run(market: str, hist: dict[str, pd.DataFrame], proposals: pd.DataFrame, sta
                 if b is None or b[4] <= 0:
                     continue
                 o, h, k = b[0] * k0, b[1] * k0, b[6]
-                if h < q["entry"] or o > q["entry"] * 1.05:
+                if h < q["entry"] * (1 - NOISE) or o > q["entry"] * 1.05 * (1 + NOISE):
                     continue
                 price = max(o, q["entry"])
                 price += slip * tick(price, market)

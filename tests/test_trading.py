@@ -1,3 +1,4 @@
+import numpy as np
 import pytest
 
 from tradebot.strategy.proposals import build_proposal, size_position
@@ -92,3 +93,16 @@ def test_paper_fees_match_the_backtest():
     assert order_fee("us", 1_000, 10) == pytest.approx(1.42, abs=0.01)
     assert order_fee("us", 1_000, 10, sell=True) > order_fee("us", 1_000, 10)
     assert order_fee("crypto", 1_000, 0.01) == pytest.approx(6.0)
+
+
+def test_tiny_price_differences_do_not_change_a_proposal():
+    """Two Yahoo downloads differ in the 7th digit; equal highs and exact 3% swings must not turn on that."""
+    up = {"status": "Confirmed Uptrend", "exposure": (0.8, 1.0)}
+    base, cols, rng = vcp_stock(), ["Open", "High", "Low", "Close"], np.random.default_rng(1)
+    base[cols] = (base[cols] / 100 / 0.005).round() * 0.005  # a low-priced Bursa stock: many equal highs and lows
+    want = build_proposal("bursa", "TEST", "Test", "?", base, 95, up, {}, 5)
+    assert want
+    for _ in range(50):
+        noisy = base.copy()
+        noisy[cols] *= 1 + rng.uniform(-1e-7, 1e-7, noisy[cols].shape)
+        assert build_proposal("bursa", "TEST", "Test", "?", noisy, 95, up, {}, 5) == want
