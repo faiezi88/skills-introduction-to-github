@@ -187,22 +187,26 @@ can add up to about 30%. Today's sectors were used for past years. Not tested on
 
 ## Backtest result (US, January 2017 to 24 December 2026)
 
-After Moomoo MY fees and 0.05% slippage per order, starting with USD5,000. Median of 12 runs with small random
-changes to the ranking, because a single run depends a lot on which of ~180 daily setups gets the cash.
+After Moomoo MY fees and 0.05% slippage per order, starting with USD5,000. Each version ran 60 to 100 times with
+random changes to the ranking (normal, 3 points), because a single run depends a lot on which of ~180 daily setups
+gets the cash. "Usual range" is the 10th to 90th percentile.
 
-| | Return a year | Range of the 12 runs | Worst fall (median) |
+| | Return a year (median) | Usual range | Worst fall (median) |
 |---|---|---|---|
-| Current rules | +0.7% | -4.7% to +4.1% | -33% |
-| Current rules, ranking also uses SEC earnings filed by then | -0.3% | -5.9% to +4.7% | -41% |
-| Sell under the 50-day average instead of at +20% | -2.4% | -6.1% to +0.3% | -44% |
-| ...and also buy in a Correction | -6.2% | -12.1% to -2.1% | -60% |
-| VCP setups only | -1.6% | -5.3% to +2.8% | -37% |
-| Random liquid stocks, same entries and exits | +4.2% | -0.8% to +7.8% | -27% |
+| Current rules | -1.5% | -4.6% to +1.8% | -38% |
+| Current rules, ranking also uses SEC earnings filed by then | -1.1% | -4.4% to +1.5% | -41% |
+| Sell under the 50-day average instead of at +20% | -3.6% | -6.7% to -0.3% | -44% |
+| ...and also buy in a Correction | -6.7% | -10.6% to -2.0% | -61% |
+| VCP setups only | -2.0% | -4.3% to +2.1% | -40% |
+| Current rules, USD25,000 / USD100,000 | +0.5% / +0.6% | -1.4% to +3.8% / -1.9% to +4.2% | -33% / -32% |
+| Current rules, no fees or slippage | +1.7% | -1.8% to +4.0% | -32% |
+| Random liquid stocks, same entries and exits | +1.7% | -1.5% to +4.9% | -26% |
 | S&P 500 ETF (SPY), dividends taxed at 30% | +13.8% | | -34% |
 
-**The rules did not beat holding the index, or even random liquid stocks.** The proposed stocks rose slightly less
-than the average liquid S&P 1500 stock over the next month (-0.4 points, within the range of luck). Fees are not the
-main cause: without any costs the rules still made only 3.0% a year.
+**The rules lost badly to holding the index, and did not beat random liquid stocks.** The proposed stocks rose slightly
+less than the average liquid S&P 1500 stock over the next month (-0.4 points, within the range of luck). Costs take
+about 3 points a year on a small account, but even without them the rules are far behind the index.
+An earlier version of this table showed +0.7% for the current rules. That was the median of only 12 runs, too few.
 
 US buy setups therefore carry a backtest warning in the scan, the dashboard and each proposal's reasons.
 

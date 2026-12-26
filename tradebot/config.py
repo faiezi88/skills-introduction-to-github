@@ -49,7 +49,7 @@ MARKETS: dict[str, MarketSpec] = {
         key="us", name="US Stocks", currency="USD",
         index_symbol="^GSPC", extra_indices=("^IXIC",), lot_size=1,
         min_price=10.0, min_avg_value=10_000_000, fee_pct=0.0,
-        buy_warning="BACKTEST WARNING: these rules made about 0.7% a year in 2017-2026, against 13.8% for an S&P 500 ETF",
+        buy_warning="BACKTEST WARNING: these rules lost about 1.5% a year in 2017-2026, while an S&P 500 ETF gained 13.8% a year",
     ),
     "crypto": MarketSpec(
         key="crypto", name="Bitcoin", currency="MYR",
