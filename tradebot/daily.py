@@ -31,6 +31,7 @@ from .strategy.proposals import bitcoin_signal, market_overview, scan
 from .trading.limits import Limits, account_state, closes
 from .trading.paper import positions_from
 from .trading.risk import market_of
+from .trading.splits import apply_splits, find_splits, splits
 
 log = logging.getLogger(__name__)
 
@@ -75,7 +76,24 @@ def trades_frame(state: dict) -> pd.DataFrame:
     df["fees"] = pd.to_numeric(df["fees"]).fillna(0.0)
     df["market"] = [market_of(s) for s in df["symbol"]]
     df["currency"] = [MARKETS[m].currency for m in df["market"]]
-    return df.sort_values(["at", "id"]).reset_index(drop=True)
+    df = df.sort_values(["at", "id"]).reset_index(drop=True)
+    return apply_splits(df, state["latest"].get("risk", {}).get("data", {}).get("splits") or {})
+
+
+def _local(at: str) -> str:
+    """A trade's time in Malaysia."""
+    t = pd.Timestamp(at)
+    return (t.tz_convert(HOME).tz_localize(None) if t.tzinfo else t).isoformat()
+
+
+def note_splits(state: dict, prices) -> None:
+    """Find splits since each trade and keep them in `state`, so trades_frame() uses the new share count.
+    The journal itself is never changed."""
+    saved = state["latest"].get("risk") or {}
+    state["latest"]["risk"] = {**saved, "data": {**saved.get("data", {}), "splits": {}}}
+    df = trades_frame(state)
+    df["ts"] = [_local(t) for t in df["at"]]
+    state["latest"]["risk"]["data"]["splits"] = find_splits(df, prices, splits)
 
 
 def apply_settings(state: dict) -> None:
@@ -266,8 +284,7 @@ def _stock_docs(follow: dict, frames: dict, rs: dict, names: dict, now: str, sou
 def risk_doc(state: dict, prices, now: datetime) -> dict:
     """What the app can't work out by itself: each account's peak and pause, and the sectors of your stocks."""
     lim, trades = Limits.from_settings(), trades_frame(state)
-    trades["ts"] = [pd.Timestamp(t).tz_convert(HOME).tz_localize(None).isoformat() if pd.Timestamp(t).tzinfo
-                    else t for t in trades["at"]]
+    trades["ts"] = [_local(t) for t in trades["at"]]
     today = pd.Timestamp(now).tz_convert(HOME).tz_localize(None)
     accounts = {}
     for mode in ("paper", "manual"):
@@ -278,6 +295,7 @@ def risk_doc(state: dict, prices, now: datetime) -> dict:
                                    "pausedUntil": a.paused_until.date().isoformat() if a.paused_until is not None else None}
     followed = {s: sector_of(s) for s in tracked(state)}
     return {"updatedAt": now.isoformat(timespec="seconds"), "accounts": accounts,
+            "splits": state["latest"].get("risk", {}).get("data", {}).get("splits") or {},
             "sectors": {s: x for s, x in followed.items() if x},
             "limits": {"openRisk": lim.open_risk, "sector": lim.sector, "drawdown": lim.drawdown,
                        "pauseDays": lim.pause_days, "maxStop": SETTINGS.max_stop_pct}}
@@ -306,6 +324,18 @@ def build_update(market: str, state: dict, now: datetime | None = None) -> dict[
     for s in mine:
         if s not in frames:
             frames[s] = provider.history(s)
+
+    btc_df, cur, btc_source = btc_history()
+
+    def prices(s):
+        df = btc_df if market_of(s) == "crypto" else frames.get(s)
+        if df is None:
+            return closes(s)
+        return df["Close"] if len(df) else None
+
+    note_splits(state, prices)
+    follow = tracked(state)
+    mine = {s: follow[s] for s in mine}
 
     rows = props.head(TOP_PROPOSALS).to_dict("records")
     for r in rows:
@@ -336,7 +366,6 @@ def build_update(market: str, state: dict, now: datetime | None = None) -> dict[
         "proposals": [{k: r[k] for k in ("symbol", "name", "action", "score", "close", "entry", "stop")} for r in rows],
     }
 
-    btc_df, cur, btc_source = btc_history()
     ov = market_overview()
     docs["latest/overview"] = {
         "updatedAt": now, "source": source, "demo": SETTINGS.demo, "markets": ov["markets"], "world": ov["world"],
@@ -349,12 +378,6 @@ def build_update(market: str, state: dict, now: datetime | None = None) -> dict[
         k = float(btc_df["Close"].iloc[-1]) / btc["close"]
         btc.update({f: btc[f] * k for f in ("close", "entry", "stop")})
     docs["latest/btc"] = {**btc, "symbol": BTC, "currency": cur, "source": btc_source, "updatedAt": now}
-
-    def prices(s):
-        df = btc_df if market_of(s) == "crypto" else frames.get(s)
-        if df is None:
-            return closes(s)
-        return df["Close"] if len(df) else None
 
     docs["latest/risk"] = risk_doc(state, prices, at)
 

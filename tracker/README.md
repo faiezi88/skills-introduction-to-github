@@ -53,8 +53,10 @@ A free Telegram bot of your own sends one message per run when, since the last r
 
 Each level alerts once, and can alert again after the price has moved 3% back. Prices are closing prices
 from the free, delayed feeds, so these alerts come after the close. Neither they nor the check during trading
-hours replace a stop order at your broker. After a share split, check the stop you entered, because past prices are
-adjusted and your stop is not.
+hours replace a stop order at your broker. After a share split
+or bonus issue, the daily run converts your trades and stops to the new share count without changing the saved
+journal. On the day of the split itself, before that run, a false stop alert is possible, and the buy points and
+stops in your decisions are not converted, so check those yourself.
 
 The bot token is a secret: it is read from the environment variable `TELEGRAM_BOT_TOKEN` and must never be
 committed to this public repository. Messages hold the stock, price and level, never quantities or account

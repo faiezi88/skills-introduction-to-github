@@ -16,6 +16,7 @@ from ..config import DB_PATH, MARKETS, SETTINGS
 from ..data.universe import sector_of
 from .limits import AccountState, Limits, account_state, check_limits, closes
 from .risk import check_order, market_of
+from .splits import apply_splits, find_splits, splits as yahoo_splits
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS trades (
@@ -65,9 +66,10 @@ def positions_from(df: pd.DataFrame) -> pd.DataFrame:
 
 
 class PaperAccount:
-    def __init__(self, db_path: Path | str | None = None, prices=None):
+    def __init__(self, db_path: Path | str | None = None, prices=None, splits=None):
         self.db_path = str(db_path or DB_PATH)
         self.prices = prices or closes  # symbol -> daily closes, used to value the account for the portfolio limits
+        self.splits = splits or yahoo_splits
         with self._conn() as c:
             c.executescript(SCHEMA)
 
@@ -102,8 +104,14 @@ class PaperAccount:
 
     # ---------------------------------------------------------------- orders
     def state(self, currency: str, mode: str = "paper") -> AccountState:
-        return account_state(self.trades(mode), currency, SETTINGS.capital.get(currency, 0.0), self.prices,
-                             Limits.from_settings(), sector_of)
+        trades = self.trades(mode)
+        trades = trades[trades["currency"] == currency]
+        found = find_splits(trades, self.prices, self.splits)
+        state = account_state(apply_splits(trades, found), currency, SETTINGS.capital.get(currency, 0.0), self.prices,
+                              Limits.from_settings(), sector_of)
+        for s in sorted(set(trades.loc[trades["id"].astype(str).isin(found), "symbol"])):
+            state.notes.append(f"{s}: share split since you bought, limits use the new share count and price")
+        return state
 
     def preview(self, symbol: str, side: str, qty: float, price: float, stop: float | None = None, mode: str = "paper",
                 ignore_limits: bool = False):

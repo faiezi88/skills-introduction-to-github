@@ -111,6 +111,13 @@ class YahooProvider:
             out.update(cached(f"bulk:{','.join(part)}:{period}", _age_limit(part[0]), fetch) or {})
         return out
 
+    def splits(self, symbol: str) -> pd.Series:
+        """New shares per old share, by date (bonus issues included)."""
+        import yfinance as yf
+
+        got = cached(f"splits:{symbol}", _age_limit(symbol), lambda: {"splits": yf.Ticker(symbol).splits})
+        return got["splits"]
+
     def quote(self, symbol: str) -> float | None:
         import yfinance as yf
 
@@ -214,6 +221,9 @@ class DemoProvider:
 
     def bulk_history(self, symbols, period=None, chunk=150):
         return {s: synthetic_history(s) for s in symbols}
+
+    def splits(self, symbol: str) -> pd.Series:
+        return pd.Series(dtype=float)
 
     def quote(self, symbol: str) -> float | None:
         return float(synthetic_history(symbol)["Close"].iloc[-1])
