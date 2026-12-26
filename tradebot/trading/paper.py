@@ -46,7 +46,7 @@ def positions_from(df: pd.DataFrame) -> pd.DataFrame:
     rows = {}
     for _, t in df.iterrows():
         p = rows.setdefault(t["symbol"], {"symbol": t["symbol"], "market": t["market"], "currency": t["currency"],
-                                          "qty": 0.0, "cost": 0.0, "realised": 0.0, "stop": None, "target": None})
+                                          "qty": 0.0, "cost": 0.0, "realised": 0.0, "stop": None, "target": None, "split": False})
         if t["side"] == "buy":
             p["qty"] += t["qty"]
             p["cost"] += t["qty"] * t["price"] + t["fees"]
@@ -57,11 +57,15 @@ def positions_from(df: pd.DataFrame) -> pd.DataFrame:
             p["realised"] += t["qty"] * (t["price"] - avg) - t["fees"]
             p["cost"] -= avg * t["qty"]
             p["qty"] -= t["qty"]
+        p["split"] = p["split"] or t.get("split") is True
+        # Sold out, so the old stop must not come back with a later buy. A bonus issue can leave part of a share.
+        if p["qty"] < (1 if p["split"] else 1e-9):
+            p.update(qty=0.0, cost=0.0, stop=None, target=None, split=False)
     out = pd.DataFrame(rows.values())
     if out.empty:
         return pd.DataFrame(columns=["symbol", "market", "currency", "qty", "avg_cost", "realised", "stop", "target"])
     out["avg_cost"] = out["cost"] / out["qty"].where(out["qty"] > 0)
-    return out.drop(columns="cost")
+    return out.drop(columns=["cost", "split"])
 
 
 class PaperAccount:
