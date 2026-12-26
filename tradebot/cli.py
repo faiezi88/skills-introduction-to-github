@@ -224,7 +224,7 @@ def cmd_risk(a):
         for cur in SETTINGS.capital:
             s = acct.state(cur, mode)
             print(f"\n== {mode.upper()} {cur}: {s.equity:,.2f} ==")
-            print(f"  open risk {s.open_risk / s.equity:.1%} of {cap(lim.open_risk)}")
+            print(f"  open risk {s.open_risk / s.equity:.1%} of {cap(lim.open_risk)} (loss from cost if every stop is hit)")
             print(f"  below peak {abs(s.drawdown):.1%} (pause at {cap(lim.drawdown)})"
                   + (f" - NEW BUYS PAUSED until {s.paused_until.date()}" if s.paused_until is not None else ""))
             for name, v in sorted(s.sectors.items(), key=lambda x: -x[1]):

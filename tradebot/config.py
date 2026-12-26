@@ -38,6 +38,8 @@ class MarketSpec:
     fee_pct: float = 0.0
 
 
+TIMEZONES = {"bursa": "Asia/Kuala_Lumpur", "us": "America/New_York", "crypto": "Asia/Kuala_Lumpur"}
+
 MARKETS: dict[str, MarketSpec] = {
     "bursa": MarketSpec(
         key="bursa", name="Bursa Malaysia", currency="MYR",

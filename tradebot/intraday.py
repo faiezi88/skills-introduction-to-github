@@ -12,59 +12,76 @@ from pathlib import Path
 
 import pandas as pd
 
-from .alerts import MAX_CHASE, MAX_SETUPS, AlertNotSent, _price, send
-from .config import MARKETS, SETTINGS
-from .daily import broke_out, doc_id, luno_last, tracked
+from .alerts import (MAX_CHASE, MAX_SETUPS, URGENT, AlertNotSent, _price, label, loss_alert, sell_advice,
+                     send)
+from .config import MARKETS, SETTINGS, TIMEZONES
+from .daily import broke_out, doc_id, luno_last, stored_splits, tracked
 from .trading.risk import market_of
+from .trading.splits import merge
 
-TIMEZONES = {"bursa": "Asia/Kuala_Lumpur", "us": "America/New_York"}
 MAX_LEVEL_AGE = 7     # days: older buy setups are out of date
 
 
-def todays_bars(symbols: list[str], today: pd.Timestamp) -> dict[str, pd.DataFrame]:
-    """Daily bars including today's unfinished one. Stocks that have not traded today are left out."""
+def todays_bars(symbols: list[str], today: pd.Timestamp) -> tuple[dict, dict, bool]:
+    """(bars, splits, answered). Bars are daily and include today's unfinished one; stocks that have not traded
+    today are left out. `answered` says if the source returned any prices at all, old ones included."""
     import yfinance as yf
 
-    from .data.providers import _clean
+    from .data.providers import _clean, split_events
 
     if not symbols:
-        return {}
-    raw = yf.download(symbols, period="4mo", group_by="ticker", auto_adjust=True, threads=True, progress=False)
-    out = {}
+        return {}, {}, True
+    raw = yf.download(symbols, period="4mo", group_by="ticker", auto_adjust=True, actions=True, threads=True,
+                      progress=False)
+    out, splits, answered = {}, {}, False
     for s in symbols:
         try:
-            df = _clean(raw[s] if isinstance(raw.columns, pd.MultiIndex) else raw)
+            sub = raw[s] if isinstance(raw.columns, pd.MultiIndex) else raw
+            df = _clean(sub)
         except KeyError:
             continue
+        answered = answered or len(df) > 0
+        splits[s] = split_events(sub)
         if len(df) and df.index[-1].normalize() == today:
             out[s] = df
-    return out
+    return out, splits, answered
 
 
 def find(market: str, state: dict, frames: dict[str, pd.DataFrame], btc: float | None, today: pd.Timestamp,
-         reported: set[str]) -> list[dict]:
-    """New events as {"key", "kind", "text"}. `reported` holds today's keys from earlier checks."""
-    follow = tracked(state)
+         reported: set[str], splits: dict | None = None, missing: frozenset | set = frozenset()) -> list[dict]:
+    """New events as {"key", "kind", "text"}. `reported` holds today's keys from earlier checks, `missing`
+    the symbols that should have a price now but don't."""
+    known = stored_splits(state)
+    follow = tracked(state, known | {s: merge(known.get(s), x) for s, x in (splits or {}).items()})
     out = []
     overview = state["latest"].get("overview", {}).get("data", {}).get("markets", {})
 
     for s, t in follow.items():
         m = market_of(s)
         last = btc if m == "crypto" else float(frames[s]["Close"].iloc[-1]) if s in frames else None
-        if last is None:
-            continue
         doc = state["stocks"].get(doc_id(s), {}).get("data", {})
         seen = reported | {f"{s}|{k}" for k in doc.get("alerted") or []}   # the daily run reported these
         name = f"{doc['name']} ({s})" if doc.get("name") else s
 
         held = {mode: t[mode] for mode in ("manual", "paper") if t.get(mode)}
+        if last is None:
+            key = f"{s}|noprice"
+            if held and s in missing and key not in seen:
+                out.append({"key": key, "kind": "unchecked", "text": f"NOT CHECKED {name}: no price from today, so your "
+                            "stop could not be checked. It may not have traded yet, or the price source failed. "
+                            "Look at it at your broker."})
+            continue
+        change = last / float(frames[s]["Close"].iloc[-2]) - 1 if s in frames and len(frames[s]) > 1 else None
         for mode, position in held.items():
             stop = position.get("stop")
             key = f"{s}|stop:{mode}:{stop:g}" if stop else None
             if key and last <= stop and key not in seen:
-                label = "" if mode == "manual" else "paper trade, "
-                out.append({"key": key, "kind": "stop", "text": f"STOP {name}: {label}now {_price(last)}, at or below "
-                                                                f"your stop of {_price(stop)}. The rule is to sell."})
+                out.append({"key": key, "kind": "stop", "text": f"STOP {name}: {label(mode)}now {_price(last)}, at or below "
+                                                                f"your stop of {_price(stop)}. {sell_advice(change)}"})
+            key = f"{s}|loss:{mode}"
+            text = None if stop or key in seen else loss_alert(name, mode, "now", last, position["avg_cost"], change)
+            if text:
+                out.append({"key": key, "kind": "loss", "text": text})
         decision = t.get("decision") or {}
         entry = decision.get("entry")
         key = f"{s}|buy:{entry:g}" if entry else None
@@ -88,8 +105,8 @@ def find(market: str, state: dict, frames: dict[str, pd.DataFrame], btc: float |
             out.append({"key": f"{h['symbol']}|setup", "kind": "setup",
                         "text": f"BOT SETUP {h['name']} ({h['symbol']}): now {_price(h['close'])}, buy point "
                                 f"{_price(h['entry'])}, volume already {h['volRatio']:.1f}x a normal full day."})
-    order = {"stop": 0, "buy": 1, "setup": 2}
-    return sorted(out, key=lambda e: order[e["kind"]])
+    order = [*URGENT, "buy", "setup"]
+    return sorted(out, key=lambda e: order.index(e["kind"]))
 
 
 def run(market: str, state: dict, sent_file: Path, chat_file: Path | None, now: pd.Timestamp | None = None) -> str:
@@ -101,20 +118,28 @@ def run(market: str, state: dict, sent_file: Path, chat_file: Path | None, now: 
     latest = state["latest"].get(market, {}).get("data", {})
     wanted = {s for s in follow if market_of(s) == market}
     wanted |= {p["symbol"] for p in latest.get("proposals", []) if p.get("action") == "BUY SETUP"}
-    frames = todays_bars(sorted(wanted), today)
+    index = MARKETS[market].index_symbol   # shows if the market trades today when no followed stock has a price
+    frames, splits, answered = todays_bars(sorted(wanted | {index}), today) if wanted else ({}, {}, True)
     coins = any(market_of(s) == "crypto" for s in follow)
     btc = luno_last() if coins else None
+    # Old prices only, for every symbol: a holiday. No prices at all: the source failed, so say it.
+    missing = wanted - set(frames) if frames or not answered else set()
+    if btc is None:
+        missing |= {s for s in follow if market_of(s) == "crypto"}
+    frames.pop(index, None)
+    splits.pop(index, None)
 
     sent_file = Path(sent_file)
     sent = json.loads(sent_file.read_text()) if sent_file.exists() else {}
     day = today.date().isoformat()
     # Bitcoin is checked in every market's run, so all of the day's keys count for both.
     reported = {k for v in sent.values() if v["date"] == day for k in v["keys"]}
-    events = find(market, state, frames, btc, today, reported)
+    events = find(market, state, frames, btc, today, reported, splits, missing)
 
     checked = f"{MARKETS[market].name}: {len(frames)} of {len(wanted)} stocks have a price from today."
     if wanted and not frames:
-        checked += " Either the market is closed or the price source failed."
+        checked += (" No followed stock traded yet." if answered and missing else
+                    " The market looks closed today." if answered else " The price source failed.")
     if coins and btc is None:
         checked += " No Bitcoin price."
     if not events:
@@ -123,9 +148,8 @@ def run(market: str, state: dict, sent_file: Path, chat_file: Path | None, now: 
                      + ["Price during trading, delayed up to about 15 minutes. No order was placed; you decide."])
     if chat_file is None:
         return f"{checked}\n{text}\nNot sent (dry run)."
-    stop = events[0]["kind"] == "stop"
     try:
-        send("Stop reached" if stop else "Buy point reached", text, chat_file)
+        send(URGENT.get(events[0]["kind"], "Buy point reached"), text, chat_file)
     except (AlertNotSent, OSError) as e:       # keep the alerts readable, so they can be passed on another way
         raise AlertNotSent(f"{e}\n{text}") from None
     old = sent.get(market, {})
