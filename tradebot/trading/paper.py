@@ -39,6 +39,29 @@ class OrderRejected(Exception):
     pass
 
 
+def positions_from(df: pd.DataFrame) -> pd.DataFrame:
+    """Positions from a trade list in time order (average cost)."""
+    rows = {}
+    for _, t in df.iterrows():
+        p = rows.setdefault(t["symbol"], {"symbol": t["symbol"], "market": t["market"], "currency": t["currency"],
+                                          "qty": 0.0, "cost": 0.0, "realised": 0.0, "stop": None, "target": None})
+        if t["side"] == "buy":
+            p["qty"] += t["qty"]
+            p["cost"] += t["qty"] * t["price"] + t["fees"]
+            p["stop"] = t["stop"] if pd.notna(t["stop"]) else p["stop"]
+            p["target"] = t["target"] if pd.notna(t["target"]) else p["target"]
+        else:
+            avg = p["cost"] / p["qty"] if p["qty"] else 0
+            p["realised"] += t["qty"] * (t["price"] - avg) - t["fees"]
+            p["cost"] -= avg * t["qty"]
+            p["qty"] -= t["qty"]
+    out = pd.DataFrame(rows.values())
+    if out.empty:
+        return pd.DataFrame(columns=["symbol", "market", "currency", "qty", "avg_cost", "realised", "stop", "target"])
+    out["avg_cost"] = out["cost"] / out["qty"].where(out["qty"] > 0)
+    return out.drop(columns="cost")
+
+
 class PaperAccount:
     def __init__(self, db_path: Path | str | None = None):
         self.db_path = str(db_path or DB_PATH)
@@ -67,26 +90,7 @@ class PaperAccount:
 
     def positions(self, mode: str | None = "paper") -> pd.DataFrame:
         """Open positions with average cost (FIFO-free average-cost method) and realised P&L."""
-        df = self.trades(mode)
-        rows = {}
-        for _, t in df.iterrows():
-            p = rows.setdefault(t["symbol"], {"symbol": t["symbol"], "market": t["market"], "currency": t["currency"],
-                                              "qty": 0.0, "cost": 0.0, "realised": 0.0, "stop": None, "target": None})
-            if t["side"] == "buy":
-                p["qty"] += t["qty"]
-                p["cost"] += t["qty"] * t["price"] + t["fees"]
-                p["stop"] = t["stop"] if pd.notna(t["stop"]) else p["stop"]
-                p["target"] = t["target"] if pd.notna(t["target"]) else p["target"]
-            else:
-                avg = p["cost"] / p["qty"] if p["qty"] else 0
-                p["realised"] += t["qty"] * (t["price"] - avg) - t["fees"]
-                p["cost"] -= avg * t["qty"]
-                p["qty"] -= t["qty"]
-        out = pd.DataFrame(rows.values())
-        if out.empty:
-            return pd.DataFrame(columns=["symbol", "market", "currency", "qty", "avg_cost", "realised", "stop", "target"])
-        out["avg_cost"] = out["cost"] / out["qty"].where(out["qty"] > 0)
-        return out.drop(columns="cost")
+        return positions_from(self.trades(mode))
 
     def held(self, symbol: str, mode: str = "paper") -> float:
         pos = self.positions(mode)
