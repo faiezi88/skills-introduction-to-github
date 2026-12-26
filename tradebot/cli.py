@@ -248,6 +248,18 @@ def cmd_history(a):
         df.to_csv(a.csv, index=False)
 
 
+def _habits(a, hist, replayed, capital):
+    from .backtest.habits import RUNS, compare
+
+    print(f"Comparing the rules over {RUNS} runs per period...", file=sys.stderr)
+    res = compare(a.market, hist, replayed, capital, workers=4)
+    show = {"cagr": "return a year", "max_dd": "worst fall", "win_rate": "won", "avg_loss": "average loss"}
+    table = res.groupby(["period", "rule"], sort=False)[list(show)].median().rename(columns=show)
+    print(table.map("{:+.1%}".format).to_string())
+    if a.csv:
+        res.to_csv(a.csv, index=False)
+
+
 def cmd_backtest(a):
     from .backtest import us
     from .backtest.data import load, split_at_errors
@@ -278,6 +290,8 @@ def cmd_backtest(a):
     r = replay(a.market, hist, index_df, start, members=members)
     if r["proposals"].empty:
         sys.exit("no proposals in this period")
+    if a.habits:
+        return _habits(a, hist, r, capital)
     res = run(a.market, hist, r["proposals"], r["statuses"], r["days"], capital,
               Rules(exit=a.exit, market_filter=not a.ignore_market, max_step=a.max_step / 100),
               limits=Limits.from_settings() if a.limits else None, sectors=load_sectors())
@@ -465,6 +479,8 @@ def build_parser() -> argparse.ArgumentParser:
                    help="target: sell at the stop or +20%%. ma50: stop, or a close under the 50-day average")
     s.add_argument("--ignore-market", action="store_true", help="also buy during a Correction")
     s.add_argument("--csv", help="save the trade list")
+    s.add_argument("--habits", action="store_true",
+                   help="compare the current rules with four habits of champion traders (backtest/habits.py)")
     s.set_defaults(fn=cmd_backtest)
 
     s = sub.add_parser("papertest", help="update the two rule-following Bursa paper accounts")

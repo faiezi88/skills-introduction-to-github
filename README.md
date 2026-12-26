@@ -232,6 +232,26 @@ How it was tested:
 - Small caps join in October 2018, when Wikipedia's S&P 600 list begins, and that list was partly out of date until 2021.
 - Not included: currency conversion, tax on dividends in the bot's own trades, institutional ownership (I).
 
+## Champion habits tested (Bursa and US)
+
+`python -m tradebot backtest --habits` (add `us` for the US) compares the current rules with four habits of champion
+traders. Rules and pass mark were fixed before the runs; see `tradebot/backtest/habits.py`, which also records two later
+corrections to the method. Median of 100 runs with random tie-breaking, after fees and slippage, return a year / worst fall:
+
+| | Bursa 2016-2026, RM10,000 | US 2017-2026, USD5,000 |
+|---|---|---|
+| Current rules | +1.7% / -32% | -2.2% / -42% |
+| Sell a failed breakout within 10 sessions | -29.8% / -98% | -17.2% / -85% |
+| Stop to breakeven after +10% | +0.7% / -31% | -2.6% / -39% |
+| Half at +20%, rest under the 50-day average | +3.0% / -30% | -1.9% / -36% |
+| Risk 0.5% while the last 10 trades lost | -0.6% / -40% | -2.0% / -39% |
+| Risk 0.5% always (comparison) | -15.8% / -88% | -4.8% / -47% |
+
+**None passed**, so the rules are unchanged. Selling half at +20% is an unproven lead on Bursa only: its extra gain came
+mostly in 2020, and without its ten best stocks both versions lost money (a check on 12 runs). Skipping a random 10% of
+signals gave the same verdicts. The current-rules figures differ from the sections above because orders here use only the
+cash and holdings of the previous close, and only the order of equal scores is random, not the scores themselves.
+
 ## Known limitations
 - Scans use completed trading days only; today's bar is ignored until after the close.
 - Yahoo often blocks profile data, so CAN SLIM "I" (institutional ownership) may show no data.
