@@ -51,14 +51,16 @@ footer{padding-block:24px 60px;color:var(--soft);font-size:14px;border-top:1px s
 </style></head><body>
 <header><h1>Trade tracker</h1><nav id="nav" aria-label="Sections"><a href="#today">Today</a><a href="#stocks">My stocks</a><a href="#decisions">Decisions</a><a href="#journal">Journal</a></nav></header>
 <main id="main"><div class="empty">Loading your tracker…</div></main>
-<footer>This app proposes and records. It never sends an order to a broker. Prices are free, delayed daily closes from Yahoo Finance, so check your broker before trading. Tested on past prices, after costs: the US rules made about 0.7% a year in 2017–2026, against 13.8% for an S&amp;P 500 ETF. The Bursa rules made about 3% a year in 2016–2026, against 1.8% for a KLCI ETF, and that gap could be luck. Past results don't predict future ones. Not financial advice.</footer>
+<footer>This app proposes and records. It never sends an order to a broker. Prices are free, delayed daily closes from Yahoo Finance, so check your broker before trading. Tested on past prices, after costs: the US rules made between about −2% and +1% a year in 2017–2026 (two checks differ and are being re-run), against 13.8% for an S&amp;P 500 ETF. The Bursa rules lost about 0.6% a year in 2016–2026, the middle of 24 runs that ranged from a 3.1% loss to a 2.1% gain, against a 1.8% gain for a KLCI ETF. Past results don't predict future ones. Not financial advice.</footer>
 <dialog id="dlg" aria-labelledby="dt"></dialog><div id="msg" role="status"></div>
 <script>{
 const $=i=>document.getElementById(i),main=$('main'),dlg=$('dlg');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const MK={bursa:{n:'Bursa Malaysia',i:'KLCI',cur:'MYR',lot:100,fee:.0015},us:{n:'US stocks',i:'S&P 500',cur:'USD',lot:1,fee:0},crypto:{n:'Bitcoin',i:'Bitcoin in ringgit',cur:'MYR',lot:0,fee:.006}};
+const MK={bursa:{n:'Bursa Malaysia',i:'KLCI',cur:'MYR',lot:100},us:{n:'US stocks',i:'S&P 500',cur:'USD',lot:1},crypto:{n:'Bitcoin',i:'Bitcoin in ringgit',cur:'MYR',lot:0}};
 const market=s=>/\/|^BTC/i.test(s)?'crypto':/\.KL$/i.test(s)?'bursa':'us';
 const did=s=>s.replace('/','-');
+// Fee for one order. Bursa and US: Moomoo Malaysia's price list, as in the backtests. Bitcoin: Luno's 0.6% taker fee.
+const estFee=(m,v,q,side)=>!(v>0)?0:Math.round(100*(m==='bursa'?(v*.0003+3+Math.min(v*.0003,1000))*1.08+Math.min(Math.ceil(v/1000),1000):m==='us'?(v*.0003+.99)*1.08+Math.min(q*.003,v*.01)+(side==='sell'?v*.00003:0):v*.006))/100;
 const D={trades:{},decisions:{},settings:{},latest:{},stocks:{}},ready=new Set();
 const COLS=Object.keys(D);
 let db=null,down='',ui={m:'bursa',f:'all',d:'all',j:'paper',more:0},draft=null;
@@ -71,13 +73,20 @@ const day=s=>{if(!s)return'–';const d=/^\d{4}-\d\d-\d\d$/.test(s)?new Date(s+'
 const local=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const rows=c=>Object.entries(D[c]).map(([id,d])=>({...d,id}));
 const byTime=(a,b)=>String(a.at).localeCompare(String(b.at))||a.id.localeCompare(b.id);
+// Splits and bonus issues found by the bot. Entries stay as you typed them and are shown in today's shares, as in tradebot/trading/splits.py.
+const on=t=>local(new Date(t.at)),factor=(s,after)=>(D.stocks[did(s)]?.splits||[]).reduce((f,x)=>x.date>after?f*x.ratio:f,1),over=(v,f)=>v==null?v:v/f;
+const adjTrade=t=>{const f=factor(t.symbol,on(t));return f===1?t:{...t,qty:t.qty*f,price:t.price/f,target:over(t.target,f),stop:over(t.stop,factor(t.symbol,[on(t),t.stopAt||''].sort()[1])),split:true}};
+const decs=()=>rows('decisions').map(d=>{const f=d.at?factor(d.symbol,on(d)):1;return f===1?d:{...d,entry:over(d.entry,f),stop:over(d.stop,f),price:over(d.price,f)}});
 // Same average-cost method as the bot (positions_from in tradebot/trading/paper.py).
 function book(mode){const pos={},closed=[];
-  for(const t of rows('trades').filter(t=>t.mode===mode).sort(byTime)){
+  for(const t of rows('trades').filter(t=>t.mode===mode).sort(byTime).map(adjTrade)){
     const p=pos[t.symbol]??={symbol:t.symbol,name:t.name,qty:0,cost:0,realised:0,stop:null,target:null},fee=+t.fees||0;
     if(t.side==='buy'){p.qty+=t.qty;p.cost+=t.qty*t.price+fee;p.stop=t.stop??p.stop;p.target=t.target??p.target}
     else{const avg=p.qty?p.cost/p.qty:0,r=t.qty*(t.price-avg)-fee;p.realised+=r;p.cost-=avg*t.qty;p.qty-=t.qty;closed.push({...t,r})}
-    if(p.qty<1e-9){p.qty=0;p.cost=0}}
+    p.split=p.split||!!t.split;
+    // Sold out, so the old stop must not come back with a later buy. A bonus issue can leave part of a share.
+    if(p.qty<(p.split?1:1e-9))Object.assign(p,{qty:0,cost:0,stop:null,target:null,split:false})}
+  for(const p of Object.values(pos))if(p.split){const q=Math.floor(p.qty+1e-6);p.cost*=q/p.qty;p.qty=q}
   return{pos,open:Object.values(pos).filter(p=>p.qty>0).map(p=>({...p,avg:p.cost/p.qty})),closed}}
 const capital=cur=>+(D.settings.main?.['capital'+cur])||(cur==='MYR'?10000:5000);
 const cash=cur=>rows('trades').filter(t=>t.mode==='paper'&&MK[market(t.symbol)].cur===cur).reduce((c,t)=>c+(t.side==='buy'?-1:1)*t.qty*t.price-(+t.fees||0),capital(cur));
@@ -97,7 +106,7 @@ function room(r,t,qty,cur){const each=t.stop!=null&&t.stop<t.price?t.price-t.sto
 const pc=v=>num(v*100,Math.abs(v*100)%1<.05||Math.abs(v*100)%1>.95?0:1)+'%';
 const units=(s,n)=>market(s)==='crypto'?num(n,4)+' BTC':num(n)+' shares';
 const mainMode=()=>book('manual').open.length?'manual':'paper',modeName=m=>m==='manual'?'real':'paper';
-const lastDecision=s=>rows('decisions').filter(d=>d.symbol===s).sort(byTime).pop();
+const lastDecision=s=>decs().filter(d=>d.symbol===s).sort(byTime).pop();
 const findProposal=s=>['bursa','us'].flatMap(m=>D.latest[m]?.proposals||[]).find(p=>p.symbol===s);
 const live=s=>D.stocks[did(s)]?.close??findProposal(s)?.close??(market(s)==='crypto'?D.latest.btc?.close:null);
 
@@ -137,7 +146,8 @@ function today(){const ov=D.latest.overview,m=ui.m,mk=ov?.markets?.[m],L=D.lates
   <div><h3>Headlines</h3><ul>${(ov.headlines||[]).slice(0,8).map(h=>`<li>${/^https:\/\//.test(h.link)?`<a href="${esc(h.link)}" target="_blank" rel="noopener">${esc(h.title)}</a>`:esc(h.title)}<br><span class="soft small">${esc(h.source)}</span></li>`).join('')||'<li class="soft">No headlines today.</li>'}</ul></div></section>`}
 function coin(b){return b?`<section><div class="item"><div><h3>Bitcoin</h3><p class="soft small">${esc((b.reasons||[]).join(' · '))}</p></div>${n4([['Price',b.currency+' '+price(b.close)],['Buy point',price(b.entry)],['Stop',price(b.stop)],['RSI',num(b.rsi,0)]])}${acts('BTC/MYR')}</div><p class="soft small">${esc(b.source)}</p></section>`:''}
 // Faiezi's choice after the US backtest. Newer scans carry the same warning at the start of `reasons`.
-const usWarn=p=>market(p.symbol)==='us'&&p.action==='BUY SETUP'&&!String(p.reasons||'').startsWith('BACKTEST WARNING')?'<p class="warn small">Backtest warning: these rules made about 0.7% a year in 2017–2026, against 13.8% for an S&amp;P 500 ETF.</p>':'';
+const TESTED={us:'made between about −2% and +1% a year in 2017–2026, against 13.8% for an S&amp;P 500 ETF',bursa:'lost about 0.6% a year in 2016–2026, against a 1.8% gain for a KLCI ETF'};
+const testWarn=p=>p.action==='BUY SETUP'&&!String(p.reasons||'').startsWith('BACKTEST WARNING')?`<p class="warn small">Backtest warning: these rules ${TESTED[market(p.symbol)]}.</p>`:'';
 const fitNote=p=>{if(!p.shares||p.action!=='BUY SETUP')return'';const k=mainMode(),cur=MK[market(p.symbol)].cur,x=room(risk(k,cur),{symbol:p.symbol,price:p.entry,stop:p.stop},p.shares,cur);
   return x.why.length?`<p class="warn small">The suggested size is over your limits in your ${modeName(k)} account. ${x.fit?`The largest that fits is ${units(p.symbol,x.fit)}.`:'Nothing more fits.'}</p>`:''};
 const acts=(s,go)=>`<div class="row"><button class="${go?'main':''}" data-do="buy" data-s="${esc(s)}">Buy</button><button data-do="watch" data-s="${esc(s)}">Watch</button><button data-do="skip" data-s="${esc(s)}">Skip</button></div>`;
@@ -145,7 +155,7 @@ function props(L,m){if(!L)return`<section class="empty">The first ${MK[m].n} sca
   const all=L.proposals||[],un=all.filter(p=>!lastDecision(p.symbol)),show=ui.f==='new'?all.filter(p=>p.isNew):ui.f==='open'?un:ui.f==='shariah'?all.filter(p=>p.shariah==='yes'):all,cap=ui.more?show:show.slice(0,10);
   const f=[['all',`All ${all.length}`],['new',`New ${all.filter(p=>p.isNew).length}`],['open',`Undecided ${un.length}`]];if(m==='bursa')f.push(['shariah','Shariah']);
   return`<section><div class="row between"><div><h3>${L.found} stocks pass the screen</h3><p class="soft small">${L.found>all.length?`The best ${all.length} are listed. `:''}Scanned ${num(L.universe)} stocks. RS is strength against the whole market, 1 to 99. CAN SLIM: capital letter passes, small letter fails, dot has no data.</p></div>${chips('f',f)}</div>
-  <div class="list">${cap.map(p=>{const d=lastDecision(p.symbol);return`<article class="item"><div><div class="row"><h3>${esc(p.symbol)}</h3>${p.isNew?'<span class="tag look">New</span>':''}<span class="tag">${esc(p.action)}</span>${d?`<span class="tag">You: ${esc(d.action)}</span>`:''}</div><p>${esc(p.name)}</p>${usWarn(p)}${fitNote(p)}<p class="soft small">${esc(p.reasons)}${m==='bursa'?` · Shariah: ${p.shariah==='yes'?'yes':p.shariah==='no'?'no':'unknown'}`:''}</p></div>
+  <div class="list">${cap.map(p=>{const d=lastDecision(p.symbol);return`<article class="item"><div><div class="row"><h3>${esc(p.symbol)}</h3>${p.isNew?'<span class="tag look">New</span>':''}<span class="tag">${esc(p.action)}</span>${d?`<span class="tag">You: ${esc(d.action)}</span>`:''}</div><p>${esc(p.name)}</p>${testWarn(p)}${fitNote(p)}<p class="soft small">${esc(p.reasons)}${m==='bursa'?` · Shariah: ${p.shariah==='yes'?'yes':p.shariah==='no'?'no':'unknown'}`:''}</p></div>
    ${n4([['Close',price(p.close)],['Buy point',price(p.entry)],['Stop',`${price(p.stop)} <span class="small">(${pct(-p.stop_pct)})</span>`],['Target',price(p.target)],['Score',num(p.score,0)],['RS rating',num(p.rs,0)],['CAN SLIM',esc(p.canslim)],['Suggested size',p.shares?num(p.shares)+' shares':'Too small']])}${acts(p.symbol,p.action==='BUY SETUP')}</article>`}).join('')||'<p class="empty">Nothing here. Choose another filter.</p>'}</div>
   ${show.length>10?`<button data-set="more:${ui.more?'':'1'}">${ui.more?'Show fewer':`Show all ${show.length}`}</button>`:''}
   ${L.dropped?.length?`<p class="soft small" style="margin-top:14px">No longer passing since the last scan: ${esc(L.dropped.join(', '))}</p>`:''}</section>`}
@@ -163,7 +173,7 @@ function stocks(){const all=follow(),held=all.filter(s=>s.paper||s.real),watch=a
   const upd=all.map(s=>s.doc?.updatedAt).filter(Boolean).sort().pop();
   return`<section class="hero"><div class="row between"><div><h2>My stocks</h2><p class="soft" style="margin-top:8px">${upd?`Last updated ${day(upd)}. Stocks that need action come first.`:'Every stock you decide on is followed here and updated after each close.'}</p></div><button data-do="watch" data-s="">Add a stock</button></div></section>`+sec('Holding',held,'You hold nothing yet. Choose Buy on a proposal, or add a trade in the Journal.')+sec('Watching',watch,'Choose Watch on a proposal to follow it.')+(rest.length?sec('Skipped or sold',rest,''):'')}
 
-function decisions(){const all=rows('decisions').sort(byTime).reverse(),show=ui.d==='all'?all:all.filter(d=>d.action===ui.d);
+function decisions(){const all=decs().sort(byTime).reverse(),show=ui.d==='all'?all:all.filter(d=>d.action===ui.d);
   const since=d=>{const p=live(d.symbol);return d.price&&p?p/d.price-1:null};
   const avg=a=>{const v=all.filter(d=>d.action===a).map(since).filter(x=>x!=null);return[v.length?v.reduce((s,x)=>s+x,0)/v.length:null,v.length]};
   return`<section class="hero"><h2>Decisions</h2><p class="soft" style="margin-top:8px">Average price change since you decided. If the skips beat the buys, look at your reasons.</p><div class="facts">${['buy','watch','skip'].map(a=>{const[v,n]=avg(a);return fact(`${a[0].toUpperCase()+a.slice(1)}, ${n}`,pct(v),tone(v))}).join('')}</div></section>
@@ -213,11 +223,11 @@ const val=i=>dlg.querySelector('#'+i)?.value.trim()??'',nv=i=>val(i)===''?null:+
 function trade(){const k=draft.kind;if(!['buy','sell','trade'].includes(k))return null;
   let s=(draft.sym||val('sym')).toUpperCase();if(s==='BTC')s='BTC/MYR';if(/^\d{4}[A-Z]*$/.test(s))s+='.KL';
   const m=MK[market(s)],q=nv('qty'),px=nv('price'),fee=nv('fees');
-  return{symbol:s,side:k==='trade'?val('side'):k,qty:q,price:px,stop:nv('stop'),target:nv('target'),fees:fee??Math.round((q||0)*(px||0)*m.fee*100)/100,mode:draft.mode&&k==='sell'?draft.mode:val('mode')||'paper',m}}
+  return{symbol:s,side:k==='trade'?val('side'):k,qty:q,price:px,stop:nv('stop'),target:nv('target'),fees:fee??estFee(market(s),(q||0)*(px||0),q,k==='trade'?val('side'):k),mode:draft.mode&&k==='sell'?draft.mode:val('mode')||'paper',m}}
 // Same checks as the bot's check_order (tradebot/trading/risk.py).
 function problems(t){const e=[],w=[],v=t.qty*t.price,cap=capital(t.m.cur);
   if(!t.symbol)e.push('Enter a symbol.');if(!(t.qty>0)||!(t.price>0)){e.push('Enter a quantity and a price above zero.');return[e,w]}
-  if(t.m.lot===100&&t.qty%100)e.push('Bursa trades in lots of 100 shares.');
+  if(t.m.lot===100&&t.qty%100)t.side==='sell'?w.push('Part of this is less than a lot of 100, for example after a bonus issue. That part sells on the odd lot market, often at a lower price.'):e.push('Bursa trades in lots of 100 shares.');
   if(t.side==='buy'){if(t.mode==='paper'&&v+t.fees>cash(t.m.cur)+1e-9)e.push(`Not enough paper cash: ${t.m.cur} ${num(cash(t.m.cur),2)} available.`);
     if(v>cap*.25*1.0001)w.push(`This is ${Math.round(v/cap*100)}% of your capital. The limit in your rules is 25%.`);
     if(t.stop==null)w.push('No stop set. Minervini and O\'Neil both decide the exit before the entry.');else if(t.stop>=t.price)e.push('The stop must be below the buy price.');else if(1-t.stop/t.price>.08+1e-9)w.push(`The stop is ${((1-t.stop/t.price)*100).toFixed(1)}% away. Your maximum is 8%.`);
@@ -227,7 +237,7 @@ function problems(t){const e=[],w=[],v=t.qty*t.price,cap=capital(t.m.cur);
   return[e,w]}
 function check(){if(!draft)return;draft.v=Object.fromEntries([...dlg.querySelectorAll('input,select,textarea')].map(e=>[e.id,e.value]));
   const t=trade();if(!t||!(t.qty>0&&t.price>0)){$('chk').innerHTML='';return}
-  const[e,w]=problems(t);$('chk').innerHTML=`<p>Value ${t.m.cur} ${num(t.qty*t.price,2)}, fees ${num(t.fees,2)}${t.side==='buy'&&t.stop&&t.stop<t.price?`, loss if stopped ${num((t.price-t.stop)*t.qty,2)}`:''}</p>`+[...e,...w].map(x=>`<p class="warn">${esc(x)}</p>`).join('')}
+  const[e,w]=problems(t);$('chk').innerHTML=`<p>Value ${t.m.cur} ${num(t.qty*t.price,2)}, fees ${num(t.fees,2)}${nv('fees')==null?` (estimated from ${market(t.symbol)==='crypto'?'Luno':'Moomoo'}\'s price list)`:''}${t.side==='buy'&&t.stop&&t.stop<t.price?`, loss if stopped ${num((t.price-t.stop)*t.qty,2)}`:''}</p>`+[...e,...w].map(x=>`<p class="warn">${esc(x)}</p>`).join('')}
 const stamp=()=>{const d=val('date'),n=new Date();return!d||d===local(n)?n.toISOString():new Date(d+'T'+n.toTimeString().slice(0,8)).toISOString()};
 const close=()=>{draft=null;dlg.close()};
 async function save(){const d=draft,k=d.kind,t=trade(),bad=m=>{$('chk').innerHTML=`<p class="warn">${esc(m)}</p>`};
@@ -241,7 +251,7 @@ async function save(){const d=draft,k=d.kind,t=trade(),bad=m=>{$('chk').innerHTM
     const e=nv('entry'),st=nv('stop');if(e&&st&&st>=e)return bad('The stop must be below the buy point.');await decide(s,'watch',{entry:e,stop:st});return'Added to your watchlist.'}
   if(k==='skip'){await decide(d.sym,'skip');return'Skipped. It is still followed so you can compare later.'}
   if(k==='edit'){await db.doc('decisions/'+d.id).update({reason:val('reason')});return'Saved.'}
-  if(k==='stop'){const v=nv('stop'),last=rows('trades').filter(x=>x.symbol===d.sym&&x.mode===d.mode&&x.side==='buy').sort(byTime).pop();if(!(v>0))return bad('Enter a stop above zero.');await db.doc('trades/'+last.id).update({stop:v});return'Stop changed. Change it at your broker too if this is a real trade.'}
+  if(k==='stop'){const v=nv('stop'),last=rows('trades').filter(x=>x.symbol===d.sym&&x.mode===d.mode&&x.side==='buy').sort(byTime).pop();if(!(v>0))return bad('Enter a stop above zero.');await db.doc('trades/'+last.id).update({stop:v,stopAt:local()});return'Stop changed. Change it at your broker too if this is a real trade.'}
   if(k==='del'){await db.doc(d.col+'/'+d.id).delete();return'Deleted.'}
   if(k==='settings'){const a=nv('cm'),b=nv('cu'),r=nv('risk');if(!(a>0&&b>0&&r>0&&r<=5))return bad('Enter amounts above zero, and a risk of 5% or less.');const l=[nv('lo'),nv('ls'),nv('lp')];if(l.some(x=>x==null||!(x>=0&&x<=100)))return bad('Enter limits from 0 to 100%.');await db.doc('settings/main').set({capitalMYR:a,capitalUSD:b,riskPct:r,openRiskPct:l[0],sectorPct:l[1],pausePct:l[2]});return'Saved. The next scan uses it.'}}
 dlg.addEventListener('input',check);dlg.addEventListener('cancel',()=>draft=null);

@@ -67,7 +67,7 @@ def test_missing_price_keeps_what_was_reported():
     day1 = _docs("AAPL", 92)
     _texts(day1, _state(trades=trades))
     gap = _docs("AAPL", None)
-    assert _texts(gap, _after(day1, trades=trades)) == []
+    assert [t[:11] for t in _texts(gap, _after(day1, trades=trades))] == ["NOT CHECKED"]
     assert _texts(_docs("AAPL", 92), _after(gap, trades=trades)) == []
 
 
