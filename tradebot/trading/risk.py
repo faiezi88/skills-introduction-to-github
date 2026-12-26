@@ -30,8 +30,8 @@ def check_order(symbol: str, side: str, qty: float, price: float, cash: float, h
     side = side.lower()
     if side not in ("buy", "sell"):
         r.errors.append("side must be buy or sell")
-    if qty <= 0 or price <= 0:
-        r.errors.append("quantity and price must be positive")
+    if not (qty > 0 and price > 0):  # also catches a missing (NaN) quantity or price
+        return RiskResult(ok=False, errors=[*r.errors, "quantity and price must be positive"])
     if m.key == "bursa" and qty % m.lot_size:
         if side == "sell":      # e.g. left by a bonus issue
             r.warnings.append(f"part of this is less than a lot of {m.lot_size}: it sells on the odd lot market, often at a lower price")

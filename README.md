@@ -146,7 +146,8 @@ tests/                   pytest suite (runs offline)
 ## Backtest result (Bursa, January 2016 to 24 December 2026)
 
 Middle of 80 runs. Each run skips a random 10% of the signals, because one missed trade changes every later one and a
-single run can be lucky. "Most runs" is the middle 80%.
+single run can be lucky. "Most runs" is the middle 80%: it shows how much luck in picking trades matters on these past
+prices, not the chance of a future result. The random-stock runs also shuffle which stock is bought first.
 
 | | Return a year | Most runs | Worst fall (middle run) |
 |---|---|---|---|
@@ -161,8 +162,8 @@ beat random picks, but the average trade made only about +0.2% with RM10,000, an
 Not tested: earnings (C and A in CAN SLIM), because free sources have no point-in-time history. Delisted stocks are
 missing, which flatters the result. An earlier version of this page gave +2.8% a year from one run, with a slippage error.
 
-**Improvements tried.** 31 variants were compared on 2016-2026, then three were checked on 2005-2015. Both periods have
-now been looked at, so neither is an unseen test. RM10,000, middle of 80 runs (most runs), run as above:
+**Improvements tried.** 31 variants were compared on 2016-2026, then the most promising were checked on 2005-2015. Both
+periods have now been looked at, so neither is an unseen test. RM10,000, middle of 80 runs (most runs), run as above:
 
 | | 2005-2015 | 2016-2026 |
 |---|---|---|
@@ -171,7 +172,8 @@ now been looked at, so neither is an unseen test. RM10,000, middle of 80 runs (m
 | ...and sell under the 50-day average (`--exit ma50`) | +6.4% (+5.2 to +8.7) | +6.3% (+4.1 to +9.7) |
 | ...and also buy in a Correction (`--ignore-market`) | +9.8% (+7.1 to +13.3) | +21.3% (+13.9 to +26.4), mostly 2020-21, worst fall -52% |
 
-The KLCI rose 5.9% a year in 2005-2015 before dividends. No variant is proven better. Paper trade before relying on one.
+Skipping stocks more than 25% above their 50-day average moved the current rules to +9.7% and +2.9%, and the improved
+rules (the third row) to +6.1% and +6.9%. The KLCI rose 5.9% a year in 2005-2015 before dividends. No variant is proven better. Paper trade before relying on one.
 
 **Portfolio limits (6% open risk, 25% a sector, pause at -10%).** Bursa prices, RM10,000, after fees and slippage,
 median of 40 runs with random tie-breaking:

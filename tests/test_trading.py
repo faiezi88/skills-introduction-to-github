@@ -95,6 +95,11 @@ def test_paper_fees_match_the_backtest():
     assert order_fee("crypto", 1_000, 0.01) == pytest.approx(6.0)
 
 
+def test_an_order_without_a_real_quantity_or_price_is_refused():
+    for qty, price in ((float("nan"), 1.0), (100, float("nan")), (0, 1.0)):
+        assert not check_order("1155.KL", "buy", qty, price, cash=10_000, held=0, stop=0.9).ok
+
+
 def test_tiny_price_differences_do_not_change_a_proposal():
     """Two Yahoo downloads differ in the 7th digit; equal highs and exact 3% swings must not turn on that."""
     up = {"status": "Confirmed Uptrend", "exposure": (0.8, 1.0)}
