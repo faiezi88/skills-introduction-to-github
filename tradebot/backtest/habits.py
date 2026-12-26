@@ -4,6 +4,11 @@ The rules and the pass mark below were written on 26 December 2026, before any r
 Change neither after seeing a result: a new idea is a new test. (RUNS went from 40 to 100 the same day, still before
 any result was seen, because the US recheck showed that small numbers of runs mislead.)
 
+Corrected after the first results, when an audit found that the test could buy a stock back on the day it was sold and
+spend that day's sales. Orders are placed the evening before, so neither is realistic, and it was unfair to the
+failed-breakout rule above all. All rules, the current ones included, now run with `overnight`. The habits and the pass
+mark did not change.
+
 Pass mark. Each rule is compared with the current rules over the same RUNS random tie-breaks, after costs:
   * a higher median return a year in every period: both halves, in both Bursa and the US
   * at least MIN_GAIN more a year over the full period in both markets
@@ -20,19 +25,19 @@ from multiprocessing import get_context
 
 import pandas as pd
 
-from .engine import Rules, _bars, run
+from .engine import Rules, _bars, orders_by_day, run
 
 RUNS = 100
 MIN_GAIN = 0.01
 MAX_EXTRA_FALL = 0.02
 CURRENT = "Current rules"
 HABITS = {
-    CURRENT: Rules(),
-    "Sell a failed breakout within 10 sessions": Rules(fail_days=10),
-    "Stop to breakeven after +10%": Rules(breakeven=0.10),
-    "Half at +20%, rest under the 50-day average": Rules(half_at_target=True),
-    "Risk 0.5% while the last 10 trades lost": Rules(cold_risk=0.005),
-    "Risk 0.5% always (for comparison)": Rules(risk=0.005),
+    CURRENT: Rules(overnight=True),
+    "Sell a failed breakout within 10 sessions": Rules(overnight=True, fail_days=10),
+    "Stop to breakeven after +10%": Rules(overnight=True, breakeven=0.10),
+    "Half at +20%, rest under the 50-day average": Rules(overnight=True, half_at_target=True),
+    "Risk 0.5% while the last 10 trades lost": Rules(overnight=True, cold_risk=0.005),
+    "Risk 0.5% always (for comparison)": Rules(overnight=True, risk=0.005),
 }
 PERIODS = {
     "bursa": {"full": ("2016-01-01", "2026-12-24"), "first half": ("2016-01-01", "2021-06-30"),
@@ -54,10 +59,10 @@ def shuffled(proposals: pd.DataFrame, seed: int, skip: float = 0.0) -> pd.DataFr
 def _one(period: str, days: pd.DatetimeIndex, seed: int, skip: float) -> list[dict]:
     market, hist, replayed, capital, habits, ready = _SHARED
     p = replayed["proposals"]
-    mixed = shuffled(p[p["day"].isin(days)], seed, skip)
+    p = shuffled(p[p["day"].isin(days)], seed, skip)
+    orders = orders_by_day(market, p, Rules())  # no habit changes which signals are allowed
     return [{"market": market, "period": period, "run": seed, "rule": name}
-            | run(market, hist, mixed, replayed["statuses"], days, capital, rules,
-                  ready=ready)["stats"]
+            | run(market, hist, p, replayed["statuses"], days, capital, rules, ready=ready, orders=orders)["stats"]
             for name, rules in habits.items()]
 
 

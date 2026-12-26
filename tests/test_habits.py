@@ -115,3 +115,46 @@ def test_pass_mark():
     assert not passed(rows(0.02, -0.31, "bursa"), rows(0.005, -0.31, "us"))
     assert not passed(rows(0.02, -0.31, "bursa"), rows(0.02, -0.33, "us"))
     assert not passed(rows(0.02, -0.31, "bursa"))
+
+
+def test_overnight_orders_do_not_buy_back_on_the_day_of_sale():
+    rows = [FLAT, (0.99, 1.02, 0.97, 0.98), (0.99, 1.02, 0.98, 1.01), (1.0, 1.02, 0.99, 1.01)]
+    df = bars(rows)
+    p = pd.DataFrame([{"day": d, "symbol": "A", "status": UP["status"], "score": 1, "vcp": True, "entry": 1.0,
+                       "stop": 0.93, "target": 1.2, "setup": True, "k": 1.0} for d in df.index])
+
+    def days_bought(**kw):
+        r = run("bursa", {"A": df}, p, {d: UP for d in df.index}, df.index, 100_000,
+                Rules(costs=False, fail_days=10, **kw))
+        return list(r["trades"]["entry_day"])
+
+    assert days_bought() == [df.index[1], df.index[2]]  # sold at the open and bought back the same day
+    assert days_bought(overnight=True) == [df.index[1], df.index[3]]
+
+
+def test_overnight_orders_cannot_spend_todays_sales():
+    a = bars([FLAT, BUY, (1.0, 1.01, 0.99, 1.0), (0.95, 0.95, 0.90, 0.92)])
+    b = bars([FLAT, FLAT, FLAT, BUY])
+    base = {"status": UP["status"], "score": 1, "vcp": True, "entry": 1.0, "target": 1.2, "setup": True, "k": 1.0}
+    p = pd.DataFrame([base | {"day": a.index[0], "symbol": "A", "stop": 0.95}, base | {"day": a.index[2], "symbol": "B",
+                                                                                     "stop": 0.99}])
+
+    def bought(**kw):
+        import tradebot.backtest.engine as e
+        rule = Rules(costs=False, risk=1.0, **kw)
+        old, e.size_position = e.size_position, lambda entry, stop, eq, lot, hi, r: (int(eq * 0.9 / entry // lot * lot), 1.0)
+        try:
+            return set(run("bursa", {"A": a, "B": b}, p, {d: UP for d in a.index}, a.index, 100_000, rule)["trades"]["symbol"])
+        finally:
+            e.size_position = old
+
+    assert bought() == {"A", "B"} and bought(overnight=True) == {"A"}
+
+
+def test_cold_streak_ignores_trades_closed_today():
+    df = bars([FLAT] + [(0.99, 1.01, 0.92, 0.95)] * 12)  # bought and stopped out every day
+    p = pd.DataFrame([{"day": d, "symbol": "A", "status": UP["status"], "score": 1, "vcp": True, "entry": 1.0,
+                       "stop": 0.93, "target": 1.2, "setup": True, "k": 1.0} for d in df.index])
+    t = run("bursa", {"A": df}, p, {d: UP for d in df.index}, df.index, 100_000, Rules(costs=False, cold_risk=0.005))
+    v = list(t["trades"]["value"])
+    assert v[10] < v[9] * 0.6 and v[9] > v[0] * 0.8

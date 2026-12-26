@@ -34,6 +34,8 @@ class Rules:
     half_at_target: bool = False  # sell half at +20%, and the rest after a close under the 50-day average
     risk: float | None = None     # share of the account risked per trade, if not the normal setting
     cold_risk: float | None = None  # risk this instead while the last COLD_TRADES closed trades lost money overall
+    overnight: bool = False       # place orders with only the cash and holdings of the previous close: no money from
+    #                               today's sales, and no buying back a stock on the day it is sold
 
 
 COLD_TRADES = 10
@@ -72,12 +74,26 @@ def _bars(df: pd.DataFrame) -> dict:
                                   df["Raw"] / df["Close"])))
 
 
+def orders_by_day(market: str, proposals: pd.DataFrame, rules: Rules) -> dict:
+    """day -> the buy setups the rules allow, best score first."""
+    p = proposals[proposals["setup"]]
+    if rules.vcp_only:
+        p = p[p["vcp"]]
+    if rules.max_step:
+        p = p[[tick(e, market) / e <= rules.max_step for e in p["entry"]]]
+    if rules.market_filter:
+        p = p[p["status"] != "Correction"]
+    return {d: g.sort_values("score", ascending=False).to_dict("records") for d, g in p.groupby("day")}
+
+
 def run(market: str, hist: dict[str, pd.DataFrame], proposals: pd.DataFrame, statuses: dict,
         days: pd.DatetimeIndex, capital: float, rules: Rules = Rules(),
-        limits: Limits | None = None, sectors: dict[str, str] | None = None, ready: dict | None = None) -> dict:
+        limits: Limits | None = None, sectors: dict[str, str] | None = None, ready: dict | None = None,
+        orders: dict | None = None) -> dict:
     """`limits` adds the portfolio limits: a buy that breaks one is skipped, as a refused order would be.
 
-    `ready` holds _bars() per stock, so that many runs on the same prices don't prepare them again.
+    `ready` holds _bars() per stock and `orders` holds orders_by_day(), so that many runs on the same prices and
+    signals don't prepare them again.
     """
     lot = MARKETS[market].lot_size
     cost = COSTS[market] if rules.costs else (lambda value, shares, sell=False: 0.0)
@@ -91,14 +107,7 @@ def run(market: str, hist: dict[str, pd.DataFrame], proposals: pd.DataFrame, sta
     for s in proposals["symbol"].unique():
         last_bar[s] = hist[s].index[-1]
         bars[s] = ready[s] if ready else _bars(hist[s])
-    p = proposals[proposals["setup"]]
-    if rules.vcp_only:
-        p = p[p["vcp"]]
-    if rules.max_step:
-        p = p[[tick(e, market) / e <= rules.max_step for e in p["entry"]]]
-    if rules.market_filter:
-        p = p[p["status"] != "Correction"]
-    by_day = {d: g.sort_values("score", ascending=False).to_dict("records") for d, g in p.groupby("day")}
+    by_day = orders if orders is not None else orders_by_day(market, proposals, rules)
 
     cash, open_pos, trades, curve = float(capital), {}, [], []
     last_close: dict[str, float] = {}
@@ -133,7 +142,7 @@ def run(market: str, hist: dict[str, pd.DataFrame], proposals: pd.DataFrame, sta
         """Half the position in whole lots. If it is too small to split, all of it is sold."""
         nonlocal cash
         pos = open_pos[s]
-        shares = int(pos["units"] / k / 2 // lot * lot)
+        shares = int(round(pos["units"] / k, 2) / 2 // lot * lot)
         if shares == 0:
             return close_out(s, day, price, "target", k)
         value = shares * k * price
@@ -143,8 +152,8 @@ def run(market: str, hist: dict[str, pd.DataFrame], proposals: pd.DataFrame, sta
         pos["banked"] += value - fee
         pos["halved"] = True
 
-    def risk_now():
-        last = trades[-COLD_TRADES:]
+    def risk_now(today):  # orders are placed before today's sales are known
+        last = [t for t in trades[-60:] if t["exit_day"] < today][-COLD_TRADES:]
         if rules.cold_risk and len(last) == COLD_TRADES and sum(t["pnl"] for t in last) < 0:
             return rules.cold_risk
         return rules.risk
@@ -178,7 +187,7 @@ def run(market: str, hist: dict[str, pd.DataFrame], proposals: pd.DataFrame, sta
 
     prev = None
     for day in days:
-        eq0 = equity()
+        eq0, cash0, held0 = equity(), cash, set(open_pos)
         if limits and prev is not None:
             pause.update(prev, eq0)
             state = book(eq0)
@@ -192,14 +201,17 @@ def run(market: str, hist: dict[str, pd.DataFrame], proposals: pd.DataFrame, sta
             # Orders decided at the previous close. Best score first, within cash and the exposure limit.
             hi = (statuses[prev]["exposure"][1] if rules.market_filter and statuses[prev]["status"] else 1.0)
             invested = eq0 - cash if open_pos else 0.0
-            reserved = 0.0
+            if rules.overnight:
+                invested = eq0 - cash0
+            reserved = spent = 0.0
             for q in by_day.get(prev, []):
                 s, k0 = q["symbol"], q["k"]
-                if s in open_pos:
+                if s in open_pos or (rules.overnight and s in held0):
                     continue
-                shares, risk = size_position(q["entry"], q["stop"], eq0, lot, hi, risk_now())
+                spendable = cash0 - spent if rules.overnight else cash
+                shares, risk = size_position(q["entry"], q["stop"], eq0, lot, hi, risk_now(day))
                 need = shares * q["entry"] * 1.01 + 10
-                if shares == 0 or reserved + need > cash or invested + reserved + need > eq0 * hi + 11:
+                if shares == 0 or reserved + need > spendable or invested + reserved + need > eq0 * hi + 11:
                     continue
                 if limits:
                     if check_limits(state, limits, sector(s), shares, q["entry"], q["stop"], lot):
@@ -218,9 +230,10 @@ def run(market: str, hist: dict[str, pd.DataFrame], proposals: pd.DataFrame, sta
                 price += slip(price)
                 value = shares * price
                 paid = value + cost(value, shares)
-                if paid > cash:
+                if paid > (cash0 - spent if rules.overnight else cash):
                     continue
                 cash -= paid
+                spent += paid
                 reserved = max(0.0, reserved - need)
                 invested += value
                 open_pos[s] = {"units": value / (price / k0), "price": price / k0, "paid": paid, "risk": risk,
