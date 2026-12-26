@@ -57,6 +57,11 @@ def _clean(df: pd.DataFrame) -> pd.DataFrame:
     return df.sort_index()
 
 
+def split_events(raw: pd.DataFrame) -> list[dict]:
+    s = raw["Stock Splits"].dropna() if "Stock Splits" in raw.columns else pd.Series(dtype=float)
+    return [{"date": d.date().isoformat(), "ratio": float(r)} for d, r in s.items() if r > 0 and r != 1]
+
+
 def _rows(get) -> tuple[pd.Series | None, pd.Series | None]:
     """(EPS, net income) from a Yahoo income statement, oldest first."""
     try:
@@ -111,12 +116,21 @@ class YahooProvider:
             out.update(cached(f"bulk:{','.join(part)}:{period}", _age_limit(part[0]), fetch) or {})
         return out
 
-    def splits(self, symbol: str) -> pd.Series:
-        """New shares per old share, by date (bonus issues included)."""
+    def splits(self, symbol: str) -> list[dict]:
+        """Every share split and bonus issue Yahoo lists, as {"date", "ratio"}."""
         import yfinance as yf
 
-        got = cached(f"splits:{symbol}", _age_limit(symbol), lambda: {"splits": yf.Ticker(symbol).splits})
-        return got["splits"]
+        return cached(f"splits:{symbol}", _age_limit(symbol),
+                      lambda: split_events(yf.Ticker(symbol).history(period="max", actions=True)))
+
+    def close_on(self, symbol: str, day: str) -> float | None:
+        """The close of that day or the last one before it, in today's shares but not lowered by later dividends."""
+        import yfinance as yf
+
+        end = pd.Timestamp(day) + pd.Timedelta(days=1)
+        df = cached(f"close:{symbol}:{day}", _age_limit(symbol), lambda: yf.Ticker(symbol).history(
+            start=end - pd.Timedelta(days=12), end=end, auto_adjust=False))
+        return float(df["Close"].dropna().iloc[-1]) if len(df) else None
 
     def quote(self, symbol: str) -> float | None:
         import yfinance as yf
@@ -222,8 +236,11 @@ class DemoProvider:
     def bulk_history(self, symbols, period=None, chunk=150):
         return {s: synthetic_history(s) for s in symbols}
 
-    def splits(self, symbol: str) -> pd.Series:
-        return pd.Series(dtype=float)
+    def splits(self, symbol: str) -> list[dict]:
+        return []
+
+    def close_on(self, symbol: str, day: str) -> float | None:
+        return None
 
     def quote(self, symbol: str) -> float | None:
         return float(synthetic_history(symbol)["Close"].iloc[-1])

@@ -31,7 +31,7 @@ from .strategy.proposals import bitcoin_signal, market_overview, scan
 from .trading.limits import Limits, account_state, closes
 from .trading.paper import positions_from
 from .trading.risk import market_of
-from .trading.splits import apply_splits, find_splits, splits
+from .trading.splits import adjust_decision, adjust_trade, day_of, mark_late, merge
 
 log = logging.getLogger(__name__)
 
@@ -69,31 +69,49 @@ def load_state(folder: Path) -> dict[str, dict[str, dict]]:
     return out
 
 
-def trades_frame(state: dict) -> pd.DataFrame:
-    cols = ["id", "at", "symbol", "side", "qty", "price", "fees", "stop", "target", "mode", "loggedAt", "stopAt", "stopSplit"]
-    rows = [{**{c: None for c in cols}, **d["data"], "id": i} for i, d in state["trades"].items()]
+def stored_splits(state: dict) -> dict[str, list[dict]]:
+    """Splits of the followed stocks, as the last daily run saved them."""
+    return {d["data"]["symbol"]: d["data"]["splits"] for d in state["stocks"].values() if d["data"].get("splits")}
+
+
+def new_splits(state: dict, symbols) -> dict[str, list[dict]]:
+    """{symbol: its splits since your first trade or decision}. Keeps the saved ones if the source fails."""
+    first: dict[str, str] = {}
+    for d in [*state["trades"].values(), *state["decisions"].values()]:
+        s = d["data"]["symbol"]
+        day = day_of(d["data"])
+        first[s] = min(first.get(s, day), day)
+    known, out = stored_splits(state), {}
+    for s in symbols:
+        out[s] = known.get(s, [])
+        try:
+            out[s] = merge(out[s], [x for x in get_provider("stock").splits(s) if x["date"] > first[s]])
+        except Exception as e:
+            log.warning("splits of %s could not be read: %s", s, e)
+    for i, d in state["trades"].items():
+        if out.get(s := d["data"]["symbol"]):
+            mark_late(d["data"], i, out[s], lambda day: _close_on(s, day))
+    return out
+
+
+def _close_on(symbol: str, day: str) -> float | None:
+    try:
+        return get_provider("stock").close_on(symbol, day)
+    except Exception as e:
+        log.warning("close of %s on %s could not be read: %s", symbol, day, e)
+        return None
+
+
+def trades_frame(state: dict, splits: dict | None = None) -> pd.DataFrame:
+    """The journal's trades in time order, restated in today's shares if `splits` are given."""
+    cols = ["id", "at", "symbol", "side", "qty", "price", "fees", "stop", "target", "mode", "day", "split"]
+    rows = [{**{c: None for c in cols}, **adjust_trade({**d["data"], "id": i}, (splits or {}).get(d["data"]["symbol"]))}
+            for i, d in state["trades"].items()]
     df = pd.DataFrame(rows, columns=cols)
     df["fees"] = pd.to_numeric(df["fees"]).fillna(0.0)
     df["market"] = [market_of(s) for s in df["symbol"]]
     df["currency"] = [MARKETS[m].currency for m in df["market"]]
-    df = df.sort_values(["at", "id"]).reset_index(drop=True)
-    return apply_splits(df, state["latest"].get("risk", {}).get("data", {}).get("splits") or {})
-
-
-def _local(at: str) -> str:
-    """A trade's time in Malaysia."""
-    t = pd.Timestamp(at)
-    return (t.tz_convert(HOME).tz_localize(None) if t.tzinfo else t).isoformat()
-
-
-def note_splits(state: dict, prices) -> None:
-    """Find splits since each trade and keep them in `state`, so trades_frame() uses the new share count.
-    The journal itself is never changed."""
-    saved = state["latest"].get("risk") or {}
-    state["latest"]["risk"] = {**saved, "data": {**saved.get("data", {}), "splits": {}}}
-    df = trades_frame(state)
-    df["ts"] = df["at"]
-    state["latest"]["risk"]["data"]["splits"] = find_splits(df, prices, splits)
+    return df.sort_values(["at", "id"]).reset_index(drop=True)
 
 
 def apply_settings(state: dict) -> None:
@@ -153,7 +171,10 @@ def assess_stock(df: pd.DataFrame, rs: float | None, held: dict | None, decision
             notes.append(("act", "Stop hit", f"Closed at {close:g}, at or below your stop of {stop:g}. The rule is to sell."))
         elif stop and close <= stop * 1.03:
             notes.append(("look", "Near stop", f"Only {close / stop - 1:.1%} above your stop of {stop:g}."))
-        if not stop:
+        if not stop and gain <= -SETTINGS.max_stop_pct:
+            notes.append(("act", "Big loss, no stop", f"Down {-gain:.0%} from your cost with no stop set. "
+                          f"Your rules allow a loss of at most {SETTINGS.max_stop_pct:.0%}."))
+        elif not stop:
             notes.append(("look", "No stop set", "Set a stop for this position before anything else."))
         if gain >= 0.20:
             notes.append(("look", "Up 20% or more", f"Up {gain:.0%} from your cost. O'Neil's rule is to consider taking some profit."))
@@ -249,44 +270,56 @@ def _clean(x):
     return x
 
 
-def tracked(state: dict) -> dict[str, dict]:
-    """Every symbol you ever decided on or traded: {symbol: {"decision", "paper", "manual"}}."""
+def tracked(state: dict, splits: dict | None = None) -> dict[str, dict]:
+    """Every symbol you ever decided on or traded: {symbol: {"decision", "paper", "manual", "splits"}}.
+    Levels are in today's shares; "splits" lists the ones since the open position or the decision."""
+    splits = stored_splits(state) if splits is None else splits
     out: dict[str, dict] = {}
     for d in sorted((d["data"] for d in state["decisions"].values()), key=lambda d: d.get("at", "")):
-        out.setdefault(d["symbol"], {})["decision"] = d
-    df = trades_frame(state)
+        out.setdefault(d["symbol"], {})["decision"] = adjust_decision(d, splits.get(d["symbol"]))
+    df = trades_frame(state, splits)
     for s in df["symbol"].unique():
         out.setdefault(s, {})
     for mode in ("paper", "manual"):
         pos = positions_from(df[df["mode"] == mode])
         for _, p in pos[pos["qty"] > 1e-9].iterrows():
             out[p["symbol"]][mode] = {k: (None if pd.isna(p[k]) else float(p[k])) for k in ("qty", "avg_cost", "stop", "target")}
-            if p["check"]:
-                out[p["symbol"]][mode]["check"] = True      # a split makes the stop uncertain
+    for s, t in out.items():
+        days = [day_of(x) for x in df[(df["symbol"] == s) & (df["side"] == "buy")].to_dict("records")] \
+            if t.get("paper") or t.get("manual") else [day_of(t["decision"])] if t.get("decision", {}).get("at") else []
+        t["splits"] = [x for x in splits.get(s, []) if days and x["date"] > min(days)]
     return out
 
 
 def _stock_docs(follow: dict, frames: dict, rs: dict, names: dict, now: str, source: str,
-                currency: dict | None = None) -> dict[str, dict]:
+                currency: dict | None = None, splits: dict | None = None, as_of: str | None = None) -> dict[str, dict]:
     docs = {}
     for s, t in follow.items():
         base = {"symbol": s, "name": names.get(s, s), "market": market_of(s), "updatedAt": now, "source": source,
                 "currency": (currency or {}).get(s, MARKETS[market_of(s)].currency)}
+        if (splits or {}).get(s):
+            base["splits"] = splits[s]
+        held = t.get("manual") or t.get("paper")   # a real position matters more than a paper one when both are open
         df = frames.get(s)
         if df is None or len(df) < 60:
             docs[doc_id(s)] = {**base, "level": "look", "headline": "No price data",
-                               "notes": ["The free price source returned nothing usable for this stock today."]}
+                               "notes": ["The free price source returned nothing usable for this stock today."
+                                         + (" Your stop was not checked." if held else "")]}
             continue
-        # A real position matters more than a paper one when both are open.
-        docs[doc_id(s)] = {**base, **assess_stock(df, rs.get(s), t.get("manual") or t.get("paper"),
-                                                 t.get("decision"), crypto=market_of(s) == "crypto")}
+        doc = {**base, **assess_stock(df, rs.get(s), held, t.get("decision"), crypto=market_of(s) == "crypto")}
+        if as_of and doc["asOf"] < as_of:
+            doc["notes"].append(f"No price for {as_of} yet. These numbers are from {doc['asOf']}.")
+        doc["notes"] += [f"Split or bonus issue on {x['date']}: 1 share became {x['ratio']:.4g}. The levels here are adjusted."
+                         for x in t.get("splits", [])]
+        docs[doc_id(s)] = doc
     return docs
 
 
-def risk_doc(state: dict, prices, now: datetime) -> dict:
+def risk_doc(state: dict, prices, now: datetime, splits: dict | None = None) -> dict:
     """What the app can't work out by itself: each account's peak and pause, and the sectors of your stocks."""
-    lim, trades = Limits.from_settings(), trades_frame(state)
-    trades["ts"] = [_local(t) for t in trades["at"]]
+    lim, trades = Limits.from_settings(), trades_frame(state, splits)
+    trades["ts"] = [pd.Timestamp(t).tz_convert(HOME).tz_localize(None).isoformat() if pd.Timestamp(t).tzinfo
+                    else t for t in trades["at"]]
     today = pd.Timestamp(now).tz_convert(HOME).tz_localize(None)
     accounts = {}
     for mode in ("paper", "manual"):
@@ -297,7 +330,6 @@ def risk_doc(state: dict, prices, now: datetime) -> dict:
                                    "pausedUntil": a.paused_until.date().isoformat() if a.paused_until is not None else None}
     followed = {s: sector_of(s) for s in tracked(state)}
     return {"updatedAt": now.isoformat(timespec="seconds"), "accounts": accounts,
-            "splits": state["latest"].get("risk", {}).get("data", {}).get("splits") or {},
             "sectors": {s: x for s, x in followed.items() if x},
             "limits": {"openRisk": lim.open_risk, "sector": lim.sector, "drawdown": lim.drawdown,
                        "pauseDays": lim.pause_days, "maxStop": SETTINGS.max_stop_pct}}
@@ -311,7 +343,9 @@ def build_update(market: str, state: dict, now: datetime | None = None) -> dict[
     at = now or datetime.now(timezone.utc)
     now = at.isoformat(timespec="seconds")
     source = "Demo data, not real prices" if SETTINGS.demo else "Yahoo Finance daily closes (real, delayed)"
-    follow = tracked(state)
+    splits = stored_splits(state)
+    splits |= new_splits(state, [s for s in tracked(state) if market_of(s) != "crypto"])
+    follow = tracked(state, splits)
 
     props, status = scan(market)
     as_of = status.get("as_of")
@@ -326,18 +360,6 @@ def build_update(market: str, state: dict, now: datetime | None = None) -> dict[
     for s in mine:
         if s not in frames:
             frames[s] = provider.history(s)
-
-    btc_df, cur, btc_source = btc_history()
-
-    def prices(s):
-        df = btc_df if market_of(s) == "crypto" else frames.get(s)
-        if df is None:
-            return closes(s)
-        return df["Close"] if len(df) else None
-
-    note_splits(state, prices)
-    follow = tracked(state)
-    mine = {s: follow[s] for s in mine}
 
     rows = props.head(TOP_PROPOSALS).to_dict("records")
     for r in rows:
@@ -368,6 +390,7 @@ def build_update(market: str, state: dict, now: datetime | None = None) -> dict[
         "proposals": [{k: r[k] for k in ("symbol", "name", "action", "score", "close", "entry", "stop")} for r in rows],
     }
 
+    btc_df, cur, btc_source = btc_history()
     ov = market_overview()
     docs["latest/overview"] = {
         "updatedAt": now, "source": source, "demo": SETTINGS.demo, "markets": ov["markets"], "world": ov["world"],
@@ -381,9 +404,15 @@ def build_update(market: str, state: dict, now: datetime | None = None) -> dict[
         btc.update({f: btc[f] * k for f in ("close", "entry", "stop")})
     docs["latest/btc"] = {**btc, "symbol": BTC, "currency": cur, "source": btc_source, "updatedAt": now}
 
-    docs["latest/risk"] = risk_doc(state, prices, at)
+    def prices(s):
+        df = btc_df if market_of(s) == "crypto" else frames.get(s)
+        if df is None:
+            return closes(s)
+        return df["Close"] if len(df) else None
 
-    for path, d in _stock_docs(mine, frames, rs, names, now, source).items():
+    docs["latest/risk"] = risk_doc(state, prices, at, splits)
+
+    for path, d in _stock_docs(mine, frames, rs, names, now, source, splits=splits, as_of=as_of).items():
         docs[f"stocks/{path}"] = d
     coins = {s: t for s, t in follow.items() if market_of(s) == "crypto"}
     for path, d in _stock_docs(coins, {s: btc_df for s in coins}, {}, {s: "Bitcoin" for s in coins}, now,

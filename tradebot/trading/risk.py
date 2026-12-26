@@ -31,9 +31,11 @@ def check_order(symbol: str, side: str, qty: float, price: float, cash: float, h
         r.errors.append("side must be buy or sell")
     if qty <= 0 or price <= 0:
         r.errors.append("quantity and price must be positive")
-    odd_lot_left = side == "sell" and abs(qty - held) < 1e-6    # e.g. after a bonus issue
-    if m.key == "bursa" and qty % m.lot_size and not odd_lot_left:
-        r.errors.append(f"Bursa trades in board lots of {m.lot_size} shares")
+    if m.key == "bursa" and qty % m.lot_size:
+        if side == "sell":      # e.g. left by a bonus issue
+            r.warnings.append(f"part of this is less than a lot of {m.lot_size}: it sells on the odd lot market, often at a lower price")
+        else:
+            r.errors.append(f"Bursa trades in board lots of {m.lot_size} shares")
     value = qty * price
     capital = SETTINGS.capital.get(m.currency, 0)
     if side == "buy":

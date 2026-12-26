@@ -1,183 +1,211 @@
-"""Share splits and bonus issues after a purchase: Yahoo rescales old prices, the journal does not."""
-from datetime import datetime, timezone
-
 import pandas as pd
 import pytest
 
-from test_daily import _buy, _state
-from tradebot import alerts, daily
-from tradebot.trading.paper import PaperAccount, positions_from
+from helpers import frame
+from test_alerts import WATCH, _after, _buy, _docs, _state, _texts
+from tradebot import alerts, daily, intraday
+from tradebot.trading.paper import PaperAccount
 from tradebot.trading.risk import check_order
-from tradebot.trading.splits import apply_splits, find_splits
+from tradebot.trading.splits import adjust_decision, adjust_trade, factor, merge
 
-SPLIT = pd.Series({pd.Timestamp("2026-01-07"): 2.0})
-CLOSE = pd.Series([5.0, 5.1, 5.0], index=pd.to_datetime(["2026-01-02", "2026-01-06", "2026-01-07"]))   # rescaled
-
-
-SAVED = {"1": {"factor": 2.0, "stopWas": 9.3, "stopFactor": 2.0, "stopAt": None, "check": False}}
+SPLIT = [{"date": "2026-06-01", "ratio": 2.0}]
+TODAY = pd.Timestamp("2026-12-28")
 
 
-def frame(**kw):
-    return pd.DataFrame([{"id": "1", "ts": "2026-01-02T10:00:00", "symbol": "A", "side": "buy", "qty": 250.0,
-                          "price": 10.0, "stop": 9.3, "target": 12.0, "fees": 1.0} | kw])
-
-
-def adjusted(**kw):
-    t = frame(**kw)
-    return apply_splits(t, find_splits(t, lambda s: CLOSE, lambda s: SPLIT)).iloc[0]
-
-
-def test_quantity_price_and_stop_follow_a_bonus_issue():
-    t = adjusted()
-    assert (t["qty"], t["price"], t["stop"], t["target"], t["fees"]) == (500, 5.0, 4.65, 6.0, 1.0)
-
-
-def test_a_trade_made_after_the_split_is_left_alone():
-    assert adjusted(ts="2026-01-07T10:00:00", price=5.0, qty=500.0, stop=4.65)["qty"] == 500
-
-
-def test_a_trade_already_rewritten_by_hand_is_left_alone():
-    assert adjusted(price=5.0, qty=500.0, stop=4.65)["qty"] == 500
-
-
-def test_a_stop_already_moved_by_hand_is_left_alone():
-    t = adjusted(stop=4.8)
-    assert t["qty"] == 500 and t["stop"] == 4.8
-
-
-def test_a_trailing_stop_changed_since_the_check_is_left_alone():
-    f = find_splits(frame(), lambda s: CLOSE, lambda s: SPLIT)
-    assert apply_splits(frame(stop=4.9), f).iloc[0]["stop"] == 4.9
-
-
-def test_no_split_data_changes_nothing():
-    assert find_splits(frame(), lambda s: CLOSE, lambda s: None) == {}
-    assert find_splits(frame(stop=None), lambda s: None, lambda s: SPLIT)["1"]["factor"] == 2.0
-
-
-def test_paper_account_is_not_paused_by_a_bonus_issue(tmp_path):
-    a = PaperAccount(tmp_path / "t.db", prices=lambda s: CLOSE, splits=lambda s: SPLIT)
-    with a._conn() as c:
-        c.execute("INSERT INTO trades (ts, market, symbol, side, qty, price, fees, currency, mode, stop)"
-                  " VALUES ('2026-01-02T10:00:00','bursa','1155.KL','buy',250,10,0,'MYR','paper',9.3)")
-    s = a.state("MYR")
-    assert s.equity == pytest.approx(10_000) and s.paused_until is None
-    assert s.open_risk == pytest.approx(175) and any("split" in n for n in s.notes)
-
-
-def test_daily_update_uses_split_shares_everywhere(monkeypatch):
-    monkeypatch.setattr(daily, "find_splits", lambda *a: SAVED)
-    s = _state(trades={"1": _buy("1155.KL", 10, qty=250, stop=9.3)})
-    docs = daily.build_update("bursa", s, datetime(2026, 11, 1, tzinfo=timezone.utc))
-    assert docs["latest/risk"]["splits"] == SAVED
-    p = daily.tracked(s)["1155.KL"]["paper"]
-    assert (p["qty"], p["avg_cost"], p["stop"]) == (500, 5.0, 4.65)
-    assert s["trades"]["1"]["data"]["qty"] == 250                 # the journal itself is never changed
-
-
-def test_check_during_the_day_uses_the_saved_split():
-    s = _state(trades={"1": _buy("1155.KL", 10, qty=250, stop=9.3)},
-               latest={"risk": {"splits": SAVED}})
-    assert daily.tracked(s)["1155.KL"]["paper"]["stop"] == 4.65
-
-
-# ---------------------------------------------------------------- small bonus issues
-def bonus(factor, day="2026-01-07", **kw):
-    """Bought at 10; the close that day was 10.3, which Yahoo now shows divided by the factor."""
-    t = frame(**({"loggedAt": "2026-01-02T10:00:00", "stopAt": "2026-01-02T10:00:00"} | kw))
-    close = pd.Series([10.3 / factor], index=pd.to_datetime(["2026-01-02"]))
-    return apply_splits(t, find_splits(t, lambda s: close, lambda s: pd.Series({pd.Timestamp(day): factor}))).iloc[0]
-
-
-@pytest.mark.parametrize("factor", [1.02, 1.05, 1.10, 1.15, 1.25, 1.5, 2.0, 4.0, 0.1])
-@pytest.mark.parametrize("stop", [9.3, 8.8])
-def test_an_untouched_stop_follows_every_size_of_split(factor, stop):
-    t = bonus(factor, stop=stop)
-    assert (t["qty"], t["price"], t["stop"]) == pytest.approx((250 * factor, 10 / factor, stop / factor))
-    assert not t["check"]
-
-
-@pytest.mark.parametrize("factor", [1.05, 1.10, 1.15, 1.25])
-@pytest.mark.parametrize("stop", [9.3, 8.8])
-def test_without_dates_a_small_split_is_followed_but_flagged(factor, stop):
-    t = bonus(factor, stop=stop, loggedAt=None, stopAt=None)
-    assert (t["qty"], t["stop"]) == pytest.approx((250 * factor, stop / factor)) and t["check"]
+def test_factor_counts_only_later_splits():
+    s = SPLIT + [{"date": "2026-09-01", "ratio": 1.5}]
+    assert factor(s, "2026-01-01") == 3 and factor(s, "2026-06-01") == 1.5 and factor(s, "2026-09-01") == 1
+    assert merge(SPLIT, s) == s and factor(None, "2026-01-01") == 1
 
 
 def test_a_stop_changed_after_the_split_is_left_alone():
-    t = bonus(1.1, stop=9.0, stopAt="2026-01-08T09:00:00")
-    assert t["qty"] == pytest.approx(275) and t["stop"] == 9.0 and not t["check"]
+    t = {**_buy(price=100, stop=48), "target": 120, "stopAt": "2026-06-02"}
+    a = adjust_trade(t, SPLIT)
+    assert (a["qty"], a["price"], a["stop"], a["target"]) == (2, 50, 48, 60)
+    assert t["qty"] == 1                                              # the journal entry itself is untouched
 
 
-def test_a_stop_trailed_up_before_the_split_follows_it():
-    t = bonus(2.0, stop=14.0, stopAt="2026-01-06T09:00:00")
-    assert t["stop"] == 7.0 and not t["check"]
+def test_a_split_is_no_false_stop_and_is_reported_once():
+    trades = {"t": _buy()}
+    day1 = _docs("AAPL", 50, splits=SPLIT)
+    texts = _texts(day1, _state(trades=trades))
+    assert len(texts) == 1 and "1 share became 2" in texts[0] and "stop 46.50" in texts[0]
+    day2 = _docs("AAPL", 46, splits=SPLIT)                            # a real break of the adjusted stop
+    texts = _texts(day2, _after(day1, trades=trades))
+    assert len(texts) == 1 and texts[0].startswith("STOP") and "46.50" in texts[0]
 
 
-def test_a_stop_changed_on_the_day_of_the_split_is_flagged_unless_the_app_already_showed_the_split():
-    t = bonus(1.1, stop=9.0, stopAt="2026-01-07T08:00:00", stopSplit=1)
-    assert t["stop"] == 9.0 and t["check"]
-    assert not bonus(1.1, stop=9.0, stopAt="2026-01-07T18:00:00", stopSplit=1.1)["check"]
-    assert not bonus(1.1, stop=9.0, loggedAt=None, stopAt="2026-01-07T18:00:00", stopSplit=1.1)["check"]
+def test_splits_move_buy_points_too():
+    s = _state(decisions={"d": WATCH})
+    assert [t[:5] for t in _texts(_docs("AAPL", 49, splits=SPLIT), s)] == ["SPLIT"]
+    assert any("buy point 50.00" in t and t.startswith("BUY POINT") for t in _texts(_docs("AAPL", 51, splits=SPLIT), s))
 
 
-def test_a_stop_set_between_two_splits_follows_only_the_second():
-    t = frame(loggedAt="2026-01-02T10:00:00", stopAt="2026-01-10T10:00:00", stop=4.8)
-    two = pd.Series({pd.Timestamp("2026-01-07"): 2.0, pd.Timestamp("2026-02-02"): 1.2})
-    t = apply_splits(t, find_splits(t, lambda s: CLOSE, lambda s: two)).iloc[0]
-    assert (t["qty"], t["stop"]) == pytest.approx((600, 4.0))
+def test_an_unlisted_split_is_suspected_after_a_crash():
+    t = _state(trades={"t": _buy()})
+    assert "bonus issue or split" in _texts(_docs("AAPL", 50, change=-0.5), t)[0]
+    assert "The rule is to sell." in _texts(_docs("AAPL", 92, change=-0.05), t)[0]
 
 
-def test_the_same_stop_typed_again_after_the_split_is_not_divided():
-    f = find_splits(frame(stopAt="2026-01-02T10:00:00"), lambda s: CLOSE, lambda s: SPLIT)
-    assert apply_splits(frame(stopAt="2026-01-07T19:00:00"), f).iloc[0]["stop"] == 9.3
+def test_intraday_uses_splits_of_the_same_day():
+    s = _state(trades={"t": _buy()}, stocks={"AAPL": {"symbol": "AAPL"}})
+    f = {"AAPL": frame([50.0] * 300)}
+    today = {"AAPL": [{"date": "2026-12-28", "ratio": 2.0}]}
+    assert intraday.find("us", s, f, None, TODAY, set())[0]["kind"] == "stop"
+    assert intraday.find("us", s, f, None, TODAY, set(), today) == []
+    s["stocks"]["AAPL"]["data"]["splits"] = today["AAPL"]             # saved by an earlier daily run
+    assert intraday.find("us", s, f, None, TODAY, set()) == []
 
 
-def test_a_whole_quantity_stays_whole():
-    assert bonus(1.15, qty=1000.0)["qty"] == 1150
+def test_part_shares_left_after_a_bonus_issue_close_the_position():
+    s = _state(trades={"a": {**_buy(price=10, stop=9), "qty": 100},
+                       "b": {**_buy(price=5), "side": "sell", "qty": 233, "at": "2026-07-01"}})
+    assert daily.tracked(s, {"AAPL": [{"date": "2026-06-01", "ratio": 7 / 3}]})["AAPL"].get("manual") is None
 
 
-# ---------------------------------------------------------------- the market's own day
+@pytest.mark.parametrize("mode", ["manual", "paper"])
+def test_selling_everything_clears_the_old_stop(mode):
+    s = _state(trades={"a": _buy(mode=mode), "b": {**_buy(mode=mode), "side": "sell", "at": "2026-02-01"},
+                       "c": {**_buy(stop=None, mode=mode), "at": "2026-03-01"}})
+    assert daily.tracked(s)["AAPL"][mode]["stop"] is None
+
+
+def test_splits_are_kept_when_the_source_fails(monkeypatch):
+    s = _state(trades={"t": _buy()}, stocks={"AAPL": {"symbol": "AAPL", "splits": SPLIT}})
+
+    class Down:
+        def splits(self, symbol): raise OSError
+
+    class Up:
+        def splits(self, symbol): return [{"date": "2020-08-31", "ratio": 4.0}, {"date": "2026-09-01", "ratio": 1.5}]
+
+    monkeypatch.setattr(daily, "get_provider", lambda m: Down())
+    assert daily.new_splits(s, ["AAPL"]) == {"AAPL": SPLIT}
+    monkeypatch.setattr(daily, "get_provider", lambda m: Up())
+    assert [x["date"] for x in daily.new_splits(s, ["AAPL"])["AAPL"]] == ["2026-06-01", "2026-09-01"]
+
+
+def test_no_stop_alerts_at_the_largest_loss_allowed():
+    trades = {"t": _buy(stop=None)}
+    assert _texts(_docs("AAPL", 93), _state(trades=trades)) == []
+    day1 = _docs("AAPL", 91)
+    r = alerts.find_alerts(day1, _state(trades=trades), "us")
+    assert r["title"] == "Loss limit passed" and "at most 8%" in r["message"]
+    assert _texts(_docs("AAPL", 90), _after(day1, trades=trades)) == []
+    f = {"AAPL": frame([100.0] * 299 + [70.0])}
+    assert [e["kind"] for e in intraday.find("us", _state(trades=trades), f, None, TODAY, set())] == ["loss"]
+
+
+def test_a_missing_or_old_price_is_said_once_for_held_stocks():
+    trades = {"t": _buy()}
+    for doc in (_docs("AAPL", None), _docs("AAPL", 99, asOf="2026-12-22")):
+        r = alerts.find_alerts(doc, _state(trades=trades), "us")
+        assert r["title"] == "Stop could not be checked" and "2026-12-24" in r["message"]
+        assert _texts(_docs("AAPL", None), _after(doc, trades=trades)) == []
+    assert _texts(_docs("AAPL", None), _state(decisions={"d": WATCH})) == []
+
+
+def test_intraday_tells_a_holiday_from_a_failed_source(tmp_path, monkeypatch):
+    monkeypatch.setattr(intraday.SETTINGS, "demo", False)
+    s = _state(trades={"t": _buy()})
+    now = pd.Timestamp("2026-12-28 16:00", tz="UTC")
+
+    def check(*bars):
+        monkeypatch.setattr(intraday, "todays_bars", lambda w, d: bars)
+        return intraday.run("us", s, tmp_path / "s", None, now)
+
+    assert "looks closed" in (r := check({}, {}, True)) and "NOT CHECKED" not in r
+    assert "source failed" in (r := check({}, {}, False)) and "NOT CHECKED" in r
+    r = check({"^GSPC": frame([100.0] * 300)}, {}, True)              # the market trades, this stock has no price
+    assert "0 of 1" in r and "NOT CHECKED" in r
+
+
 def test_a_us_buy_after_midnight_in_malaysia_belongs_to_the_session_before():
-    at = "2026-01-06T17:30:00Z"                                # 01:30 on 7 January in Malaysia, 12:30 on the 6th in New York
-    assert adjusted(symbol="AAPL", ts=at, loggedAt=at, stopAt=at)["qty"] == 500
-    assert adjusted(symbol="1155.KL", ts=at, loggedAt=at, stopAt=at)["qty"] == 250
+    t = {**_buy(price=100, stop=93), "at": "2026-05-31T17:30:00Z"}     # 01:30 on 1 June in Malaysia, 31 May in New York
+    assert adjust_trade(t, SPLIT)["stop"] == 46.5
+    assert adjust_trade({**t, "symbol": "1155.KL"}, SPLIT)["stop"] == 93
+    assert adjust_trade({**t, "at": "2026-06-01T02:00:00Z", "day": "2026-06-01"}, SPLIT)["stop"] == 93   # 1 June typed in the app
+    d = {**WATCH, "entry": 100, "at": t["at"]}
+    assert adjust_decision(d, SPLIT)["entry"] == 50
 
 
 # ---------------------------------------------------------------- the account on the computer
-def account(tmp_path, factor=2.0, qty=1000):
-    a = PaperAccount(tmp_path / "t.db", prices=lambda s: CLOSE, splits=lambda s: pd.Series({pd.Timestamp("2026-01-07"): factor}))
+def account(tmp_path, ratio, qty=1000, stop=1.86, splits=None):
+    close = pd.Series([2 / ratio, 2 / ratio], index=pd.to_datetime(["2026-05-29", "2026-06-02"]))   # Yahoo rescales old prices
+    a = PaperAccount(tmp_path / "t.db", prices=lambda s: close,
+                     splits=splits or (lambda s: [{"date": "2026-06-01", "ratio": ratio}]))
     with a._conn() as c:
         c.execute("INSERT INTO trades (ts, market, symbol, side, qty, price, fees, currency, mode, stop) VALUES "
-                  "('2026-01-02T10:00:00','bursa','1155.KL','buy',?,2,0,'MYR','paper',1.86)", (qty,))
+                  "('2026-05-29T10:00:00','bursa','1155.KL','buy',?,2,0,'MYR','paper',?)", (qty, stop))
     return a
 
 
-def test_the_new_shares_can_be_sold_and_the_position_shows_them(tmp_path):
-    a = account(tmp_path)
+@pytest.mark.parametrize("ratio", [1.05, 1.10, 1.15, 1.25, 2.0, 0.1])
+@pytest.mark.parametrize("stop", [1.86, 1.76])
+def test_the_paper_account_follows_a_split(tmp_path, ratio, stop):
+    a = account(tmp_path, ratio, stop=stop)
     p = a.positions().iloc[0]
-    assert (p["qty"], p["avg_cost"], p["stop"]) == (2000, 1.0, 0.93) and a.held("1155.KL") == 2000
-    a.place("1155.KL", "sell", 2000, 1.05, confirmed=True)
-    assert a.held("1155.KL") == 0 and a.trades()["qty"].iloc[0] == 1000
+    assert (p["qty"], p["avg_cost"], p["stop"]) == pytest.approx((1000 * ratio, 2 / ratio, stop / ratio))
+    s = a.state("MYR")
+    assert s.equity == pytest.approx(10_000) and s.paused_until is None and s.open_risk == pytest.approx(1000 * (2 - stop))
+    assert any("split" in n for n in s.notes) and a.trades()["qty"].iloc[0] == 1000
 
 
-def test_an_odd_lot_from_a_bonus_issue_can_be_sold_whole(tmp_path):
-    assert account(tmp_path, 1.05).preview("1155.KL", "sell", 1050, 2)["risk"].ok
-    assert not check_order("1155.KL", "sell", 30, 2, 0, 1050).ok
+def test_the_new_shares_can_be_sold(tmp_path):
+    a = account(tmp_path, 1.15)
+    assert not a.preview("1155.KL", "sell", 1200, 1.8)["risk"].ok
+    a.place("1155.KL", "sell", 1150, 1.8, confirmed=True)
+    assert a.held("1155.KL") == 0
 
 
-# ---------------------------------------------------------------- telling you
-def test_an_unclear_stop_is_flagged_once_on_the_phone():
-    s = _state(trades={"1": _buy("AAPL", 10, qty=250, stop=9.3)},
-               latest={"risk": {"splits": {"1": SAVED["1"] | {"check": True}}}})
-    follow = daily.tracked(s)["AAPL"]
-    assert follow["paper"]["check"]
-    doc = {"name": "Apple", "symbol": "AAPL", "close": 5.0}
-    first = alerts._stock_alerts(doc, follow, {}, None)
-    assert [a["kind"] for a in first] == ["split"] and "Check your stop" in first[0]["text"]
-    assert alerts._stock_alerts(dict(doc), follow, doc, None) == []
+def test_an_odd_lot_can_be_sold_but_not_bought():
+    r = check_order("1155.KL", "sell", 50, 2, 0, 1050)
+    assert r.ok and any("odd lot" in w for w in r.warnings)
+    assert not check_order("1155.KL", "buy", 50, 2, 1000, 0, 1.9).ok
 
 
-def test_the_flag_goes_when_a_later_buy_sets_the_stop():
-    t = pd.concat([frame(market="us", currency="USD", check=True), frame(market="us", currency="USD", check=False)])
-    assert not positions_from(t).iloc[0]["check"]
+def test_part_of_a_share_is_not_counted(tmp_path):
+    p = account(tmp_path, 7 / 3).positions().iloc[0]
+    assert p["qty"] == 2333 and p["avg_cost"] == pytest.approx(6 / 7)
+
+
+def test_a_failed_split_lookup_is_said(tmp_path):
+    def down(symbol): raise OSError
+    s = account(tmp_path, 1, splits=down).state("MYR")
+    assert any("could not be checked" in n for n in s.notes)
+
+
+# ---------------------------------------------------------------- trades written down after a split
+def late(monkeypatch, price, ratio=2.0, close=5.0, logged="2026-06-20T10:00:00Z"):
+    """A trade of 1 May, written down on 20 June; the split was on 1 June. Yahoo's close for 1 May is in new shares."""
+    class P:
+        def splits(self, symbol): return [{"date": "2026-06-01", "ratio": ratio}]
+        def close_on(self, symbol, day):
+            assert day == "2026-05-01"
+            return close
+    monkeypatch.setattr(daily, "get_provider", lambda m: P())
+    t = {**_buy(price=price, stop=price * 0.93), "at": "2026-05-01T10:00:00Z", "day": "2026-05-01", "loggedAt": logged, "qty": 100}
+    s = _state(trades={"t": {k: v for k, v in t.items() if v is not None}}, stocks={"AAPL": {"symbol": "AAPL"}})
+    splits = daily.new_splits(s, ["AAPL"])
+    s["stocks"]["AAPL"]["data"]["splits"] = splits["AAPL"]             # what the app and the next check read
+    return daily.tracked(s)["AAPL"]["manual"]["stop"]
+
+
+@pytest.mark.parametrize("ratio", [1.1, 1.25, 2.0, 0.1])
+def test_a_late_entry_is_converted_only_if_it_is_in_old_shares(monkeypatch, ratio):
+    assert late(monkeypatch, 5.1 * ratio, ratio) == pytest.approx(5.1 * 0.93)
+    assert late(monkeypatch, 5.1, ratio) == pytest.approx(5.1 * 0.93)
+
+
+def test_an_entry_written_down_before_the_split_needs_no_price_check(monkeypatch):
+    assert late(monkeypatch, 5.6, 1.1, logged="2026-05-02T10:00:00Z") == pytest.approx(5.6 / 1.1 * 0.93)
+
+
+def test_an_older_entry_without_dates_is_checked_only_for_large_splits(monkeypatch):
+    assert late(monkeypatch, 5.1, 2.0, logged=None) == pytest.approx(5.1 * 0.93)
+    assert late(monkeypatch, 5.1, 1.1, logged=None) == pytest.approx(5.1 / 1.1 * 0.93)
+
+
+def test_the_answer_of_the_last_run_is_kept_when_the_price_fails():
+    a = [{"date": "2026-06-01", "ratio": 2.0, "skip": ["t"]}]
+    assert merge(a, SPLIT) == a

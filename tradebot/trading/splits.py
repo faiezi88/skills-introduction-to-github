@@ -1,123 +1,83 @@
-"""Share splits and bonus issues after a trade.
+"""Share splits and bonus issues.
 
-Yahoo rescales every past price when a share is split. A journal keeps what was really bought, so without this
-a 1-for-1 bonus issue would look like losing half the position.
+After a 2-for-1 split the price halves, but the trades, stops and buy points in the journal are still the
+old numbers, so an unadjusted stop looks broken. These functions restate journal entries in today's shares.
+The stored entries are never changed. The tracker app does the same in JavaScript (`factor` in tracker/index.html).
+
+A split is {"date": first day at the new price, "ratio": new shares for each old share, "skip": ids of trades that were
+written down after it, already in the new shares}.
 """
 
 from __future__ import annotations
 
 import math
-from typing import Callable
 
 import pandas as pd
 
 from ..config import TIMEZONES
-from ..data.providers import get_provider
 from .risk import market_of
 
-SMALL = 1.5   # up to 3 new shares for 2: the price alone can not tell which share count a number is in
+
+def day_of(entry: dict) -> str:
+    """The market's own day: a US buy at 1 am in Malaysia belongs to the session of the day before.
+    `day` is the date typed or worked out by the app; older entries only have the time `at`."""
+    if isinstance(entry.get("day"), str):
+        return entry["day"]
+    t = pd.Timestamp(entry["at"])
+    return (t.tz_convert(TIMEZONES[market_of(entry["symbol"])]) if t.tzinfo else t).date().isoformat()
 
 
-def splits(symbol: str) -> pd.Series | None:
-    """New shares per old share, by date. None if unknown."""
-    if market_of(symbol) == "crypto":
-        return None
-    try:
-        return get_provider("stock").splits(symbol)
-    except Exception:
-        return None
+def factor(splits: list[dict] | None, after: str, trade_id: str | None = None) -> float:
+    """New shares for each share held at the end of the day `after`."""
+    f = 1.0
+    for s in splits or []:
+        if s["date"] > after and trade_id not in s.get("skip", ()):
+            f *= s["ratio"]
+    return f
 
 
-def _given(x) -> bool:
-    return x is not None and pd.notna(x)
+def merge(a: list[dict] | None, b: list[dict] | None) -> list[dict]:
+    """Both lists as one. The newer entry `b` wins, but a `skip` list it does not have is kept."""
+    out: dict[str, dict] = {}
+    for s in [*(a or []), *(b or [])]:
+        out[s["date"]] = {**out.get(s["date"], {}), **s}
+    return sorted(out.values(), key=lambda s: s["date"])
 
 
-def market_day(at, symbol: str) -> pd.Timestamp:
-    """The market's own date at that moment. A plain date is taken as it is; a time without a zone is this computer's."""
-    t = pd.Timestamp(at)
-    if len(str(at)) > 10:
-        t = t if t.tzinfo else pd.Timestamp(t.to_pydatetime().astimezone())
-        t = t.tz_convert(TIMEZONES[market_of(symbol)]).tz_localize(None)
-    return t.normalize()
+def mark_late(trade: dict, trade_id: str, splits: list[dict], close_on) -> None:
+    """Fill the `skip` lists for a trade that was written down after a split. Its price, against that day's real close
+    (`close_on(day)`, in today's shares), shows whether it is already in the new shares. If the close is unknown,
+    the earlier answer stays. Entries without `loggedAt` are only checked for splits large enough to be sure."""
+    day, logged = day_of(trade), None
+    if isinstance(trade.get("loggedAt"), str):
+        logged = day_of({"at": trade["loggedAt"], "symbol": trade["symbol"]})
+    seen = [s for s in splits if day < s["date"] <= (logged or "9999")]
+    f = math.prod(s["ratio"] for s in seen)
+    if f == 1 or (logged is None and max(f, 1 / f) < 1.5):
+        return
+    close = close_on(day)
+    if not close:
+        return
+    x = math.log(trade["price"] / close / factor(splits, logged or "9999"))
+    already = abs(x) < abs(x - math.log(f))
+    for s in seen:
+        s["skip"] = sorted({*s.get("skip", [])} - {trade_id} | ({trade_id} if already else set()))
 
 
-def _nearer(value: float, reference: float, factor: float) -> bool:
-    """Is `value` in old-share units, i.e. closer to reference x factor than to reference?"""
-    x = math.log(value / reference)
-    return abs(x - math.log(factor)) < abs(x)
+def _over(value, f: float):
+    return value if value is None or pd.isna(value) else value / f
 
 
-def find_splits(trades: pd.DataFrame, prices: Callable, splits: Callable) -> dict[str, dict]:
-    """{trade id: {"factor", "stopWas", "stopFactor", "stopAt", "check"}} for trades written in an old share count.
-
-    `loggedAt` and `stopAt` say when a trade was written down and when its stop was last set, so it is known which
-    share count each is in. Older trades have neither: then the price decides after a large split, and after a small
-    one the numbers are taken as untouched. `check` asks the user to look at the stop, because that is not certain.
-    `stopWas` and `stopAt` identify the stop that was converted; a later change of the stop cancels it.
-    """
-    out = {}
-    if not len(trades):
-        return out
-    has = trades.columns
-    for symbol, g in trades.groupby("symbol"):
-        s = splits(symbol)
-        if s is None or not len(s):
-            continue
-        days = pd.DatetimeIndex([pd.Timestamp(d.date()) for d in s.index])
-        since = lambda d: float(s[days > d].prod())  # noqa: E731
-        for t in g.itertuples():
-            day = market_day(t.ts, symbol)
-            factor = since(day)
-            if factor <= 0 or factor == 1:
-                continue
-            small = max(factor, 1 / factor) <= SMALL
-            logged = t.loggedAt if "loggedAt" in has else None
-            first = days[days > day].min()
-            check = False
-            if not _given(logged) or (market_day(logged, symbol) >= first and market_day(logged, symbol) > day):
-                close = prices(symbol)
-                then = close[close.index <= day] if close is not None else ()
-                if small:
-                    check = True
-                elif len(then) and not _nearer(t.price, float(then.iloc[-1]), factor):
-                    continue
-
-            stop_factor, stop_at = 1.0, t.stopAt if "stopAt" in has else None
-            if _given(t.stop) and t.stop > 0:
-                if _given(stop_at):
-                    changed = market_day(stop_at, symbol)
-                    stop_factor = since(changed)
-                    if changed > day and (days == changed).any():   # before or after you knew of the split?
-                        shown = t.stopSplit if "stopSplit" in has else None
-                        check = not (_given(shown) and math.isclose(shown, factor))
-                    elif changed > days[days > day].max():
-                        check = False                               # you have looked at it since
-                elif 0.7 <= t.stop / t.price < 1 or _nearer(t.stop, t.price / factor, factor):
-                    stop_factor = factor
-            out[str(t.id)] = {"factor": factor, "stopWas": float(t.stop) if stop_factor != 1 else None,
-                              "stopFactor": stop_factor, "stopAt": str(stop_at) if _given(stop_at) else None,
-                              "check": bool(check)}
-    return out
+def adjust_trade(t: dict, splits: list[dict] | None) -> dict:
+    """The trade in today's shares. `stopAt` is the day the stop was last changed in the app."""
+    day = day_of(t)
+    f = factor(splits, day, t.get("id"))
+    if f == 1:
+        return t
+    return {**t, "qty": t["qty"] * f, "price": t["price"] / f, "target": _over(t.get("target"), f),
+            "stop": _over(t.get("stop"), factor(splits, max(day, t.get("stopAt") or ""), t.get("id"))), "split": True}
 
 
-def apply_splits(trades: pd.DataFrame, found: dict[str, dict]) -> pd.DataFrame:
-    """Trades in today's share count. Their value and fees do not change."""
-    if not found or not len(trades):
-        return trades
-    t = trades.copy()
-    t["check"] = False
-    for c in ("qty", "price", "stop", "target"):
-        t[c] = pd.to_numeric(t[c]).astype(float)
-    for i, trade_id in t["id"].astype(str).items():
-        a = found.get(trade_id)
-        if not a:
-            continue
-        t.loc[i, "qty"] = round(t.loc[i, "qty"] * a["factor"], 6)
-        t.loc[i, ["price", "target"]] /= a["factor"]
-        now = t.loc[i, "stopAt"] if "stopAt" in t else None
-        if (str(now) if _given(now) else None) != a["stopAt"]:
-            continue                                                # the stop was changed since the split was found
-        t.loc[i, "check"] = a["check"]
-        if a["stopWas"] is not None and t.loc[i, "stop"] == a["stopWas"]:
-            t.loc[i, "stop"] /= a["stopFactor"]
-    return t
+def adjust_decision(d: dict, splits: list[dict] | None) -> dict:
+    f = factor(splits, day_of(d)) if d.get("at") else 1.0
+    return d if f == 1 else {**d, **{k: _over(d.get(k), f) for k in ("entry", "stop", "price")}}

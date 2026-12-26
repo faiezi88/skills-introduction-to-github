@@ -15,8 +15,8 @@ import os
 import time
 from pathlib import Path
 
-from .config import MARKETS
-from .daily import BREAKOUT_VOLUME, tracked
+from .config import MARKETS, SETTINGS
+from .daily import BREAKOUT_VOLUME, stored_splits, tracked
 from .trading.risk import market_of
 
 TELEGRAM_URL = "https://api.telegram.org"
@@ -24,7 +24,11 @@ MAX_TEXT = 3900       # Telegram allows 4096 characters, and the tracker link st
 TRACKER_URL = "https://claude.ai/artifact/PAr1d7sg7cDxmRwKAgetJr"
 MAX_CHASE = 0.05      # O'Neil: don't buy more than 5% above the buy point
 RESET_GAP = 0.03      # move this far back before the same level can alert again
+CRASH = -0.25         # one-day fall that may be a split or bonus issue the source has not listed yet
 MAX_SETUPS = 5        # new bot setups named in one message
+# Alerts about stocks you hold, most urgent first, with the title each gives the message.
+URGENT = {"stop": "Stop reached", "loss": "Loss limit passed", "unchecked": "Stop could not be checked",
+          "split": "Share split or bonus issue"}
 INDEX_NAMES = {"bursa": "Bursa (KLCI)", "us": "US (S&P 500)", "crypto": "Bitcoin",
                "us:^IXIC": "US (Nasdaq)"}
 
@@ -35,8 +39,23 @@ def _price(x: float) -> str:
     return f"{x:.2f}" if x >= 10 else f"{x:.3f}"
 
 
-def split_note(position: dict) -> str:
-    return " This share was split and your stop may not be converted right, so check it first." if position.get("check") else ""
+def label(mode: str) -> str:
+    return "" if mode == "manual" else "paper trade, "
+
+
+def sell_advice(change: float | None) -> str:
+    if change is not None and change <= CRASH:
+        return (f"It fell {-change:.0%} in one day, which can be a bonus issue or split. Check that first; "
+                "if it is a real fall, the rule is to sell.")
+    return "The rule is to sell."
+
+
+def loss_alert(name: str, mode: str, verb: str, price: float, avg: float, change: float | None) -> str | None:
+    """A position without a stop has lost more than the rules allow."""
+    if price > avg * (1 - SETTINGS.max_stop_pct):
+        return None
+    return (f"NO STOP {name}: {label(mode)}{verb} {_price(price)}, {1 - price / avg:.0%} below your cost, and no stop "
+            f"is set. Your rules allow a loss of at most {SETTINGS.max_stop_pct:.0%}. {sell_advice(change)}")
 
 
 def _market_changes(docs: dict, state: dict) -> list[dict]:
@@ -53,34 +72,55 @@ def _market_changes(docs: dict, state: dict) -> list[dict]:
     return out
 
 
-def _stock_alerts(doc: dict, followed: dict, before: dict, market_status: str | None) -> list[dict]:
+def _stock_alerts(doc: dict, followed: dict, before: dict, market_status: str | None,
+                  as_of: str | None = None) -> list[dict]:
     """Alerts for one followed stock. Records the levels already reported in doc["alerted"]."""
     already = set(before.get("alerted") or [])
     close = doc.get("close")
-    if close is None:                      # no price today: keep what was reported
-        doc["alerted"] = sorted(already)
-        return []
     name, active, out = f"{doc['name']} ({doc['symbol']})", set(), []
-
     held = {mode: followed[mode] for mode in ("manual", "paper") if followed.get(mode)}
+
+    last = doc.get("asOf")
+    if held and (close is None or (as_of and last and last < as_of)):
+        active.add("noprice")
+        if "noprice" not in already:
+            have = f"The last one is {_price(close)} from {last}. " if close is not None else ""
+            out.append({"kind": "unchecked", "text": f"NOT CHECKED {name}: no price came for {as_of or 'today'}, so "
+                                                     f"your stop could not be checked. {have}Look at it at your broker."})
+    if close is None:                      # keep what was reported
+        doc["alerted"] = sorted(already | active)
+        return out
+
+    for x in followed.get("splits") or []:
+        key = f"split:{x['date']}"
+        active.add(key)
+        if key not in already:
+            levels = [f"{label(m)}stop {_price(p['stop'])}" for m, p in held.items() if p.get("stop")]
+            entry = (followed.get("decision") or {}).get("entry")
+            if not held and entry:
+                levels = [f"buy point {_price(entry)}"]
+            now = f" In the tracker this is now: {', '.join(levels)}." if levels else ""
+            check = " Check your shares and change any stop order at your broker." if "manual" in held else ""
+            out.append({"kind": "split", "text": f"SPLIT OR BONUS ISSUE {name}: 1 share became {x['ratio']:.4g} on "
+                                                 f"{x['date']}.{now}{check}"})
     for mode, position in held.items():
         stop = position.get("stop")
         if not stop:
+            key, avg = f"loss:{mode}", position["avg_cost"]
+            text = loss_alert(name, mode, "closed at", close, avg, doc.get("change"))
+            if text:
+                active.add(key)
+                if key not in already:
+                    out.append({"kind": "loss", "text": text})
+            elif key in already and close <= avg * (1 - SETTINGS.max_stop_pct) * (1 + RESET_GAP):
+                active.add(key)
             continue
-        if position.get("check"):
-            key = f"split:{mode}:{stop:g}"
-            active.add(key)
-            if key not in already:
-                label = "" if mode == "manual" else " for the paper trade"
-                out.append({"kind": "split", "text": f"SPLIT {name}: the number of shares changed. Check your stop{label}: "
-                                                     f"the tracker now uses {_price(stop)}. Save it again to confirm."})
         key = f"stop:{mode}:{stop:g}"
         if close <= stop:
             active.add(key)
             if key not in already:
-                label = "" if mode == "manual" else "paper trade, "
-                out.append({"kind": "stop", "text": f"STOP {name}: {label}closed at {_price(close)}, at or below "
-                                                    f"your stop of {_price(stop)}. The rule is to sell.{split_note(position)}"})
+                out.append({"kind": "stop", "text": f"STOP {name}: {label(mode)}closed at {_price(close)}, at or below "
+                                                    f"your stop of {_price(stop)}. {sell_advice(doc.get('change'))}"})
         elif key in already and close <= stop * (1 + RESET_GAP):
             active.add(key)
 
@@ -120,20 +160,22 @@ def _new_setups(latest: dict) -> list[dict]:
 def find_alerts(docs: dict[str, dict], state: dict, market: str) -> dict:
     """{"demo", "title", "message", "alerts"} for one run. Also marks the stock
     documents with the levels already reported, so the next run stays quiet about them."""
-    follow = tracked(state)
+    fresh = {d["symbol"]: d["splits"] for p, d in docs.items() if p.startswith("stocks/") and d.get("splits")}
+    follow = tracked(state, stored_splits(state) | fresh)
     markets = docs["latest/overview"]["markets"]
     stocks = []
     for path, doc in docs.items():
         if path.startswith("stocks/"):
             before = state["stocks"].get(path.split("/", 1)[1], {}).get("data", {})
             status = markets.get(market_of(doc["symbol"]), {}).get("status")
-            stocks += _stock_alerts(doc, follow.get(doc["symbol"], {}), before, status)
+            as_of = None if market_of(doc["symbol"]) == "crypto" else docs[f"latest/{market}"]["asOf"]
+            stocks += _stock_alerts(doc, follow.get(doc["symbol"], {}), before, status, as_of)
     latest = docs[f"latest/{market}"]
-    alerts = ([a for a in stocks if a["kind"] == "stop"] + _market_changes(docs, state)
-              + [a for a in stocks if a["kind"] in ("buy", "split")] + _new_setups(latest))
+    alerts = ([a for k in URGENT for a in stocks if a["kind"] == k] + _market_changes(docs, state)
+              + [a for a in stocks if a["kind"] == "buy"] + _new_setups(latest))
     kinds = {a["kind"] for a in alerts}
-    title = ("Stop reached" if "stop" in kinds else "Market direction changed" if "market" in kinds
-             else "Check a stop" if "split" in kinds and not kinds & {"buy", "setup"} else "Buy point reached")
+    title = (next(URGENT[k] for k in URGENT if k in kinds) if kinds & set(URGENT) else "Market direction changed" if "market" in kinds
+             else "Buy point reached")
     lines = [a["text"] for a in alerts]
     if alerts:
         lines.append(f"{MARKETS[market].name} close of {latest['asOf']}, real but delayed prices. "
