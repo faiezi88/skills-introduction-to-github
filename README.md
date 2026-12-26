@@ -143,6 +143,11 @@ data/universe/           stock lists + Shariah overlay
 tests/                   pytest suite (runs offline)
 ```
 
+## Market sentiment
+
+`python -m tradebot sentiment bursa` (or `us`) judges whether a move looks lasting, temporary or like
+hype. Sources, rules and test results: [docs/sentiment.md](docs/sentiment.md).
+
 ## Backtest result (Bursa, January 2016 to 24 December 2026)
 
 Middle of 80 runs. Each run skips a random 10% of the signals, because one missed trade changes every later one and a

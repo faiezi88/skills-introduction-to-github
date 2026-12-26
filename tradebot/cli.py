@@ -344,6 +344,29 @@ def cmd_shariah(a):
     print(f"saved {r['count']} Shariah-compliant securities (SC list, {r['edition']})")
 
 
+def cmd_sentiment(a):
+    from .sentiment import macro, report
+
+    if a.study:
+        print(report.surge_study(a.market).round(3).to_string(index=False))
+        print("\nSectors and their outside drivers:\n" + macro.links_study().to_string(index=False))
+        if a.market == "bursa":
+            print("\nPinned price pattern, collapses before December 2026 only:", report.pinned_study("2026-11-30"))
+        return
+    rep = report.analyse(a.market, progress=lambda m: print(f"  {m}...", file=sys.stderr))
+    path, old = report.save(rep, a.out)
+    print(report.text(rep))
+    if changes := report.compare(rep, old):
+        print("\nChanged since the last report:\n  " + "\n  ".join(changes))
+    b = report.bitcoin()
+    fg = b["fear_greed"]
+    p = b["price"]
+    if p:
+        print(f"\nBitcoin: USD {p['close']:,.0f}, {p['r5']:+.0%} in 5 days, {p['r20']:+.0%} in 20 days, {p['off_high']:+.0%} from its 1-year high")
+    print(f"Bitcoin: {b['note']}" + (f". Fear & Greed {fg['value']} ({fg['label']}), {fg['week_ago']} a week ago. {b['credit']}" if fg else ""))
+    print(f"saved {path}")
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="tradebot", description="Manual-first proposal maker (Bursa / US / BTC)")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -427,6 +450,11 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("universe")
     s.add_argument("--update", action="store_true")
     s.set_defaults(fn=cmd_universe)
+    s = sub.add_parser("sentiment", help="is a move lasting, temporary or hype? (free news and social data)")
+    s.add_argument("market", choices=["bursa", "us"])
+    s.add_argument("--out", default=".cache/sentiment", help="folder for the daily reports")
+    s.add_argument("--study", action="store_true", help="show what past price surges did next, instead of today's report")
+    s.set_defaults(fn=cmd_sentiment)
     s = sub.add_parser("daily", help="scan one market and write the tracker app's daily update")
     s.add_argument("market", choices=["bursa", "us"])
     s.add_argument("--state", required=True, help="folder with the app's exported collections")
