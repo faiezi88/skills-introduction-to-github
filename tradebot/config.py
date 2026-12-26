@@ -39,6 +39,8 @@ class MarketSpec:
     buy_warning: str = ""      # shown with every buy setup in this market
 
 
+TIMEZONES = {"bursa": "Asia/Kuala_Lumpur", "us": "America/New_York", "crypto": "Asia/Kuala_Lumpur"}
+
 MARKETS: dict[str, MarketSpec] = {
     "bursa": MarketSpec(
         key="bursa", name="Bursa Malaysia", currency="MYR",
