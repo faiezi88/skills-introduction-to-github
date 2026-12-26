@@ -16,7 +16,7 @@ import time
 from pathlib import Path
 
 from .config import MARKETS, SETTINGS
-from .daily import BREAKOUT_VOLUME, stored_splits, tracked
+from .daily import BREAKOUT_VOLUME, at_or_above, at_or_below, stored_splits, tracked
 from .trading.risk import market_of
 
 TELEGRAM_URL = "https://api.telegram.org"
@@ -52,7 +52,7 @@ def sell_advice(change: float | None) -> str:
 
 def loss_alert(name: str, mode: str, verb: str, price: float, avg: float, change: float | None) -> str | None:
     """A position without a stop has lost more than the rules allow."""
-    if price > avg * (1 - SETTINGS.max_stop_pct):
+    if not at_or_below(price, avg * (1 - SETTINGS.max_stop_pct)):
         return None
     return (f"NO STOP {name}: {label(mode)}{verb} {_price(price)}, {1 - price / avg:.0%} below your cost, and no stop "
             f"is set. Your rules allow a loss of at most {SETTINGS.max_stop_pct:.0%}. {sell_advice(change)}")
@@ -116,7 +116,7 @@ def _stock_alerts(doc: dict, followed: dict, before: dict, market_status: str | 
                 active.add(key)
             continue
         key = f"stop:{mode}:{stop:g}"
-        if close <= stop:
+        if at_or_below(close, stop):
             active.add(key)
             if key not in already:
                 out.append({"kind": "stop", "text": f"STOP {name}: {label(mode)}closed at {_price(close)}, at or below "
@@ -128,7 +128,7 @@ def _stock_alerts(doc: dict, followed: dict, before: dict, market_status: str | 
     entry = decision.get("entry")
     if not held and entry and decision.get("action") in ("buy", "watch"):
         key = f"buy:{entry:g}"
-        if close >= entry:
+        if at_or_above(close, entry):
             active.add(key)
             if key not in already:
                 volume = doc.get("volRatio")

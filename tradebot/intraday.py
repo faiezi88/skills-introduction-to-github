@@ -15,7 +15,7 @@ import pandas as pd
 from .alerts import (MAX_CHASE, MAX_SETUPS, URGENT, AlertNotSent, _price, label, loss_alert, sell_advice,
                      send)
 from .config import MARKETS, SETTINGS, TIMEZONES
-from .daily import broke_out, doc_id, luno_last, stored_splits, tracked
+from .daily import at_or_above, at_or_below, broke_out, doc_id, luno_last, stored_splits, tracked
 from .trading.risk import market_of
 from .trading.splits import merge
 
@@ -75,7 +75,7 @@ def find(market: str, state: dict, frames: dict[str, pd.DataFrame], btc: float |
         for mode, position in held.items():
             stop = position.get("stop")
             key = f"{s}|stop:{mode}:{stop:g}" if stop else None
-            if key and last <= stop and key not in seen:
+            if key and at_or_below(last, stop) and key not in seen:
                 out.append({"key": key, "kind": "stop", "text": f"STOP {name}: {label(mode)}now {_price(last)}, at or below "
                                                                 f"your stop of {_price(stop)}. {sell_advice(change)}"})
             key = f"{s}|loss:{mode}"
@@ -85,7 +85,7 @@ def find(market: str, state: dict, frames: dict[str, pd.DataFrame], btc: float |
         decision = t.get("decision") or {}
         entry = decision.get("entry")
         key = f"{s}|buy:{entry:g}" if entry else None
-        if key and not held and decision.get("action") in ("buy", "watch") and last >= entry and key not in seen:
+        if key and not held and decision.get("action") in ("buy", "watch") and at_or_above(last, entry) and key not in seen:
             if last > entry * (1 + MAX_CHASE):
                 advice = f"Already {last / entry - 1:.0%} above it, so the rule is not to chase."
             elif overview.get(m, {}).get("status") == "Correction":
