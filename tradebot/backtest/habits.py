@@ -13,6 +13,8 @@ tested, one lucky pass is quite possible, so a pass is a reason to paper trade, 
 
 from __future__ import annotations
 
+from concurrent.futures import ProcessPoolExecutor
+
 import pandas as pd
 
 from .engine import Rules, run
@@ -42,20 +44,35 @@ def shuffled(proposals: pd.DataFrame, seed: int) -> pd.DataFrame:
     return proposals.sample(frac=1, random_state=seed)
 
 
+def _one(period: str, days: pd.DatetimeIndex, seed: int) -> list[dict]:
+    market, hist, replayed, capital, habits = _SHARED
+    p = replayed["proposals"]
+    mixed = shuffled(p[p["day"].isin(days)], seed)
+    return [{"market": market, "period": period, "run": seed, "rule": name}
+            | run(market, hist, mixed, replayed["statuses"], days, capital, rules)["stats"]
+            for name, rules in habits.items()]
+
+
+def _share(*args) -> None:
+    global _SHARED
+    _SHARED = args
+
+
 def compare(market: str, hist: dict, replayed: dict, capital: float, runs: int = RUNS,
-            habits: dict[str, Rules] = HABITS, periods: dict | None = None) -> pd.DataFrame:
+            habits: dict[str, Rules] = HABITS, periods: dict | None = None, workers: int = 1) -> pd.DataFrame:
     """One row per rule, period and run. Every period starts again with the full capital and no holdings."""
-    rows = []
+    jobs = []
     for period, (a, b) in (periods or PERIODS[market]).items():
         days = replayed["days"][(replayed["days"] >= a) & (replayed["days"] <= b)]
-        p = replayed["proposals"]
-        p = p[p["day"].isin(days)]
-        for seed in range(runs):
-            mixed = shuffled(p, seed)
-            for name, rules in habits.items():
-                s = run(market, hist, mixed, replayed["statuses"], days, capital, rules)["stats"]
-                rows.append({"market": market, "period": period, "run": seed, "rule": name} | s)
-    return pd.DataFrame(rows)
+        jobs += [(period, days, seed) for seed in range(runs)]
+    shared = (market, {s: hist[s] for s in replayed["proposals"]["symbol"].unique()}, replayed, capital, habits)
+    if workers > 1:
+        with ProcessPoolExecutor(workers, initializer=_share, initargs=shared) as ex:
+            parts = list(ex.map(_one, *zip(*jobs)))
+    else:
+        _share(*shared)
+        parts = [_one(*j) for j in jobs]
+    return pd.DataFrame([r for part in parts for r in part])
 
 
 def verdicts(results: pd.DataFrame) -> pd.DataFrame:
