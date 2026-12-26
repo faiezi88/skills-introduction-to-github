@@ -71,7 +71,7 @@ def test_setups_need_volume_an_uptrend_and_fresh_levels():
 
 def test_run_remembers_only_what_was_sent(tmp_path, monkeypatch):
     s, sent, calls = _state(trades={"t": _buy()}), tmp_path / "sent.json", []
-    monkeypatch.setattr(intraday, "todays_bars", lambda w, d: {"AAPL": frame([100.0] * 299 + [92.0])})
+    monkeypatch.setattr(intraday, "todays_bars", lambda w, d: ({"AAPL": frame([100.0] * 299 + [92.0])}, {}, True))
 
     def fail(*a):
         raise intraday.AlertNotSent("down")
@@ -91,6 +91,6 @@ def test_run_remembers_only_what_was_sent(tmp_path, monkeypatch):
 
 
 def test_no_prices_today_is_said_plainly(tmp_path, monkeypatch):
-    monkeypatch.setattr(intraday, "todays_bars", lambda w, d: {})
+    monkeypatch.setattr(intraday, "todays_bars", lambda w, d: ({}, {}, False))
     r = intraday.run("us", _state(trades={"t": _buy()}), tmp_path / "s", None, NOW)
-    assert "0 of 1" in r and "closed or the price source failed" in r
+    assert "0 of 1" in r and "price source failed" in r

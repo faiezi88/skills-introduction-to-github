@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import math
 import sqlite3
 from datetime import datetime
 from pathlib import Path
@@ -13,10 +14,12 @@ from pathlib import Path
 import pandas as pd
 
 from ..config import DB_PATH, MARKETS, SETTINGS
-from .fees import order_fee
+from ..data.providers import get_provider
 from ..data.universe import sector_of
+from .fees import order_fee
 from .limits import AccountState, Limits, account_state, check_limits, closes
 from .risk import check_order, market_of
+from .splits import adjust_trade
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS trades (
@@ -47,7 +50,7 @@ def positions_from(df: pd.DataFrame) -> pd.DataFrame:
     rows = {}
     for _, t in df.iterrows():
         p = rows.setdefault(t["symbol"], {"symbol": t["symbol"], "market": t["market"], "currency": t["currency"],
-                                          "qty": 0.0, "cost": 0.0, "realised": 0.0, "stop": None, "target": None})
+                                          "qty": 0.0, "cost": 0.0, "realised": 0.0, "stop": None, "target": None, "split": False})
         if t["side"] == "buy":
             p["qty"] += t["qty"]
             p["cost"] += t["qty"] * t["price"] + t["fees"]
@@ -58,17 +61,26 @@ def positions_from(df: pd.DataFrame) -> pd.DataFrame:
             p["realised"] += t["qty"] * (t["price"] - avg) - t["fees"]
             p["cost"] -= avg * t["qty"]
             p["qty"] -= t["qty"]
+        p["split"] = p["split"] or t.get("split") is True
+        # Sold out, so the old stop must not come back with a later buy. A bonus issue can leave part of a share.
+        if p["qty"] < (1 if p["split"] else 1e-9):
+            p.update(qty=0.0, cost=0.0, stop=None, target=None, split=False)
+    for p in rows.values():
+        if p["split"]:              # part of a share left by a bonus issue is not something you hold
+            whole = math.floor(p["qty"] + 1e-6)
+            p["cost"], p["qty"] = p["cost"] * whole / p["qty"], float(whole)
     out = pd.DataFrame(rows.values())
     if out.empty:
         return pd.DataFrame(columns=["symbol", "market", "currency", "qty", "avg_cost", "realised", "stop", "target"])
     out["avg_cost"] = out["cost"] / out["qty"].where(out["qty"] > 0)
-    return out.drop(columns="cost")
+    return out.drop(columns=["cost", "split"])
 
 
 class PaperAccount:
-    def __init__(self, db_path: Path | str | None = None, prices=None):
+    def __init__(self, db_path: Path | str | None = None, prices=None, splits=None):
         self.db_path = str(db_path or DB_PATH)
         self.prices = prices or closes  # symbol -> daily closes, used to value the account for the portfolio limits
+        self.splits = splits or (lambda s: get_provider("stock").splits(s))
         with self._conn() as c:
             c.executescript(SCHEMA)
 
@@ -92,9 +104,32 @@ class PaperAccount:
             cash += (-v - t["fees"]) if t["side"] == "buy" else (v - t["fees"])
         return cash
 
+    def adjusted(self, mode: str | None = None, currency: str | None = None) -> tuple[pd.DataFrame, list[str]]:
+        """Trades in today's shares, and a note for each stock that was split or could not be checked.
+        The journal itself keeps what you really traded."""
+        df, notes, splits = self.trades(mode), [], {}
+        if currency:
+            df = df[df["currency"] == currency]
+        for s in df["symbol"].unique():
+            if market_of(s) == "crypto":
+                continue
+            try:
+                splits[s] = self.splits(s)
+            except Exception:
+                notes.append(f"{s}: share splits could not be checked, so its quantity and stop may be out of date")
+        rows = []
+        for t in df.to_dict("records"):
+            at = datetime.fromisoformat(t["ts"]).astimezone().isoformat()      # saved in this computer's time
+            rows.append(adjust_trade({**t, "at": at}, splits.get(t["symbol"])))
+        out = pd.DataFrame(rows, columns=[*df.columns, "split"])
+        out["qty"] = out["qty"].astype(float).round(6)
+        notes += [f"{s}: share split since you bought, so quantity, cost and stop are in today's shares"
+                  for s in out.loc[out["split"].eq(True), "symbol"].unique()]
+        return out, notes
+
     def positions(self, mode: str | None = "paper") -> pd.DataFrame:
         """Open positions with average cost (FIFO-free average-cost method) and realised P&L."""
-        return positions_from(self.trades(mode))
+        return positions_from(self.adjusted(mode)[0])
 
     def held(self, symbol: str, mode: str = "paper") -> float:
         pos = self.positions(mode)
@@ -103,8 +138,10 @@ class PaperAccount:
 
     # ---------------------------------------------------------------- orders
     def state(self, currency: str, mode: str = "paper") -> AccountState:
-        return account_state(self.trades(mode), currency, SETTINGS.capital.get(currency, 0.0), self.prices,
-                             Limits.from_settings(), sector_of)
+        trades, notes = self.adjusted(mode, currency)
+        state = account_state(trades, currency, SETTINGS.capital.get(currency, 0.0), self.prices, Limits.from_settings(), sector_of)
+        state.notes += notes
+        return state
 
     def preview(self, symbol: str, side: str, qty: float, price: float, stop: float | None = None, mode: str = "paper",
                 ignore_limits: bool = False):

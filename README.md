@@ -81,7 +81,7 @@ python -m tradebot risk        # how close each account is to its limits
 ```
 | Limit | Default | Setting in `.env` (0 = off) |
 |---|---|---|
-| Total loss if every stop is hit | 6% of the account | `TRADEBOT_MAX_OPEN_RISK` |
+| Total loss from cost if every stop is hit | 6% of the account | `TRADEBOT_MAX_OPEN_RISK` |
 | One sector | 25% of the account | `TRADEBOT_MAX_SECTOR_PCT` |
 | Pause new buys after a fall from the peak | 10%, for 30 days | `TRADEBOT_PAUSE_DRAWDOWN`, `TRADEBOT_PAUSE_DAYS` |
 
