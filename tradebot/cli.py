@@ -5,6 +5,8 @@
   python -m tradebot scan us --min-tt 7     # include "almost" Stage-2 stocks
   python -m tradebot btc                    # Bitcoin signal
   python -m tradebot price 1155.KL
+  python -m tradebot check-us               # compare all US prices: Yahoo vs Alpaca
+  python -m tradebot earnings AAPL          # official quarterly earnings (SEC)
   python -m tradebot buy AAPL 10 --price 230 --stop 213
   python -m tradebot sell AAPL 10 --price 250
   python -m tradebot log buy 1155.KL 100 --price 9.80 --stop 9.10   # record a real Bursa trade
@@ -13,12 +15,16 @@
   python -m tradebot history
   python -m tradebot backtest --start 2016-01-01   # would the Bursa rules have made money?
   python -m tradebot papertest --state DIR   # current and improved Bursa rules, side by side
+  python -m tradebot daily bursa --state state --out out   # daily update for the tracker app
+  python -m tradebot alert --out out --topic-file FILE     # send that run's alerts to the phone
+  python -m tradebot check us --state state --sent FILE --topic-file FILE   # price check during trading
   python -m tradebot universe --update      # refresh Bursa + S&P 1500 lists
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 
 import pandas as pd
@@ -66,6 +72,8 @@ def cmd_scan(a):
     df, m = scan(a.market, min_tt=a.min_tt, progress=prog)
     print(f"\nData as of close: {m.get('as_of', '?')}")
     print(f"Market: {m.get('status')} - {m.get('advice', '')}")
+    if a.market == "us":
+        print(f"Prices: {m['price_source']}")
     print(f"Universe {m['universe']} | with history {m['with_history']} | liquid {m['liquid']} | proposals {len(df)}\n")
     if df.empty:
         print("No stocks pass the Trend Template right now.")
@@ -76,13 +84,33 @@ def cmd_scan(a):
     show["stop_pct"] = (show["stop_pct"] * 100).round(1)
     show["name"] = show["name"].str.slice(0, 22)
     print(show.to_string(index=False))
+    for _, r in df[df["price_check"].str.startswith("differs")].iterrows():
+        print(f"  ! check the price of {r['symbol']}: Yahoo vs Alpaca {r['price_check']}")
     print("\nCAN SLIM letters: UPPER=pass, lower=fail, ·=no data. shariah: yes/no/? (remark only)")
     if a.csv:
         df.to_csv(a.csv, index=False)
         print(f"saved {a.csv}")
 
 
+def _btc_backtest(start: str) -> None:
+    from .backtest import bitcoin as b
+
+    print("Replaying the signal for every past day (about a minute)...", file=sys.stderr)
+    res = b.compare(b.load(), start)
+    days = next(iter(res.values()))["curve"].index
+    print(f"{days[0].date()} to {days[-1].date()}, in ringgit, all in or all out, {b.COST:.2%} cost per order")
+    for name, r in res.items():
+        s = b.stats(r["curve"])
+        print(f"  {name:<48} {s['cagr']:+7.1%} a year, worst fall {s['max_dd']:6.1%}, {len(r['trades'])} trades")
+
+
 def cmd_btc(a):
+    if a.papertest:
+        from .btc_papertest import update
+
+        return print(update(a.papertest, a.start))
+    if a.backtest:
+        return _btc_backtest(a.start or "2015-05-01")
     from .strategy.proposals import bitcoin_signal
 
     s = bitcoin_signal()
@@ -96,6 +124,37 @@ def cmd_btc(a):
 def cmd_price(a):
     p = _price(a.symbol)
     print(f"{a.symbol}: {p:,.4f}" if p else f"{a.symbol}: no data")
+
+
+def cmd_check_us(a):
+    from .data.alpaca import get_alpaca
+    from .data.providers import get_provider
+    from .data.universe import load_universe
+    from .strategy.proposals import check_prices
+
+    if get_alpaca() is None:
+        sys.exit("Alpaca is not set up: put ALPACA_API_KEY_ID and ALPACA_API_SECRET_KEY in .env")
+    symbols = [s.upper() for s in a.symbols] or list(load_universe("us")["symbol"])
+    verdicts, summary = check_prices(get_provider().bulk_history(symbols))
+    for s, v in sorted(verdicts.items()):
+        if v != "ok":
+            print(f"  {s:<8} {v}")
+    print(summary)
+
+
+def cmd_earnings(a):
+    from .config import SETTINGS
+    from .data.sec import SecClient
+
+    if not SETTINGS.sec_contact:
+        sys.exit("SEC data is not set up: put a contact email in SEC_CONTACT in .env")
+    e = SecClient(SETTINGS.sec_contact).earnings(a.symbol, a.as_of)
+    if not e:
+        sys.exit(f"{a.symbol}: no SEC reports found")
+    print(f"{a.symbol.upper()} from SEC reports" + (f" filed before {a.as_of}" if a.as_of else ""))
+    for key, label in (("q_eps", "Quarterly EPS"), ("q_net", "Quarterly net income"), ("a_eps", "Annual EPS")):
+        if e[key] is not None:
+            print(f"\n{label}\n{e[key].tail(8).to_string()}")
 
 
 def _order(a, side: str, mode: str):
@@ -237,6 +296,45 @@ def cmd_universe(a):
         print(f"{m}: {len(load_universe(m))} symbols in universe")
 
 
+def cmd_daily(a):
+    from .alerts import find_alerts
+    from .daily import build_update, load_state, summary, write_update
+
+    state = load_state(a.state)
+    docs = build_update(a.market, state)
+    alerts = find_alerts(docs, state, a.market)   # also marks the stock documents, so before writing them
+    manifest = write_update(docs, state, a.out)
+    (manifest.parent / "alerts.json").write_text(json.dumps(alerts, ensure_ascii=False))
+    print(summary(docs, a.market))
+    for x in alerts["alerts"]:
+        print(f"PHONE ALERT {x['text']}")
+    print(f"\n{len(docs)} documents ready: {manifest}")
+
+
+def cmd_alert(a):
+    from .alerts import AlertNotSent, send, send_run
+
+    try:
+        if a.test:
+            send("Trading bot test", "Phone alerts work. This is a test, not a trade signal.", a.topic_file)
+            print("Test message sent.")
+        else:
+            print(send_run(a.out, a.topic_file))
+    except (AlertNotSent, OSError) as e:
+        sys.exit(f"Alert NOT sent: {e}")
+
+
+def cmd_check(a):
+    from .alerts import AlertNotSent
+    from .daily import load_state
+    from .intraday import run
+
+    try:
+        print(run(a.market, load_state(a.state), a.sent, a.topic_file))
+    except AlertNotSent as e:
+        sys.exit(f"Alert NOT sent: {e}")
+
+
 def cmd_shariah(a):
     from .data.shariah import import_pdf
 
@@ -259,11 +357,23 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--csv")
     s.set_defaults(fn=cmd_scan)
 
-    sub.add_parser("btc", help="Bitcoin signal").set_defaults(fn=cmd_btc)
+    s = sub.add_parser("btc", help="Bitcoin signal")
+    s.add_argument("--backtest", action="store_true", help="test the signal on past prices against holding")
+    s.add_argument("--start", help="first day of the backtest, or of a new paper test")
+    s.add_argument("--papertest", metavar="DIR", help="update the pretend-money accounts kept in this private folder")
+    s.set_defaults(fn=cmd_btc)
 
     s = sub.add_parser("price")
     s.add_argument("symbol")
     s.set_defaults(fn=cmd_price)
+
+    s = sub.add_parser("check-us", help="compare Yahoo's US prices with Alpaca's")
+    s.add_argument("symbols", nargs="*", help="default: the whole US list")
+    s.set_defaults(fn=cmd_check_us)
+    s = sub.add_parser("earnings", help="official US earnings from the SEC")
+    s.add_argument("symbol")
+    s.add_argument("--as-of", help="only reports filed before this day, e.g. 2020-03-01")
+    s.set_defaults(fn=cmd_earnings)
 
     for side in ("buy", "sell"):
         s = sub.add_parser(side, help=f"paper {side}")
@@ -315,6 +425,23 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("universe")
     s.add_argument("--update", action="store_true")
     s.set_defaults(fn=cmd_universe)
+    s = sub.add_parser("daily", help="scan one market and write the tracker app's daily update")
+    s.add_argument("market", choices=["bursa", "us"])
+    s.add_argument("--state", required=True, help="folder with the app's exported collections")
+    s.add_argument("--out", required=True, help="folder for the documents and manifest.json")
+    s.set_defaults(fn=cmd_daily)
+    s = sub.add_parser("alert", help="send a daily run's alerts to the phone through ntfy.sh")
+    s.add_argument("--topic-file", required=True, help="private file holding the ntfy topic; never commit it")
+    g = s.add_mutually_exclusive_group(required=True)
+    g.add_argument("--out", help="the --out folder of the daily run")
+    g.add_argument("--test", action="store_true", help="send a test message instead")
+    s.set_defaults(fn=cmd_alert)
+    s = sub.add_parser("check", help="price check of followed stocks and buy setups while the market is open")
+    s.add_argument("market", choices=["bursa", "us"])
+    s.add_argument("--state", required=True, help="folder with the app's exported collections")
+    s.add_argument("--sent", required=True, help="private file that remembers today's alerts; never commit it")
+    s.add_argument("--topic-file", help="private file holding the ntfy topic; leave out to only show the result")
+    s.set_defaults(fn=cmd_check)
     s = sub.add_parser("shariah", help="import the SC Shariah-compliant list (PDF)")
     s.add_argument("pdf")
     s.set_defaults(fn=cmd_shariah)

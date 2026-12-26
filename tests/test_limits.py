@@ -149,21 +149,23 @@ def test_sector_lookup(tmp_path, monkeypatch):
     universe.load_sectors.cache_clear()
 
 
-def test_bitcoin_priced_in_dollars_is_converted_to_ringgit(monkeypatch):
+def test_bitcoin_is_valued_in_ringgit_when_luno_is_down(monkeypatch):
+    from tradebot.data import providers
     from tradebot.trading import limits
 
-    usd = pd.DataFrame({"Close": [100.0, 110.0]}, index=[day(0), day(1)])
-    usd.attrs["currency"] = "USD"
-    rate = pd.DataFrame({"Close": [4.0]}, index=[day(1)])
+    idx = pd.date_range("2026-01-05", periods=2)
 
-    class P:
-        def __init__(self, df): self.df = df
-        def history(self, symbol, period=None): return self.df
+    def yahoo(self, symbol, period=None):
+        return pd.DataFrame({c: [100.0, 110.0] if symbol == "BTC-USD" else [4.0, 4.0]
+                             for c in providers.OHLCV}, index=idx)
 
-    monkeypatch.setattr(limits, "get_provider", lambda m: P(usd if m == "crypto" else rate))
+    def down(self):
+        raise RuntimeError("no Luno")
+
+    monkeypatch.setattr(providers.YahooProvider, "history", yahoo)
+    monkeypatch.setattr(providers.CryptoProvider, "_ex", down)
+    monkeypatch.setattr(limits, "get_provider", lambda m: providers.CryptoProvider("luno"))
     assert list(limits.closes("BTC/MYR")) == [400.0, 440.0]
-    monkeypatch.setattr(limits, "get_provider", lambda m: P(usd if m == "crypto" else rate.iloc[:0]))
-    assert limits.closes("BTC/MYR") is None
 
 
 # ---------------------------------------------------------------- command line

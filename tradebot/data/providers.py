@@ -23,7 +23,11 @@ OHLCV = ["Open", "High", "Low", "Close", "Volume"]
 
 
 def last_close(symbol: str, now: pd.Timestamp | None = None) -> pd.Timestamp:
-    """When the most recent full session ended (plus Yahoo's delay). Holidays are treated as weekdays."""
+    """When the most recent full session ended (plus Yahoo's delay). Holidays are treated as weekdays.
+    Bitcoin trades every day, and its daily bar ends at midnight UTC (8am in Malaysia)."""
+    if symbol.startswith("BTC-"):
+        now = (now or pd.Timestamp.now(tz="UTC")).tz_convert("UTC")
+        return now.normalize() - pd.Timedelta(seconds=1)
     bursa = symbol.endswith(".KL") or symbol == "^KLSE"
     tz, close = ("Asia/Kuala_Lumpur", "17:20") if bursa else ("America/New_York", "16:20")
     now = (now or pd.Timestamp.now(tz="UTC")).tz_convert(tz)
@@ -153,8 +157,19 @@ class YahooProvider:
             return {}
 
 
+def in_ringgit(usd: pd.DataFrame, rate: pd.DataFrame) -> pd.DataFrame:
+    """Convert dollar bars with each day's USD/MYR close (the last known one at weekends)."""
+    if usd.empty or rate.empty:
+        return usd.iloc[:0]
+    k = rate["Close"].reindex(usd.index.union(rate.index)).ffill().reindex(usd.index)
+    out = usd.copy()
+    out[["Open", "High", "Low", "Close"]] = out[["Open", "High", "Low", "Close"]].mul(k, axis=0)
+    return out[k.notna()]
+
+
 class CryptoProvider:
-    """Bitcoin via ccxt. Falls back to Yahoo BTC-USD if the exchange is unreachable."""
+    """Bitcoin via ccxt. Luno's daily bars need a key, so without one this falls back to Yahoo's
+    BTC-USD, converted to ringgit when the pair is quoted in ringgit."""
 
     def __init__(self, exchange: str | None = None):
         self.exchange_id = exchange or SETTINGS.crypto_exchange
@@ -178,9 +193,9 @@ class CryptoProvider:
             return cached(f"crypto:{self.exchange_id}:{symbol}", 60 * 30, fetch)
         except Exception as e:
             log.warning("ccxt %s failed (%s); falling back to Yahoo BTC-USD", self.exchange_id, e)
-            df = YahooProvider().history("BTC-USD", period)
-            df.attrs["currency"] = "USD"  # so nobody mixes it with ringgit prices
-            return df
+            yahoo = YahooProvider()
+            usd = yahoo.history("BTC-USD", period)
+            return in_ringgit(usd, yahoo.history("MYR=X", period)) if symbol.endswith("/MYR") else usd
 
     def quote(self, symbol: str | None = None) -> float | None:
         symbol = symbol or SETTINGS.crypto_symbol

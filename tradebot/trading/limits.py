@@ -71,13 +71,7 @@ def closes(symbol: str) -> pd.Series | None:
         df = get_provider("crypto" if market == "crypto" else "stock").history(symbol)
         if df is None or df.empty:
             return None
-        c = df["Close"]
-        if df.attrs.get("currency") == "USD" and market == "crypto":
-            rate = get_provider("stock").history("MYR=X", period="6mo")
-            if rate.empty:
-                return None
-            c = c * float(rate["Close"].iloc[-1])   # past days at today's rate
-        return c
+        return df["Close"]
     except Exception:
         return None
 

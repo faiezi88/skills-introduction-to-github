@@ -1,0 +1,96 @@
+import json
+
+import pandas as pd
+import pytest
+
+from helpers import frame
+from tradebot import intraday
+from tradebot.daily import COLLECTIONS
+
+TODAY = pd.Timestamp("2026-12-28")
+NOW = pd.Timestamp("2026-12-28 16:00", tz="UTC")
+
+
+@pytest.fixture(autouse=True)
+def _not_demo(monkeypatch):
+    monkeypatch.setattr(intraday.SETTINGS, "demo", False)
+
+
+def _state(**kw):
+    return {c: {i: {"data": d, "version": 1} for i, d in kw.get(c, {}).items()} for c in COLLECTIONS}
+
+
+def _buy(symbol="AAPL", stop=93, mode="manual"):
+    return {"symbol": symbol, "side": "buy", "qty": 1, "price": 100, "stop": stop, "mode": mode, "at": "2026-01-01"}
+
+
+def _latest(status="Confirmed Uptrend", as_of="2026-12-24", proposals=()):
+    return {"overview": {"markets": {"us": {"status": status}}}, "us": {"asOf": as_of, "proposals": list(proposals)}}
+
+
+WATCH = {"symbol": "AAPL", "action": "watch", "entry": 100, "at": "2026-01-01"}
+SETUP = {"symbol": "OKTA", "name": "Okta", "action": "BUY SETUP", "entry": 10.1, "close": 10.0}
+LOUD = [1e6] * 299 + [2e6]
+
+
+def _find(state, last=None, btc=None, reported=(), frames=None):
+    frames = {"AAPL": frame([100.0] * 299 + [last])} if last else frames or {}
+    return intraday.find("us", state, frames, btc, TODAY, set(reported))
+
+
+def test_stop_is_reported_once_and_not_after_the_daily_run_said_it():
+    s = _state(trades={"t": _buy()})
+    e = _find(s, 92)
+    assert len(e) == 1 and "now 92.00" in e[0]["text"]
+    assert _find(s, 92, reported=[e[0]["key"]]) == [] and _find(s, 94) == []
+    s["stocks"]["AAPL"] = {"data": {"name": "Apple", "alerted": ["stop:manual:93"]}}
+    assert _find(s, 92) == []
+
+
+def test_buy_point_waits_in_a_correction_and_ignores_skips():
+    s = _state(decisions={"d": WATCH}, latest=_latest("Correction"))
+    assert "say wait" in _find(s, 101)[0]["text"] and _find(s, 99) == []
+    assert "not to chase" in _find(s, 110)[0]["text"]
+    assert _find(_state(decisions={"d": {**WATCH, "action": "skip"}}), 101) == []
+
+
+def test_bitcoin_uses_its_own_price():
+    s = _state(trades={"t": _buy("BTC/MYR", stop=200000)})
+    assert "Bitcoin" not in str(_find(s)) and _find(s) == []
+    assert _find(s, btc=199000)[0]["kind"] == "stop"
+
+
+def test_setups_need_volume_an_uptrend_and_fresh_levels():
+    loud, quiet = {"OKTA": frame([10.0] * 299 + [10.2], LOUD)}, {"OKTA": frame([10.0] * 299 + [10.2])}
+    ok = _state(latest=_latest(proposals=[SETUP]))
+    assert [e["key"] for e in _find(ok, frames=loud)] == ["OKTA|setup"]
+    assert _find(ok, frames=quiet) == [] and _find(ok, frames=loud, reported=["OKTA|setup"]) == []
+    assert _find(_state(latest=_latest("Correction", proposals=[SETUP])), frames=loud) == []
+    assert _find(_state(latest=_latest(as_of="2026-12-01", proposals=[SETUP])), frames=loud) == []
+
+
+def test_run_remembers_only_what_was_sent(tmp_path, monkeypatch):
+    s, sent, calls = _state(trades={"t": _buy()}), tmp_path / "sent.json", []
+    monkeypatch.setattr(intraday, "todays_bars", lambda w, d: {"AAPL": frame([100.0] * 299 + [92.0])})
+
+    def fail(*a):
+        raise RuntimeError("down")
+
+    monkeypatch.setattr(intraday, "send", fail)
+    with pytest.raises(RuntimeError):
+        intraday.run("us", s, sent, tmp_path / "topic", NOW)
+    assert not sent.exists()                                   # so the next check tries again
+    assert "dry run" in intraday.run("us", s, sent, None, NOW) and not sent.exists()
+
+    monkeypatch.setattr(intraday, "send", lambda *a: calls.append(a))
+    assert "Sent 1" in intraday.run("us", s, sent, tmp_path / "topic", NOW) and calls[0][3] == 5
+    assert "nothing was sent" in intraday.run("us", s, sent, tmp_path / "topic", NOW) and len(calls) == 1
+    assert json.loads(sent.read_text())["us"]["date"] == "2026-12-28"
+    intraday.run("us", s, sent, tmp_path / "topic", NOW + pd.Timedelta(days=1))
+    assert len(calls) == 2                                     # a new day
+
+
+def test_no_prices_today_is_said_plainly(tmp_path, monkeypatch):
+    monkeypatch.setattr(intraday, "todays_bars", lambda w, d: {})
+    r = intraday.run("us", _state(trades={"t": _buy()}), tmp_path / "s", None, NOW)
+    assert "0 of 1" in r and "closed or the price source failed" in r

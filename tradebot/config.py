@@ -93,6 +93,9 @@ class Settings:
     demo: bool = os.getenv("TRADEBOT_DEMO", "0").strip() == "1"
     crypto_exchange: str = os.getenv("TRADEBOT_CRYPTO_EXCHANGE", "luno")
     crypto_symbol: str = os.getenv("TRADEBOT_CRYPTO_SYMBOL", "BTC/MYR")
+    alpaca_key: str = field(default=os.getenv("ALPACA_API_KEY_ID", "").strip(), repr=False)
+    alpaca_secret: str = field(default=os.getenv("ALPACA_API_SECRET_KEY", "").strip(), repr=False)
+    sec_contact: str = field(default=os.getenv("SEC_CONTACT", "").strip(), repr=False)
 
 
 SETTINGS = Settings()

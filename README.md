@@ -37,6 +37,8 @@ and Phase 1 trades only with paper money (or logs real trades you made at your o
 |---|---|---|---|
 | Bursa | Yahoo Finance (`yfinance`, `.KL`) | No | ~15 min delayed, unofficial; cached locally |
 | US | Yahoo Finance | No | S&P 1500 universe from Wikipedia |
+| US price check | [Alpaca](https://alpaca.markets) Basic plan | Yes, free | Optional. Compares the last year of Yahoo prices; history from 2016 |
+| US earnings | [SEC EDGAR](https://www.sec.gov/search-filings/edgar-application-programming-interfaces) | No, but needs a contact email | Optional. Official EPS with filing dates |
 | Bitcoin | Luno via [`ccxt`](https://github.com/ccxt/ccxt) | No (public data) | Falls back to Yahoo `BTC-USD` |
 | Macro | Yahoo (VIX, yields, FX, oil, gold) | No | |
 | News | RSS feeds (`tradebot/config.py`) | No | Edit the list freely |
@@ -65,7 +67,7 @@ Tabs: 🌍 Market · 🔎 Proposals · 📊 Chart · 🛒 Trade · 💼 Portfoli
 python -m tradebot market                 # market direction + world + headlines
 python -m tradebot scan bursa             # proposals for Bursa
 python -m tradebot scan us --min-tt 7     # include near-misses (7/8 criteria)
-python -m tradebot btc                    # Bitcoin signal
+python -m tradebot btc                    # Bitcoin signal (--backtest: test it on past prices)
 python -m tradebot price 1155.KL
 python -m tradebot buy 7277.KL 1000 --price 1.25 --stop 1.16   # paper trade
 python -m tradebot log buy 1155.KL 100 --price 9.80 --stop 9.10  # record a REAL trade
@@ -102,24 +104,41 @@ python -m tradebot papertest --state ~/papertest --start 2026-12-24   # --start 
 Run it after any close; it catches up on missed sessions. Signals are saved once and never recalculated.
 Improved rules: skip stocks whose price step is over 0.7%, and sell below the 50-day average instead of at +20%.
 
+**Tracker app (daily, automatic)**: `python -m tradebot daily bursa --state DIR --out DIR` writes the update
+for the private web app in [`tracker/`](tracker/README.md), which records your trades and Buy/Watch/Skip decisions.
+
 **Offline demo** (synthetic data, no internet): set `TRADEBOT_DEMO=1`.
 
 Best time to scan: after Bursa closes (after 5pm MYT), and in the Malaysian morning after the US close.
 The first full scan downloads ~1,000 Bursa histories; later runs use the local cache.
+
+## Optional US sources
+
+Put these in `.env` (never in the code; this repository is public):
+- **Alpaca**: `ALPACA_API_KEY_ID` and `ALPACA_API_SECRET_KEY` from a free account. `scan us` then marks each
+  proposal `ok` or `differs`, and `python -m tradebot check-us` compares the whole list. A warning never changes
+  the action. The bot only reads prices from Alpaca and has no order code for it.
+- **SEC**: `SEC_CONTACT`, an email address sent to the SEC with each request, which its access rules ask for.
+  `scan us` then uses official earnings for C and A, unless Yahoo has a newer quarter.
+  `python -m tradebot earnings AAPL --as-of 2020-03-01` shows only what had been filed by then.
+
+Q4 is worked out as the full year minus nine months, because companies don't report it separately.
 
 ## Project layout
 
 ```
 tradebot/
   config.py              markets, risk settings, indicators, news feeds
-  data/                  providers (Yahoo, ccxt/Luno, demo), cache, universes
+  data/                  providers (Yahoo, ccxt/Luno, demo), alpaca, sec, cache, universes
   analysis/              indicators, trend_template, rs, vcp, canslim, market
   strategy/proposals.py  the proposal maker
   backtest/              replays the proposal maker on past prices
+  daily.py               daily update for the tracker app
   trading/               risk checks, portfolio limits, paper account + journal
   news/headlines.py      free RSS headlines
   cli.py                 command line
 app/dashboard.py         Streamlit UI
+tracker/                 private web app + daily run steps
 data/universe/           stock lists + Shariah overlay
 tests/                   pytest suite (runs offline)
 ```
@@ -170,9 +189,32 @@ can add up to about 30%. Today's sectors were used for past years. Not tested on
 - The VCP detector is a heuristic. Always confirm on the chart.
 - The Shariah list must be re-imported from the SC PDF twice a year (`python -m tradebot shariah list.pdf`). See `data/universe/README.md`.
 
+## Bitcoin backtest
+
+Luno's daily bars need a key, so the bot uses Yahoo `BTC-USD` at each day's USD/MYR rate.
+
+`python -m tradebot btc --backtest --start 2018-01-01`. Real daily prices in ringgit to 23 December 2026, all in or
+all out, 0.70% cost per order (Luno's 0.60% taker fee plus 0.10% assumed slippage). Return a year / worst fall:
+
+| | From May 2015 | From January 2018 |
+|---|---|---|
+| Bot signal, with its buy point and stop | +49.7% / -67% | +12.9% / -52% |
+| Bot signal only | +52.1% / -66% | +14.2% / -59% |
+| Above the 200-day average | +58.0% / -65% | +16.9% / -62% |
+| 50-day above the 200-day average | +49.2% / -69% | +8.5% / -69% |
+| Just holding | +59.7% / -83% | +15.2% / -81% |
+
+The bot's signal reduced the falls but did not beat holding or the plain 200-day average. Over 92 overlapping
+four-year periods it returned more than holding in 10%. It made only 12 trades, and one (2015 to 2018) made most of
+the gain, so nothing here is statistically proven. Prices are Yahoo's world average, not Luno's own.
+
+**Paper test.** `python -m tradebot btc --papertest DIR` follows the bot's signal, the 200-day average and holding with
+RM10,000 of pretend money each (`--start` on the first run only). It catches up on missed days, saves each day's
+decision once and never recalculates it. Keep `DIR` outside this public repository.
+
 ## Roadmap
-- **Phase 2**: AI "world situation" summary of headlines (Claude API, optional), Telegram alerts
-  (pivot breakouts, stop hits), sell-rule monitor.
+- **Phase 2**: AI "world situation" summary of headlines (Claude API, optional), sell-rule monitor.
+  Phone alerts for buy points, stops and market direction are built: see `tracker/README.md`.
 - **Phase 3**: Bursa backtest done; improve the rules on older data and confirm on unseen years.
 - **Phase 4** (optional): broker connections: Alpaca paper (US), Luno (BTC), with kill switch & loss limits.
 
