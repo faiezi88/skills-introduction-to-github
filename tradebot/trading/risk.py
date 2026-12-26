@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from ..config import MARKETS, SETTINGS
+from .fees import order_fee
 
 
 @dataclass
@@ -29,8 +30,8 @@ def check_order(symbol: str, side: str, qty: float, price: float, cash: float, h
     side = side.lower()
     if side not in ("buy", "sell"):
         r.errors.append("side must be buy or sell")
-    if qty <= 0 or price <= 0:
-        r.errors.append("quantity and price must be positive")
+    if not (qty > 0 and price > 0):  # also catches a missing (NaN) quantity or price
+        return RiskResult(ok=False, errors=[*r.errors, "quantity and price must be positive"])
     if m.key == "bursa" and qty % m.lot_size:
         if side == "sell":      # e.g. left by a bonus issue
             r.warnings.append(f"part of this is less than a lot of {m.lot_size}: it sells on the odd lot market, often at a lower price")
@@ -39,8 +40,8 @@ def check_order(symbol: str, side: str, qty: float, price: float, cash: float, h
     value = qty * price
     capital = SETTINGS.capital.get(m.currency, 0)
     if side == "buy":
-        if value * (1 + m.fee_pct) > cash + 1e-9:
-            r.errors.append(f"not enough {m.currency} cash ({cash:,.2f} available, need {value:,.2f})")
+        if value + order_fee(m.key, value, qty) > cash + 1e-9:
+            r.errors.append(f"not enough {m.currency} cash ({cash:,.2f} available, need {value + order_fee(m.key, value, qty):,.2f} with fees)")
         if capital and value > capital * SETTINGS.max_position_pct * 1.0001:
             r.warnings.append(f"position is {value / capital:.0%} of capital (limit {SETTINGS.max_position_pct:.0%})")
         if stop is None:

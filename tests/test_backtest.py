@@ -6,7 +6,7 @@ from helpers import frame, uptrend, vcp_stock
 from tradebot.analysis.rs import rs_ratings
 from tradebot.analysis.trend_template import trend_template
 from tradebot.backtest.data import impossible_moves, prepare, split_at_errors
-from tradebot.backtest.engine import Rules, bursa_cost, run
+from tradebot.backtest.engine import Rules, bursa_cost, run, tick
 from tradebot.backtest.signals import replay, rs_table, stock_features
 
 UP = {"status": "Confirmed Uptrend", "exposure": (0.8, 1.0)}
@@ -182,3 +182,18 @@ def test_drawdown_pause_stops_new_buys_in_the_backtest():
                        limits=lim, sectors={})["trades"])
 
     assert count(0) == 2 and count(0.005) == 1
+
+
+@pytest.mark.parametrize("price,want", [(3.11, 0.01), (3.1099991, 0.01), (3.1100004, 0.01), (0.505, 0.005),
+                                        (0.5049996, 0.005), (0.9999996, 0.01), (1.0, 0.01), (0.995, 0.005),
+                                        (9.9999999, 0.02), (12.02, 0.02), (150.0, 0.1), (0.507, 0.005)])
+def test_slippage_is_one_price_step_despite_rounding_noise(price, want):
+    assert tick(price, "bursa") == pytest.approx(want)
+
+
+def test_touching_a_level_exactly_counts_despite_rounding_noise():
+    flat, buy = (0.98, 0.99, 0.97, 0.98), (0.99, 0.9999999, 0.98, 0.99)  # the high is the entry, 1.00
+    stop = trade([flat, buy, (0.98, 0.99, 0.9300001, 0.95), flat])["trades"].iloc[0]
+    assert (stop["reason"], stop["exit"]) == ("stop", 0.93)
+    target = trade([flat, buy, (1.1, 1.1999999, 1.1, 1.15), flat])["trades"].iloc[0]
+    assert (target["reason"], target["exit"]) == ("target", 1.2)

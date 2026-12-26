@@ -12,7 +12,20 @@ The pivot is the suggested buy point; the low of the last contraction is a logic
 
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
+
+
+def round_prices(df: pd.DataFrame) -> pd.DataFrame:
+    """Prices to 6 significant figures. Yahoo's 1.1099999 and 1.1100001 are both 1.11; unrounded, that noise
+    decided which of two equal highs counted, or whether a swing was exactly 3%, and so moved the buy point."""
+    df = df.copy()
+    for col in df.columns.intersection(["Open", "High", "Low", "Close"]):
+        p = df[col].to_numpy(float)
+        known = np.isfinite(p) & (p > 0)
+        scale = 10.0 ** (5 - np.floor(np.log10(p, where=known, out=np.zeros(len(p)))))
+        df[col] = np.round(p * scale) / scale
+    return df
 
 
 def zigzag(high: pd.Series, low: pd.Series, threshold: float) -> list[tuple[int, float, str]]:
@@ -51,7 +64,7 @@ def detect_vcp(df: pd.DataFrame, lookback: int = 90, threshold: float = 0.03,
            "volume_dryup": False, "near_pivot": False, "base_depth": None}
     if len(df) < max(lookback, 60):
         return out
-    d = df.tail(lookback)
+    d = round_prices(df.tail(lookback))
     piv = zigzag(d["High"], d["Low"], threshold)
     contractions = []
     for a, b in zip(piv, piv[1:]):
