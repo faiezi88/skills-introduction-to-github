@@ -74,8 +74,11 @@ def _bars(df: pd.DataFrame) -> dict:
 
 def run(market: str, hist: dict[str, pd.DataFrame], proposals: pd.DataFrame, statuses: dict,
         days: pd.DatetimeIndex, capital: float, rules: Rules = Rules(),
-        limits: Limits | None = None, sectors: dict[str, str] | None = None) -> dict:
-    """`limits` adds the portfolio limits: a buy that breaks one is skipped, as a refused order would be."""
+        limits: Limits | None = None, sectors: dict[str, str] | None = None, ready: dict | None = None) -> dict:
+    """`limits` adds the portfolio limits: a buy that breaks one is skipped, as a refused order would be.
+
+    `ready` holds _bars() per stock, so that many runs on the same prices don't prepare them again.
+    """
     lot = MARKETS[market].lot_size
     cost = COSTS[market] if rules.costs else (lambda value, shares, sell=False: 0.0)
 
@@ -87,7 +90,7 @@ def run(market: str, hist: dict[str, pd.DataFrame], proposals: pd.DataFrame, sta
     bars, last_bar = {}, {}
     for s in proposals["symbol"].unique():
         last_bar[s] = hist[s].index[-1]
-        bars[s] = _bars(hist[s])
+        bars[s] = ready[s] if ready else _bars(hist[s])
     p = proposals[proposals["setup"]]
     if rules.vcp_only:
         p = p[p["vcp"]]
