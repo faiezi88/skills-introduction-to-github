@@ -74,8 +74,8 @@ const local=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(
 const rows=c=>Object.entries(D[c]).map(([id,d])=>({...d,id}));
 const byTime=(a,b)=>String(a.at).localeCompare(String(b.at))||a.id.localeCompare(b.id);
 // Splits and bonus issues found by the bot. Entries stay as you typed them and are shown in today's shares, as in tradebot/trading/splits.py.
-const on=t=>local(new Date(t.at)),factor=(s,after)=>(D.stocks[did(s)]?.splits||[]).reduce((f,x)=>x.date>after?f*x.ratio:f,1),over=(v,f)=>v==null?v:v/f;
-const adjTrade=t=>{const f=factor(t.symbol,on(t));return f===1?t:{...t,qty:t.qty*f,price:t.price/f,target:over(t.target,f),stop:over(t.stop,factor(t.symbol,[on(t),t.stopAt||''].sort()[1])),split:true}};
+const mday=(s,d=new Date())=>d.toLocaleDateString('en-CA',{timeZone:market(s)==='us'?'America/New_York':'Asia/Kuala_Lumpur'}),on=t=>t.day||(/^\d{4}-\d\d-\d\d$/.test(t.at)?t.at:mday(t.symbol,new Date(t.at))),factor=(s,after,id)=>(D.stocks[did(s)]?.splits||[]).reduce((f,x)=>x.date>after&&!x.skip?.includes(id)?f*x.ratio:f,1),over=(v,f)=>v==null?v:v/f;
+const adjTrade=t=>{const f=factor(t.symbol,on(t),t.id);return f===1?t:{...t,qty:t.qty*f,price:t.price/f,target:over(t.target,f),stop:over(t.stop,factor(t.symbol,[on(t),t.stopAt||''].sort()[1],t.id)),split:true}};
 const decs=()=>rows('decisions').map(d=>{const f=d.at?factor(d.symbol,on(d)):1;return f===1?d:{...d,entry:over(d.entry,f),stop:over(d.stop,f),price:over(d.price,f)}});
 // Same average-cost method as the bot (positions_from in tradebot/trading/paper.py).
 function book(mode){const pos={},closed=[];
@@ -180,7 +180,7 @@ function decisions(){const all=decs().sort(byTime).reverse(),show=ui.d==='all'?a
   <section>${chips('d',[['all','All'],['buy','Buy'],['watch','Watch'],['skip','Skip']])}<div class="list">${show.map(d=>{const v=since(d);return`<article class="item"><div><div class="row"><h3>${esc(d.symbol)}</h3><span class="tag">${esc(d.action)}</span></div><p>${esc(d.name)}</p><p class="soft small">${day(d.at)}</p></div><div><p>${d.reason?esc(d.reason):'<span class="soft">No reason written.</span>'}</p><p class="soft small">Price then ${price(d.price)}, now ${price(live(d.symbol))} <span class="${tone(v)}">${pct(v)}</span>${d.marketStatus?` · Market then: ${esc(d.marketStatus)}`:''}</p></div><div class="row"><button data-do="edit" data-id="${esc(d.id)}">Edit</button><button class="plain" data-do="del" data-c="decisions" data-id="${esc(d.id)}">Delete</button></div></article>`}).join('')||'<p class="empty">No decisions yet. On Today, choose Buy, Watch or Skip on a proposal and write why.</p>'}</div></section>`}
 
 function riskPanel(mode,cur){const r=risk(mode,cur),L=r.L,bar=(l,v,max)=>{const over=max&&v>max+1e-9;return`<div class="${over?'over':''}"><div class="row between"><span>${esc(l)}</span><span class="${over?'warn':'soft'}">${pc(v)}${max?` of ${pc(max)}${over?', over limit':''}`:', limit off'}</span></div><div class="bar"><i style="width:${Math.min(100,max?v/max*100:0)}%"></i></div></div>`};
-  return`<div style="margin-top:16px"><div class="row between"><b>${cur} account</b><span class="soft">${cur} ${num(r.value,0)}</span></div>${r.until?`<p class="warn small">New buys are paused until ${day(r.until)}.</p>`:''}<div class="bars">${bar('Lost if every stop is hit',r.open/r.value,L.open)}${r.peak?bar('Below its peak',Math.max(0,1-r.value/r.peak),L.fall):''}${Object.entries(r.sectors).sort((a,b)=>b[1]-a[1]).map(([s,v])=>bar(s,v/r.value,L.sector)).join('')}</div>
+  return`<div style="margin-top:16px"><div class="row between"><b>${cur} account</b><span class="soft">${cur} ${num(r.value,0)}</span></div>${r.until?`<p class="warn small">New buys are paused until ${day(r.until)}.</p>`:''}<div class="bars">${bar('Lost from your cost if every stop is hit',r.open/r.value,L.open)}${r.peak?bar('Below its peak',Math.max(0,1-r.value/r.peak),L.fall):''}${Object.entries(r.sectors).sort((a,b)=>b[1]-a[1]).map(([s,v])=>bar(s,v/r.value,L.sector)).join('')}</div>
   ${r.held?'':'<p class="soft small" style="margin-top:8px">No open trades.</p>'}${r.nostop.length?`<p class="warn small" style="margin-top:8px">No stop set for ${esc(r.nostop.join(', '))}, so ${pc(L.stop)} is assumed.</p>`:''}${r.unknown.length?`<p class="soft small" style="margin-top:8px">Sector not known yet for ${esc(r.unknown.join(', '))}.</p>`:''}</div>`}
 
 function journal(){const mode=ui.j,b=book(mode),list=rows('trades').filter(t=>t.mode===mode).sort(byTime).reverse(),wins=b.closed.filter(t=>t.r>0).length;
@@ -211,7 +211,7 @@ function open(d){draft=d;const k=d.kind,s=d.sym||'',p=findProposal(s),b=market(s
     watch:[s?'Watch '+s:'Add a stock',sym+(s?'':F('name','Name, optional',''))+`<div class="f2">${F('entry','Buy point',plan.entry??'',N)}${F('stop','Planned stop',plan.stop??'',N)}</div>`+why('What are you waiting for?')],
     skip:['Skip '+s,why('Why skip it?')],
     sell:['Sell '+s,nums(live(s),held?.qty,'sell')+why('Why are you selling?')],
-    stop:['Change stop for '+s,F('stop','New stop',held?.stop??'',N+' required')],
+    stop:['Change stop for '+s,F('stop','New stop',held?.stop!=null?+held.stop.toFixed(4):'',N+' required')],
     trade:['Add a trade',mode+`<div class="f2">${sym}<label for="side">Side<select id="side"><option value="buy">Buy</option><option value="sell">Sell</option></select></label></div>`+nums()+why('Note, optional')],
     edit:['Edit reason',why('Reason',D.decisions[d.id]?.reason)],
     del:['Delete this entry?',`<p>${d.col==='trades'?'Your holdings and profit will be recalculated without this trade.':'The stock stops being followed if you have no other decision or trade on it.'}</p>`],
@@ -244,14 +244,14 @@ async function save(){const d=draft,k=d.kind,t=trade(),bad=m=>{$('chk').innerHTM
   const put=(c,o)=>db.collection(c).add(o),name=s=>D.stocks[did(s)]?.name||findProposal(s)?.name||lastDecision(s)?.name||(market(s)==='crypto'?'Bitcoin':val('name'))||'';
   const decide=(s,a,x={})=>{const p=findProposal(s),b=market(s)==='crypto'?D.latest.btc:null,L=p||b||{};return put('decisions',{symbol:s,name:name(s),action:a,reason:val('reason'),at:new Date().toISOString(),price:live(s)??x.price??null,entry:L.entry??null,stop:L.stop??null,score:p?.score??null,marketStatus:D.latest.overview?.markets?.[market(s)]?.status??null,...x})};
   if(t){const[e]=problems(t);if(e.length)return bad(e[0]);const{m,...o}=t;
-    const ref=await put('trades',{...o,currency:m.cur,name:name(t.symbol),note:val('reason'),at:stamp()});
+    const ref=await put('trades',{...o,currency:m.cur,name:name(t.symbol),note:val('reason'),at:stamp(),day:val('date')&&val('date')!==local()?val('date'):mday(t.symbol),loggedAt:new Date().toISOString()});
     if(k==='buy')await decide(t.symbol,'buy',{tradeId:ref.id,entry:t.price,stop:t.stop,price:t.price}).catch(()=>{throw{partial:1}});
     return`${t.side==='buy'?'Buy':'Sell'} recorded. No order was sent.`}
   if(k==='watch'){let s=(d.sym||val('sym')).toUpperCase();if(s==='BTC')s='BTC/MYR';if(/^\d{4}[A-Z]*$/.test(s))s+='.KL';if(!/^[A-Z0-9.\/-]{1,15}$/.test(s))return bad('Enter a symbol such as 1155.KL or AAPL.');
     const e=nv('entry'),st=nv('stop');if(e&&st&&st>=e)return bad('The stop must be below the buy point.');await decide(s,'watch',{entry:e,stop:st});return'Added to your watchlist.'}
   if(k==='skip'){await decide(d.sym,'skip');return'Skipped. It is still followed so you can compare later.'}
   if(k==='edit'){await db.doc('decisions/'+d.id).update({reason:val('reason')});return'Saved.'}
-  if(k==='stop'){const v=nv('stop'),last=rows('trades').filter(x=>x.symbol===d.sym&&x.mode===d.mode&&x.side==='buy').sort(byTime).pop();if(!(v>0))return bad('Enter a stop above zero.');await db.doc('trades/'+last.id).update({stop:v,stopAt:local()});return'Stop changed. Change it at your broker too if this is a real trade.'}
+  if(k==='stop'){const v=nv('stop'),last=rows('trades').filter(x=>x.symbol===d.sym&&x.mode===d.mode&&x.side==='buy').sort(byTime).pop();if(!(v>0))return bad('Enter a stop above zero.');await db.doc('trades/'+last.id).update({stop:v,stopAt:mday(d.sym)});return'Stop changed. Change it at your broker too if this is a real trade.'}
   if(k==='del'){await db.doc(d.col+'/'+d.id).delete();return'Deleted.'}
   if(k==='settings'){const a=nv('cm'),b=nv('cu'),r=nv('risk');if(!(a>0&&b>0&&r>0&&r<=5))return bad('Enter amounts above zero, and a risk of 5% or less.');const l=[nv('lo'),nv('ls'),nv('lp')];if(l.some(x=>x==null||!(x>=0&&x<=100)))return bad('Enter limits from 0 to 100%.');await db.doc('settings/main').set({capitalMYR:a,capitalUSD:b,riskPct:r,openRiskPct:l[0],sectorPct:l[1],pausePct:l[2]});return'Saved. The next scan uses it.'}}
 dlg.addEventListener('input',check);dlg.addEventListener('cancel',()=>draft=null);

@@ -31,7 +31,7 @@ from .strategy.proposals import bitcoin_signal, market_overview, scan
 from .trading.limits import Limits, account_state, closes
 from .trading.paper import positions_from
 from .trading.risk import market_of
-from .trading.splits import adjust_decision, adjust_trade, day_of, merge
+from .trading.splits import adjust_decision, adjust_trade, day_of, mark_late, merge
 
 log = logging.getLogger(__name__)
 
@@ -78,7 +78,8 @@ def new_splits(state: dict, symbols) -> dict[str, list[dict]]:
     """{symbol: its splits since your first trade or decision}. Keeps the saved ones if the source fails."""
     first: dict[str, str] = {}
     for d in [*state["trades"].values(), *state["decisions"].values()]:
-        s, day = d["data"]["symbol"], day_of(d["data"]["at"])
+        s = d["data"]["symbol"]
+        day = day_of(d["data"])
         first[s] = min(first.get(s, day), day)
     known, out = stored_splits(state), {}
     for s in symbols:
@@ -87,13 +88,24 @@ def new_splits(state: dict, symbols) -> dict[str, list[dict]]:
             out[s] = merge(out[s], [x for x in get_provider("stock").splits(s) if x["date"] > first[s]])
         except Exception as e:
             log.warning("splits of %s could not be read: %s", s, e)
+    for i, d in state["trades"].items():
+        if out.get(s := d["data"]["symbol"]):
+            mark_late(d["data"], i, out[s], lambda day: _close_on(s, day))
     return out
+
+
+def _close_on(symbol: str, day: str) -> float | None:
+    try:
+        return get_provider("stock").close_on(symbol, day)
+    except Exception as e:
+        log.warning("close of %s on %s could not be read: %s", symbol, day, e)
+        return None
 
 
 def trades_frame(state: dict, splits: dict | None = None) -> pd.DataFrame:
     """The journal's trades in time order, restated in today's shares if `splits` are given."""
-    cols = ["id", "at", "symbol", "side", "qty", "price", "fees", "stop", "target", "mode", "split"]
-    rows = [{**{c: None for c in cols}, **adjust_trade(d["data"], (splits or {}).get(d["data"]["symbol"])), "id": i}
+    cols = ["id", "at", "symbol", "side", "qty", "price", "fees", "stop", "target", "mode", "day", "split"]
+    rows = [{**{c: None for c in cols}, **adjust_trade({**d["data"], "id": i}, (splits or {}).get(d["data"]["symbol"]))}
             for i, d in state["trades"].items()]
     df = pd.DataFrame(rows, columns=cols)
     df["fees"] = pd.to_numeric(df["fees"]).fillna(0.0)
@@ -273,8 +285,8 @@ def tracked(state: dict, splits: dict | None = None) -> dict[str, dict]:
         for _, p in pos[pos["qty"] > 1e-9].iterrows():
             out[p["symbol"]][mode] = {k: (None if pd.isna(p[k]) else float(p[k])) for k in ("qty", "avg_cost", "stop", "target")}
     for s, t in out.items():
-        days = [day_of(x) for x in df.loc[(df["symbol"] == s) & (df["side"] == "buy"), "at"]] \
-            if t.get("paper") or t.get("manual") else [day_of(t["decision"]["at"])] if t.get("decision", {}).get("at") else []
+        days = [day_of(x) for x in df[(df["symbol"] == s) & (df["side"] == "buy")].to_dict("records")] \
+            if t.get("paper") or t.get("manual") else [day_of(t["decision"])] if t.get("decision", {}).get("at") else []
         t["splits"] = [x for x in splits.get(s, []) if days and x["date"] > min(days)]
     return out
 
@@ -332,7 +344,7 @@ def build_update(market: str, state: dict, now: datetime | None = None) -> dict[
     now = at.isoformat(timespec="seconds")
     source = "Demo data, not real prices" if SETTINGS.demo else "Yahoo Finance daily closes (real, delayed)"
     splits = stored_splits(state)
-    splits |= new_splits(state, [s for s in tracked(state) if market_of(s) == market])
+    splits |= new_splits(state, [s for s in tracked(state) if market_of(s) != "crypto"])
     follow = tracked(state, splits)
 
     props, status = scan(market)

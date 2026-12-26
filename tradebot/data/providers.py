@@ -123,6 +123,15 @@ class YahooProvider:
         return cached(f"splits:{symbol}", _age_limit(symbol),
                       lambda: split_events(yf.Ticker(symbol).history(period="max", actions=True)))
 
+    def close_on(self, symbol: str, day: str) -> float | None:
+        """The close of that day or the last one before it, in today's shares but not lowered by later dividends."""
+        import yfinance as yf
+
+        end = pd.Timestamp(day) + pd.Timedelta(days=1)
+        df = cached(f"close:{symbol}:{day}", _age_limit(symbol), lambda: yf.Ticker(symbol).history(
+            start=end - pd.Timedelta(days=12), end=end, auto_adjust=False))
+        return float(df["Close"].dropna().iloc[-1]) if len(df) else None
+
     def quote(self, symbol: str) -> float | None:
         import yfinance as yf
 
@@ -229,6 +238,9 @@ class DemoProvider:
 
     def splits(self, symbol: str) -> list[dict]:
         return []
+
+    def close_on(self, symbol: str, day: str) -> float | None:
+        return None
 
     def quote(self, symbol: str) -> float | None:
         return float(synthetic_history(symbol)["Close"].iloc[-1])

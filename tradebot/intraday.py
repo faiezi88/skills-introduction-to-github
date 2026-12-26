@@ -14,12 +14,11 @@ import pandas as pd
 
 from .alerts import (MAX_CHASE, MAX_SETUPS, URGENT, AlertNotSent, _price, label, loss_alert, sell_advice,
                      send)
-from .config import MARKETS, SETTINGS
+from .config import MARKETS, SETTINGS, TIMEZONES
 from .daily import broke_out, doc_id, luno_last, stored_splits, tracked
 from .trading.risk import market_of
 from .trading.splits import merge
 
-TIMEZONES = {"bursa": "Asia/Kuala_Lumpur", "us": "America/New_York"}
 MAX_LEVEL_AGE = 7     # days: older buy setups are out of date
 
 

@@ -61,8 +61,11 @@ hours replace a stop order at your broker.
 
 **Splits and bonus issues.** The daily run saves the ones Yahoo lists in each stock's document (`splits`). The bot and
 the app then restate your older trades, stops and buy points in today's shares; the entries themselves never change. A stop
-you changed on or after the split date (`stopAt`) is left alone. A fall of 25% or more in one day may be one that Yahoo has
-not listed yet, so that alert says to check first. Rights issues and spin-offs are not handled.
+you changed on or after the split date (`stopAt`) is left alone. A trade written down after the split (`loggedAt`) may
+already be in new shares: its price against that day's close decides, and its id is then in the split's `skip` list. Dates
+are the market's own (`day`), so a US buy after midnight in Malaysia belongs to the session before. A fall of 25%
+or more in one day may be one that Yahoo has not listed yet, so that alert says to check first. Rights issues and
+spin-offs are not handled.
 
 **Fees.** Left blank, a trade's fees are estimated from Moomoo Malaysia's price list, minimums included (Bitcoin: Luno's
 0.6%). They use the same formulas as the backtests, so change both together.
