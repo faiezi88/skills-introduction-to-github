@@ -67,7 +67,7 @@ Tabs: 🌍 Market · 🔎 Proposals · 📊 Chart · 🛒 Trade · 💼 Portfoli
 python -m tradebot market                 # market direction + world + headlines
 python -m tradebot scan bursa             # proposals for Bursa
 python -m tradebot scan us --min-tt 7     # include near-misses (7/8 criteria)
-python -m tradebot btc                    # Bitcoin signal
+python -m tradebot btc                    # Bitcoin signal (--backtest: test it on past prices)
 python -m tradebot price 1155.KL
 python -m tradebot buy 7277.KL 1000 --price 1.25 --stop 1.16   # paper trade
 python -m tradebot log buy 1155.KL 100 --price 9.80 --stop 9.10  # record a REAL trade
@@ -118,6 +118,29 @@ tests/                   pytest suite (runs offline)
 - Yahoo often blocks profile data, so CAN SLIM "I" (institutional ownership) may show no data.
 - The VCP detector is a heuristic. Always confirm on the chart.
 - The Shariah list must be re-imported from the SC PDF twice a year (`python -m tradebot shariah list.pdf`). See `data/universe/README.md`.
+
+## Bitcoin backtest
+
+Luno's daily bars need a key, so the bot uses Yahoo `BTC-USD` at each day's USD/MYR rate.
+
+`python -m tradebot btc --backtest --start 2018-01-01`. Real daily prices in ringgit to 23 December 2026, all in or
+all out, 0.70% cost per order (Luno's 0.60% taker fee plus 0.10% assumed slippage). Return a year / worst fall:
+
+| | From May 2015 | From January 2018 |
+|---|---|---|
+| Bot signal, with its buy point and stop | +49.7% / -67% | +12.9% / -52% |
+| Bot signal only | +52.1% / -66% | +14.2% / -59% |
+| Above the 200-day average | +58.0% / -65% | +16.9% / -62% |
+| 50-day above the 200-day average | +49.2% / -69% | +8.5% / -69% |
+| Just holding | +59.7% / -83% | +15.2% / -81% |
+
+The bot's signal reduced the falls but did not beat holding or the plain 200-day average. Over 92 overlapping
+four-year periods it returned more than holding in 10%. It made only 12 trades, and one (2015 to 2018) made most of
+the gain, so nothing here is statistically proven. Prices are Yahoo's world average, not Luno's own.
+
+**Paper test.** `python -m tradebot btc --papertest DIR` follows the bot's signal, the 200-day average and holding with
+RM10,000 of pretend money each (`--start` on the first run only). It catches up on missed days, saves each day's
+decision once and never recalculates it. Keep `DIR` outside this public repository.
 
 ## Roadmap
 - **Phase 2**: AI "world situation" summary of headlines (Claude API, optional), sell-rule monitor.
