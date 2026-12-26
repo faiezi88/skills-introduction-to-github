@@ -74,19 +74,19 @@ def test_run_remembers_only_what_was_sent(tmp_path, monkeypatch):
     monkeypatch.setattr(intraday, "todays_bars", lambda w, d: {"AAPL": frame([100.0] * 299 + [92.0])})
 
     def fail(*a):
-        raise RuntimeError("down")
+        raise intraday.AlertNotSent("down")
 
     monkeypatch.setattr(intraday, "send", fail)
-    with pytest.raises(RuntimeError):
-        intraday.run("us", s, sent, tmp_path / "topic", NOW)
+    with pytest.raises(intraday.AlertNotSent, match="STOP"):
+        intraday.run("us", s, sent, tmp_path / "chat", NOW)
     assert not sent.exists()                                   # so the next check tries again
     assert "dry run" in intraday.run("us", s, sent, None, NOW) and not sent.exists()
 
     monkeypatch.setattr(intraday, "send", lambda *a: calls.append(a))
-    assert "Sent 1" in intraday.run("us", s, sent, tmp_path / "topic", NOW) and calls[0][3] == 5
-    assert "nothing was sent" in intraday.run("us", s, sent, tmp_path / "topic", NOW) and len(calls) == 1
+    assert "Sent 1" in intraday.run("us", s, sent, tmp_path / "chat", NOW)
+    assert "nothing was sent" in intraday.run("us", s, sent, tmp_path / "chat", NOW) and len(calls) == 1
     assert json.loads(sent.read_text())["us"]["date"] == "2026-12-28"
-    intraday.run("us", s, sent, tmp_path / "topic", NOW + pd.Timedelta(days=1))
+    intraday.run("us", s, sent, tmp_path / "chat", NOW + pd.Timedelta(days=1))
     assert len(calls) == 2                                     # a new day
 
 
