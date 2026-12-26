@@ -202,3 +202,14 @@ def test_quiet_and_demo_runs_send_nothing(tmp_path, monkeypatch):
     assert "nothing was sent" in alerts.send_run(tmp_path, tmp_path / "t")
     f.write_text(json.dumps({"alerts": [{"kind": "stop", "text": "x"}], "demo": True}))
     assert "never sent" in alerts.send_run(tmp_path, tmp_path / "t")
+
+
+def test_rounding_noise_does_not_hide_a_close_exactly_at_the_level():
+    def held(close):
+        return _texts(_docs("AAPL", close), _state(trades={"t": _buy(price=0.42, stop=0.39)}))
+
+    assert held(0.3900001)[0].startswith("STOP") and held(0.395) == []
+    s = _state(decisions={"d": {**WATCH, "entry": 1.11}})
+    assert _texts(_docs("AAPL", 1.1099999), s)[0].startswith("BUY POINT") and _texts(_docs("AAPL", 1.10), s) == []
+    a = daily.assess_stock(frame([0.42] * 299 + [0.3900001]), 80, {"avg_cost": 0.42, "stop": 0.39}, None)
+    assert a["headline"] == "Stop hit"

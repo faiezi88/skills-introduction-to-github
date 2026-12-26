@@ -17,7 +17,7 @@ from ..analysis.indicators import avg_daily_value, rsi
 from ..analysis.market import assess_market, world_view
 from ..analysis.rs import rs_ratings
 from ..analysis.trend_template import trend_template
-from ..analysis.vcp import detect_vcp
+from ..analysis.vcp import detect_vcp, round_prices
 from ..config import MARKETS, SETTINGS, WORLD_INDICATORS
 from ..data.alpaca import compare, describe, get_alpaca
 from ..data.providers import get_provider
@@ -106,6 +106,7 @@ def build_proposal(market: str, symbol: str, name: str, shariah: str, df: pd.Dat
                    rs: float | None, market_status: dict | None, fundamentals: dict | None,
                    min_tt: int = 8) -> Proposal | None:
     spec = MARKETS[market]
+    df = round_prices(df)
     tt = trend_template(df, rs)
     if tt["passed"] < min_tt:
         return None
