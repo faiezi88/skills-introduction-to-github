@@ -38,6 +38,7 @@ log = logging.getLogger(__name__)
 COLLECTIONS = ("trades", "decisions", "settings", "latest", "stocks", "days")
 TOP_PROPOSALS = 40          # the app shows the best N; the full count is stored too
 CHART_BARS = 90
+PRICE_NOISE = 2e-6          # far smaller than any price step
 BREAKOUT_VOLUME = 1.4       # O'Neil: volume at least 40% above average on a breakout
 BTC = SETTINGS.crypto_symbol
 HOME = "Asia/Kuala_Lumpur"  # trades are dated by the Malaysian day
@@ -132,6 +133,15 @@ def _chart(df: pd.DataFrame) -> dict:
     return {"dates": [d.date().isoformat() for d in bars.index], "close": [float(x) for x in bars["Close"]]}
 
 
+def at_or_below(price: float, level: float) -> bool:
+    """Yahoo's prices carry noise in the 7th digit: a close of 0.39 can arrive as 0.3900001 and still hits a stop of 0.39."""
+    return price <= level * (1 + PRICE_NOISE)
+
+
+def at_or_above(price: float, level: float) -> bool:
+    return price >= level * (1 - PRICE_NOISE)
+
+
 def volume_ratio(df: pd.DataFrame) -> float | None:
     """The last day's volume against the average of the 50 days before it."""
     avg = float(df["Volume"].iloc[-51:-1].mean())
@@ -144,10 +154,10 @@ def broke_out(before: list[dict], frames: dict, skip: set[str]) -> list[dict]:
     out = []
     for p in before:
         df, entry = frames.get(p["symbol"]), p.get("entry")
-        if p.get("action") != "BUY SETUP" or p["symbol"] in skip or df is None or not entry or p["close"] >= entry:
+        if p.get("action") != "BUY SETUP" or p["symbol"] in skip or df is None or not entry or at_or_above(p["close"], entry):
             continue
         close, vol = float(df["Close"].iloc[-1]), volume_ratio(df)
-        if entry <= close <= entry * 1.05 and vol is not None and vol >= BREAKOUT_VOLUME:
+        if at_or_above(close, entry) and at_or_below(close, entry * 1.05) and vol is not None and vol >= BREAKOUT_VOLUME:
             out.append({"symbol": p["symbol"], "name": p["name"], "entry": entry, "close": close, "volRatio": vol})
     return out
 
@@ -167,7 +177,7 @@ def assess_stock(df: pd.DataFrame, rs: float | None, held: dict | None, decision
     if held:
         stop, avg = held.get("stop"), held["avg_cost"]
         gain = close / avg - 1
-        if stop and close <= stop:
+        if stop and at_or_below(close, stop):
             notes.append(("act", "Stop hit", f"Closed at {close:g}, at or below your stop of {stop:g}. The rule is to sell."))
         elif stop and close <= stop * 1.03:
             notes.append(("look", "Near stop", f"Only {close / stop - 1:.1%} above your stop of {stop:g}."))
@@ -188,7 +198,7 @@ def assess_stock(df: pd.DataFrame, rs: float | None, held: dict | None, decision
             gap = close / entry - 1
             if gap > 0.05:
                 notes.append(("info", "Extended", f"{gap:.0%} above the buy point of {entry:g}. Don't chase it."))
-            elif gap >= 0:
+            elif at_or_above(close, entry):
                 strong = vol_ratio is not None and vol_ratio >= BREAKOUT_VOLUME
                 notes.append(("act" if strong and decision["action"] == "watch" else "look", "Above buy point",
                               f"Closed above the buy point of {entry:g} on "
@@ -196,7 +206,7 @@ def assess_stock(df: pd.DataFrame, rs: float | None, held: dict | None, decision
                               + ("" if strong else " Volume does not confirm the breakout.")))
             elif gap >= -0.03:
                 notes.append(("look", "Near buy point", f"{-gap:.1%} below the buy point of {entry:g}."))
-            elif stop and close <= stop:
+            elif stop and at_or_below(close, stop):
                 notes.append(("info", "Setup failed", f"Fell to {close:g}, below the planned stop of {stop:g}."))
     if not notes:
         if close > ma50 > ma200:

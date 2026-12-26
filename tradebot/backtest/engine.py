@@ -10,7 +10,6 @@ Slippage is one price step on Bursa and a share of the price in the US, where a 
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
 
 import numpy as np
@@ -18,7 +17,11 @@ import pandas as pd
 
 from ..config import MARKETS
 from ..strategy.proposals import round_tick, size_position
+from ..trading.fees import bursa_cost, us_cost
 from ..trading.limits import AccountState, DrawdownPause, Limits, check_limits
+
+
+NOISE = 1e-6  # Yahoo's prices are only good to about 7 digits, so a low of 0.3900001 did touch a stop at 0.39
 
 
 @dataclass(frozen=True)
@@ -31,28 +34,13 @@ class Rules:
     max_step: float = 0.0         # skip stocks where one Bursa price step is more than this share of the entry
 
 
-def bursa_cost(value: float, shares: float = 0, sell: bool = False) -> float:
-    """Fees for one order, from Moomoo MY's published list (a low-cost broker, checked December 2026).
-
-    Commission 0.03% + RM3 platform fee + 0.03% clearing, all with 8% SST, then stamp duty of RM1 per RM1,000.
-    """
-    return (value * 0.0003 + 3 + min(value * 0.0003, 1000)) * 1.08 + min(math.ceil(value / 1000), 1000)
-
-
-def us_cost(value: float, shares: float, sell: bool = False) -> float:
-    """Fees for one US order at Moomoo MY (published reviews of its price list, checked December 2026).
-
-    Commission 0.03% + USD0.99 platform fee, both with 8% SST (assumed to apply), then USD0.003 a share for
-    settlement (at most 1%), and about 0.003% in SEC and FINRA fees on sales. Currency conversion is not included.
-    """
-    return (value * 0.0003 + 0.99) * 1.08 + min(shares * 0.003, value * 0.01) + (value * 0.00003 if sell else 0.0)
-
-
 COSTS = {"bursa": bursa_cost, "us": us_cost}
 
 
 def tick(price: float, market: str) -> float:
-    return round(round_tick(price + 1e-6, market, up=True) - round_tick(price, market, up=False), 4) or 0.005
+    """One price step at this price. Yahoo's 3.1099991 means 3.11, so round first: unrounded, it counted as two steps."""
+    price = round(price, 4)
+    return round(round_tick(price + 1e-4, market, up=True) - round_tick(price, market, up=False), 4)
 
 
 def _bars(df: pd.DataFrame) -> dict:
@@ -126,10 +114,10 @@ def run(market: str, hist: dict[str, pd.DataFrame], proposals: pd.DataFrame, sta
             return
         if pos["exit_next_open"] and not entered_today:
             close_out(s, day, o - slip(o * k) / k, "below 50-day average", k)
-        elif l <= pos["stop"]:
+        elif l <= pos["stop"] * (1 + NOISE):
             fill = pos["stop"] if entered_today else min(o, pos["stop"])
             close_out(s, day, fill - slip(fill * k) / k, "stop", k)
-        elif rules.exit == "target" and not entered_today and h >= pos["target"]:
+        elif rules.exit == "target" and not entered_today and h >= pos["target"] * (1 - NOISE):
             close_out(s, day, max(o, pos["target"]), "target", k)
         elif rules.exit == "ma50" and c < ma:
             pos["exit_next_open"] = True
@@ -170,7 +158,7 @@ def run(market: str, hist: dict[str, pd.DataFrame], proposals: pd.DataFrame, sta
                 if b is None or b[4] <= 0:
                     continue
                 o, h, k = b[0] * k0, b[1] * k0, b[6]
-                if h < q["entry"] or o > q["entry"] * 1.05:
+                if h < q["entry"] * (1 - NOISE) or o > q["entry"] * 1.05 * (1 + NOISE):
                     continue
                 price = max(o, q["entry"])
                 price += slip(price)

@@ -1,3 +1,4 @@
+import numpy as np
 import pytest
 
 from tradebot.strategy.proposals import build_proposal, size_position
@@ -38,12 +39,12 @@ def test_requires_confirmation(acct):
 
 def test_buy_sell_cycle(acct):
     acct.place("AAPL", "buy", 10, 100, 93, confirmed=True)
-    assert acct.cash("USD") == pytest.approx(5000 - 1000)
+    assert acct.cash("USD") == pytest.approx(5000 - 1000 - 1.42)  # USD1.42 in fees
     acct.place("AAPL", "sell", 10, 120, confirmed=True)
     pos = acct.positions()
     row = pos[pos["symbol"] == "AAPL"].iloc[0]
-    assert row["qty"] == 0 and row["realised"] == pytest.approx(200)
-    assert acct.cash("USD") == pytest.approx(5200)
+    assert row["qty"] == 0 and row["realised"] == pytest.approx(200 - 1.42 - 1.52)
+    assert acct.cash("USD") == pytest.approx(5200 - 1.42 - 1.52)
 
 
 def test_cannot_oversell_or_overspend(acct):
@@ -88,3 +89,33 @@ def test_only_us_buy_setups_carry_the_backtest_warning():
     assert us.action == "BUY SETUP" and us.reasons[0].startswith("BACKTEST WARNING")
     assert "BACKTEST" not in str(build_proposal("us", "T", "T", "?", vcp_stock(), 95, corr, {}).reasons)
     assert "BACKTEST" not in str(build_proposal("bursa", "T", "T", "?", vcp_stock(), 95, up, {}).reasons)
+
+
+def test_paper_fees_match_the_backtest():
+    from tradebot.backtest.engine import bursa_cost
+    from tradebot.trading.fees import order_fee
+
+    assert order_fee("bursa", 2_500, 1_000) == round(bursa_cost(2_500), 2)
+    assert 2 * order_fee("bursa", 2_500, 1_000) / 2_500 == pytest.approx(0.0063, abs=0.0002)  # a round trip
+    assert 2 * order_fee("bursa", 1_250, 1_000) / 1_250 == pytest.approx(0.0097, abs=0.0002)
+    assert order_fee("us", 1_000, 10) == pytest.approx(1.42, abs=0.01)
+    assert order_fee("us", 1_000, 10, sell=True) > order_fee("us", 1_000, 10)
+    assert order_fee("crypto", 1_000, 0.01) == pytest.approx(6.0)
+
+
+def test_an_order_without_a_real_quantity_or_price_is_refused():
+    for qty, price in ((float("nan"), 1.0), (100, float("nan")), (0, 1.0)):
+        assert not check_order("1155.KL", "buy", qty, price, cash=10_000, held=0, stop=0.9).ok
+
+
+def test_tiny_price_differences_do_not_change_a_proposal():
+    """Two Yahoo downloads differ in the 7th digit; equal highs and exact 3% swings must not turn on that."""
+    up = {"status": "Confirmed Uptrend", "exposure": (0.8, 1.0)}
+    base, cols, rng = vcp_stock(), ["Open", "High", "Low", "Close"], np.random.default_rng(1)
+    base[cols] = (base[cols] / 100 / 0.005).round() * 0.005  # a low-priced Bursa stock: many equal highs and lows
+    want = build_proposal("bursa", "TEST", "Test", "?", base, 95, up, {}, 5)
+    assert want
+    for _ in range(50):
+        noisy = base.copy()
+        noisy[cols] *= 1 + rng.uniform(-1e-7, 1e-7, noisy[cols].shape)
+        assert build_proposal("bursa", "TEST", "Test", "?", noisy, 95, up, {}, 5) == want
