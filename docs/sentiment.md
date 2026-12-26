@@ -47,9 +47,12 @@ The labels are not backtested, and each report says so. HYPE RISK describes a pa
 
 - **Commodities, currency and rates** (Yahoo): each driver is `rising` or `falling` only if its 20-session move is
   unusual for that driver. A stock whose sector moves with it gets a `tailwind` or `headwind` line.
+- **Metals** are always listed with their 20 and 60-day moves, so a fall that has paused is still visible.
+- **Coming up:** known dates in the next 10 days, from `data/events.csv`. It is filled in by hand for 2027 from the Fed, BLS and
+  Bank Negara calendars; dates marked approximate need checking. Add 2028 before December 2027.
 - **US to Bursa:** a note after a US chip session of 4% or more either way, unless Bursa has traded since.
 - **Geopolitics:** the daily [Geopolitical Risk index](https://www.matteoiacoviello.com/gpr.htm) (Caldara and
-  Iacoviello, CC BY, refreshed on Mondays) and the latest headlines on four themes.
+  Iacoviello, CC BY, refreshed on Mondays) and headlines on nine themes (`THEMES`), from named news sites only.
 
 None of this changes a stock's label, because the links explain the present and hardly predict the next month.
 Weekly correlation with the driver, market move removed, over ten years to December 2026:
@@ -64,11 +67,16 @@ Weekly correlation with the driver, market move removed, over ten years to Decem
 | US energy | Brent | 0.58 | 0.66 | -0.13 |
 | US gold miners | Gold | 0.73 | 0.84 | 0.05 |
 | US utilities | US 10-year yield | -0.24 | -0.25 | -0.06 |
+| US silver miners | Silver | 0.58 | 0.79 | -0.04 |
+| US aluminium makers | Aluminium | 0.35 | 0.52 | 0.01 |
+| US cybersecurity | CIBR fund, which holds them | 0.36 | 0.73 | -0.02 |
+| LGMS (since 2022) | CIBR fund | 0.18 | 0.26 | -0.08 |
+| Malaysia Smelting | Copper, as tin has no free price | 0.22 | 0.32 | 0.02 |
 
-Bursa banks and the US 10-year yield also showed 0.21 for the next month, but only in the first half. With 15 links tested,
+Bursa banks and the US 10-year yield also showed 0.21 for the next month, but only in the first half. With 23 links tested,
 this and the palm oil figure may be luck. The sectors use hand-picked stocks that still trade today.
 
-Left out because the link was weak or changed sign: gloves, banks and airlines on Bursa, and US airlines and defence.
+Left out because the link was weak or changed sign: gloves, banks, airlines and steel on Bursa, and US airlines and defence.
 Plantations and construction use a named list of companies, because Yahoo's industry groups are too wide.
 
 ## What was tested (Yahoo prices, December 2024 to December 2026)

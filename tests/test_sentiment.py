@@ -198,7 +198,7 @@ def test_geopolitical_level_and_missing_index():
     s.iloc[-7:] = 300
     assert macro.gpr_state(s, day)["level"] == "very high" and macro.gpr_state(s, day + timedelta(days=30)) is None
     assert macro.gpr_state(None) is None
-    assert "NOT CHECKED" in macro.lines({"drivers": {}, "gpr": None, "overnight": None})[0]
+    assert "NOT CHECKED" in macro.lines({"drivers": {}, "gpr": None, "overnight": None, "events": []})[0]
 
 
 def test_one_failing_price_does_not_stop_the_report(monkeypatch):
@@ -208,3 +208,48 @@ def test_one_failing_price_does_not_stop_the_report(monkeypatch):
     monkeypatch.setattr(macro, "get_provider", lambda m: Down())
     snap = macro.snapshot("2026-12-24")
     assert snap["drivers"] == {} and "NOT CHECKED: Brent oil" in macro.lines(snap)[0]
+
+
+def test_metals_are_shown_even_when_calm():
+    calm = {"trend": "flat", "r20": 0.03, "r60": -0.13, "off_high": -0.31}
+    out = "\n".join(macro.lines({"drivers": {"Gold": calm}, "gpr": None, "overnight": None, "events": []}))
+    assert "Gold +3% / -13% (-31%)" in out
+
+
+def test_cybersecurity_and_metal_links():
+    names = lambda m, s, i=None: [d for d, _ in macro.linked(m, s, i)]
+    assert names("us", "CRWD") == names("bursa", "0249.KL") == ["Cybersecurity stocks"]
+    assert names("us", "AA", "Aluminum") == ["Aluminium"] and names("us", "MSFT", "Software - Infrastructure") == []
+
+
+def at(text):
+    return datetime.fromisoformat(text + "+08:00")
+
+
+def test_upcoming_events_are_only_the_next_days_for_that_market():
+    got = lambda m: [e["event"] for e in macro.upcoming("2027-01-15", m, now=at("2027-01-15T18:00"))]
+    assert got("bursa") == ["Bank Negara rate decision"] and got("us") == []
+
+
+def test_us_data_tonight_is_kept_and_past_events_are_dropped():
+    tonight = macro.upcoming("2027-01-13", "bursa", now=at("2027-01-13T17:50"))
+    assert tonight[0]["event"].startswith("US inflation") and tonight[0]["time_myt"] == "21:30"
+    later = macro.upcoming("2027-01-13", "bursa", now=at("2027-01-13T22:00"))
+    assert not any(e["event"].startswith("US inflation") for e in later)
+
+
+def test_missing_or_finished_calendar_is_not_an_empty_answer(monkeypatch, tmp_path):
+    assert macro.upcoming("2028-02-01", "us", now=at("2028-02-02T06:40")) is None
+    monkeypatch.setattr(macro, "EVENTS", tmp_path / "none.csv")
+    assert macro.upcoming("2027-01-13", "us", now=at("2027-01-13T17:50")) is None
+    assert "calendar NOT CHECKED" in macro.lines({"drivers": {}, "gpr": None, "overnight": None, "events": None})[-1]
+
+
+@pytest.mark.parametrize("theme,title,keep", [
+    ("Malaysian results", "Acme net profit jumps 40% in 3Q", True), ("Malaysian results", "Acme net profit plunges from higher base", False),
+    ("Malaysian contracts", "Acme bags RM95.2mil data centre contract", True), ("US interest rates", "Shoppers fed up with prices", False),
+    ("Metals", "Olympic gold medal for Malaysia", False), ("Metals", "Gold heads for weekly dip", True)])
+def test_scan_headlines_must_fit_the_theme(theme, title, keep):
+    import re
+    words = next(t[3] for t in macro.THEMES if t[0] == theme)
+    assert bool(re.search(words, title, re.I)) == keep

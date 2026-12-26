@@ -84,7 +84,7 @@ def analyse(market: str, progress=None) -> dict:
         funds = dict(zip(symbols, ex.map(provider.fundamentals, symbols)))
 
     say("commodities and world news")
-    world = macro.snapshot(newest.date().isoformat())
+    world = macro.snapshot(newest.date().isoformat(), market)
     rows = []
     for s in symbols:
         p, n = price_facts(frames[s], (shares or {}).get(s)), headline_counts(news.get(s))
@@ -93,7 +93,7 @@ def analyse(market: str, progress=None) -> dict:
                      any(names[s].lower() in h["title"].lower() for h in halted or []),
                      correction=status.get("status") == "Correction")
         rows.append({"symbol": s, "name": names[s], "shariah": shariah[s], **r, **p,
-                     "macro": macro.effect(macro.linked(market, s, funds[s].get("industry")), world["drivers"]), "rs": rs.get(s), "tt": tt[s],
+                     "macro": macro.effect(macro.linked(market, s, funds[s].get("industry")), world["drivers"], s), "rs": rs.get(s), "tt": tt[s],
                      "eps_growth": e["growth"], "sector": funds[s].get("sector"),
                      "headlines_week": n and n["week"], "headlines_usual": n and n["usual"],
                      "reddit": (reddit or {}).get(s, {}).get("mentions"),
