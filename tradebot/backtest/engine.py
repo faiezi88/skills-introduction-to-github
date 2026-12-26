@@ -1,0 +1,194 @@
+"""Trade the replayed proposals through one account, with real order rules and costs.
+
+A proposal made at a close becomes a buy-stop order for the next session only:
+  * filled if the high reaches the entry, at the entry or the open if higher, plus one price step
+  * skipped if it opens more than 5% above the entry ("don't chase")
+  * stop-loss filled at the stop, or the open if it gaps lower, minus one price step
+  * if one day touches both the stop and the target, the stop is assumed to come first
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+
+import numpy as np
+import pandas as pd
+
+from ..config import SETTINGS
+from ..strategy.proposals import round_tick, size_position
+from ..trading.limits import AccountState, DrawdownPause, Limits, check_limits
+
+
+@dataclass(frozen=True)
+class Rules:
+    exit: str = "target"          # "target": stop or +20%.  "ma50": stop, or a close under the 50-day average
+    market_filter: bool = True    # no new buys in a Correction, half size and half invested under pressure
+    vcp_only: bool = False
+    costs: bool = True
+    max_step: float = 0.0         # skip stocks where one Bursa price step is more than this share of the entry
+
+
+def bursa_cost(value: float) -> float:
+    """Fees for one order, from Moomoo MY's published list (a low-cost broker, checked December 2026).
+
+    Commission 0.03% + RM3 platform fee + 0.03% clearing, all with 8% SST, then stamp duty of RM1 per RM1,000.
+    """
+    return (value * 0.0003 + 3 + min(value * 0.0003, 1000)) * 1.08 + min(math.ceil(value / 1000), 1000)
+
+
+def tick(price: float, market: str) -> float:
+    return round(round_tick(price + 1e-6, market, up=True) - round_tick(price, market, up=False), 4) or 0.005
+
+
+def run(market: str, hist: dict[str, pd.DataFrame], proposals: pd.DataFrame, statuses: dict,
+        days: pd.DatetimeIndex, capital: float, rules: Rules = Rules(), lot: int = 100,
+        limits: Limits | None = None, sectors: dict[str, str] | None = None) -> dict:
+    """`limits` adds the portfolio limits: a buy that breaks one is skipped, as a refused order would be."""
+    cost = bursa_cost if rules.costs else (lambda v: 0.0)
+    slip = 1 if rules.costs else 0
+    bars, last_bar = {}, {}
+    for s in proposals["symbol"].unique():
+        df = hist[s]
+        ma = df["Close"].rolling(50).mean()
+        last_bar[s] = df.index[-1]
+        bars[s] = {d: t for d, t in zip(df.index, zip(df["Open"], df["High"], df["Low"], df["Close"],
+                                                       df["Volume"], ma, df["Raw"] / df["Close"]))}
+    p = proposals[proposals["setup"]]
+    if rules.vcp_only:
+        p = p[p["vcp"]]
+    if rules.max_step:
+        p = p[[tick(e, market) / e <= rules.max_step for e in p["entry"]]]
+    if rules.market_filter:
+        p = p[p["status"] != "Correction"]
+    by_day = {d: g.sort_values("score", ascending=False).to_dict("records") for d, g in p.groupby("day")}
+
+    cash, open_pos, trades, curve = float(capital), {}, [], []
+    last_close: dict[str, float] = {}
+    pause = DrawdownPause(limits) if limits else None
+
+    def sector(s):
+        return (sectors or {}).get(s.split("#")[0])  # 5182.KL#2 is a later piece of 5182.KL
+
+    def book(eq):
+        """The account as known at the last close."""
+        st = AccountState("", eq, pause.peak, sum(q["risk"] for q in open_pos.values()), {}, pause.until)
+        for s, q in open_pos.items():
+            if sector(s):
+                st.sectors[sector(s)] = st.sectors.get(sector(s), 0.0) + q["units"] * last_close[s]
+        return st
+
+    def close_out(s, day, price, reason):
+        """price is in adjusted units; Bursa steps and costs use that day's quoted value."""
+        nonlocal cash
+        pos = open_pos.pop(s)
+        value = pos["units"] * price
+        fee = cost(value)
+        cash += value - fee
+        net = value - fee - pos["paid"]
+        trades.append({"symbol": s, "signal": pos["signal"], "entry_day": pos["day"], "exit_day": day,
+                       "entry": pos["price"], "exit": price, "value": pos["paid"], "pnl": net,
+                       "ret": net / pos["paid"], "r": net / pos["risk"], "reason": reason,
+                       "status": pos["status"], "vcp": pos["vcp"], "score": pos["score"]})
+
+    def equity():
+        return cash + sum(q["units"] * last_close[s] for s, q in open_pos.items())
+
+    def manage(s, day, b, entered_today=False):
+        o, h, l, c, v, ma, k = b
+        pos = open_pos[s]
+        if v <= 0:
+            return
+        if pos["exit_next_open"] and not entered_today:
+            close_out(s, day, o - slip * tick(o * k, market) / k, "below 50-day average")
+        elif l <= pos["stop"]:
+            fill = pos["stop"] if entered_today else min(o, pos["stop"])
+            close_out(s, day, fill - slip * tick(fill * k, market) / k, "stop")
+        elif rules.exit == "target" and not entered_today and h >= pos["target"]:
+            close_out(s, day, max(o, pos["target"]), "target")
+        elif rules.exit == "ma50" and c < ma:
+            pos["exit_next_open"] = True
+
+    prev = None
+    for day in days:
+        eq0 = equity()
+        if limits and prev is not None:
+            pause.update(prev, eq0)
+            state = book(eq0)
+        for s in list(open_pos):
+            b = bars[s].get(day)
+            if b is not None:
+                manage(s, day, b)
+            elif day > last_bar[s]:  # history ends: sell at the last price
+                close_out(s, day, last_close[s], "history ends")
+        if prev is not None:
+            # Orders decided at the previous close. Best score first, within cash and the exposure limit.
+            hi = (statuses[prev]["exposure"][1] if rules.market_filter and statuses[prev]["status"] else 1.0)
+            invested = eq0 - cash if open_pos else 0.0
+            reserved = 0.0
+            for q in by_day.get(prev, []):
+                s, k0 = q["symbol"], q["k"]
+                if s in open_pos:
+                    continue
+                shares, risk = size_position(q["entry"], q["stop"], eq0, lot, hi)
+                need = shares * q["entry"] * 1.01 + 10
+                if shares == 0 or reserved + need > cash or invested + reserved + need > eq0 * hi + 11:
+                    continue
+                if limits:
+                    if check_limits(state, limits, sector(s), shares, q["entry"], q["stop"], lot):
+                        continue
+                    state.open_risk += risk      # counted even if the order turns out not to fill
+                    if sector(s):
+                        state.sectors[sector(s)] = state.sectors.get(sector(s), 0.0) + shares * q["entry"]
+                reserved += need
+                b = bars[s].get(day)
+                if b is None or b[4] <= 0:
+                    continue
+                o, h, k = b[0] * k0, b[1] * k0, b[6]
+                if h < q["entry"] or o > q["entry"] * 1.05:
+                    continue
+                price = max(o, q["entry"])
+                price += slip * tick(price, market)
+                value = shares * price
+                paid = value + cost(value)
+                if paid > cash:
+                    continue
+                cash -= paid
+                reserved = max(0.0, reserved - need)
+                invested += value
+                open_pos[s] = {"units": value / (price / k0), "price": price / k0, "paid": paid, "risk": risk,
+                               "stop": q["stop"] / k0, "target": q["target"] / k0, "signal": prev, "day": day,
+                               "status": q["status"], "vcp": q["vcp"], "score": q["score"], "exit_next_open": False}
+                last_close[s] = b[3]
+                manage(s, day, b, entered_today=True)
+        for s in open_pos:
+            b = bars[s].get(day)
+            if b is not None:
+                last_close[s] = b[3]
+        eq = equity()
+        curve.append((day, eq, 1 - cash / eq))
+        prev = day
+    for s in list(open_pos):  # value what is still held at the last price
+        close_out(s, days[-1], last_close[s], "still open")
+    curve[-1] = (days[-1], cash, curve[-1][2])
+    c = pd.DataFrame(curve, columns=["day", "equity", "invested"]).set_index("day")
+    return {"trades": pd.DataFrame(trades), "curve": c, "stats": stats(c, pd.DataFrame(trades), capital)}
+
+
+def curve_stats(eq: pd.Series, start_value: float | None = None) -> dict:
+    s0 = start_value or float(eq.iloc[0])
+    years = (eq.index[-1] - eq.index[0]).days / 365.25
+    full = pd.concat([pd.Series([s0]), eq])
+    return {"total": float(eq.iloc[-1] / s0 - 1), "cagr": float((eq.iloc[-1] / s0) ** (1 / years) - 1) if years else 0.0,
+            "max_dd": float((full / full.cummax() - 1).min())}
+
+
+def stats(curve: pd.DataFrame, trades: pd.DataFrame, capital: float) -> dict:
+    out = curve_stats(curve["equity"], capital) | {"trades": len(trades), "invested": float(curve["invested"].mean())}
+    if len(trades):
+        w, l = trades[trades["pnl"] > 0], trades[trades["pnl"] <= 0]
+        out |= {"win_rate": len(w) / len(trades), "avg_win": float(w["ret"].mean()) if len(w) else 0.0,
+                "avg_loss": float(l["ret"].mean()) if len(l) else 0.0, "avg_trade": float(trades["ret"].mean()),
+                "profit_factor": float(w["pnl"].sum() / -l["pnl"].sum()) if l["pnl"].sum() < 0 else np.inf,
+                "days_held": float((trades["exit_day"] - trades["entry_day"]).dt.days.mean())}
+    return out

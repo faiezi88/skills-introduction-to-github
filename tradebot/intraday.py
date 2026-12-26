@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from .alerts import MAX_CHASE, MAX_SETUPS, _price, send
+from .alerts import MAX_CHASE, MAX_SETUPS, AlertNotSent, _price, send
 from .config import MARKETS, SETTINGS
 from .daily import broke_out, doc_id, luno_last, tracked
 from .trading.risk import market_of
@@ -92,8 +92,8 @@ def find(market: str, state: dict, frames: dict[str, pd.DataFrame], btc: float |
     return sorted(out, key=lambda e: order[e["kind"]])
 
 
-def run(market: str, state: dict, sent_file: Path, topic_file: Path | None, now: pd.Timestamp | None = None) -> str:
-    """Check, send at most one message, remember what was sent. topic_file None only shows the result."""
+def run(market: str, state: dict, sent_file: Path, chat_file: Path | None, now: pd.Timestamp | None = None) -> str:
+    """Check, send at most one message, remember what was sent. chat_file None only shows the result."""
     if SETTINGS.demo:
         return "Demo data: price checks need real prices."
     today = (now or pd.Timestamp.now(tz="UTC")).tz_convert(TIMEZONES[market]).tz_localize(None).normalize()
@@ -121,10 +121,13 @@ def run(market: str, state: dict, sent_file: Path, topic_file: Path | None, now:
         return f"{checked}\nNothing new, so nothing was sent."
     text = "\n".join([e["text"] for e in events]
                      + ["Price during trading, delayed up to about 15 minutes. No order was placed; you decide."])
-    if topic_file is None:
+    if chat_file is None:
         return f"{checked}\n{text}\nNot sent (dry run)."
     stop = events[0]["kind"] == "stop"
-    send("Stop reached" if stop else "Buy point reached", text, topic_file, 5 if stop else 4)
+    try:
+        send("Stop reached" if stop else "Buy point reached", text, chat_file)
+    except (AlertNotSent, OSError) as e:       # keep the alerts readable, so they can be passed on another way
+        raise AlertNotSent(f"{e}\n{text}") from None
     old = sent.get(market, {})
     keys = (old["keys"] if old.get("date") == day else []) + [e["key"] for e in events]
     sent[market] = {"date": day, "keys": keys}

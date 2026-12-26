@@ -1,0 +1,2557 @@
+symbol,sector,source
+0001.KL,Industrials,Yahoo
+0002.KL,Healthcare,Yahoo
+0005.KL,Healthcare,Yahoo
+0006.KL,Technology,Yahoo
+0007.KL,Communication Services,Yahoo
+0008.KL,Technology,Yahoo
+0010.KL,Industrials,Yahoo
+0011.KL,Industrials,Yahoo
+0012.KL,Consumer Defensive,Yahoo
+0017.KL,Communication Services,Yahoo
+0020.KL,Technology,Yahoo
+0022.KL,Consumer Cyclical,Yahoo
+0023.KL,Technology,Yahoo
+0024.KL,Industrials,Yahoo
+0025.KL,Industrials,Yahoo
+0026.KL,Technology,Yahoo
+0028.KL,Technology,Yahoo
+0029.KL,Industrials,Yahoo
+0032.KL,Communication Services,Yahoo
+0034.KL,Technology,Yahoo
+0035.KL,Technology,Yahoo
+0036.KL,Industrials,Yahoo
+0037.KL,Consumer Cyclical,Yahoo
+0038.KL,Technology,Yahoo
+0039.KL,Industrials,Yahoo
+0040.KL,Technology,Yahoo
+0041.KL,Industrials,Yahoo
+0045.KL,Industrials,Yahoo
+0048.KL,Industrials,Yahoo
+0049.KL,Consumer Defensive,Yahoo
+0050.KL,Technology,Yahoo
+0051.KL,Technology,Yahoo
+0053.KL,Financial Services,Yahoo
+0054.KL,Basic Materials,Yahoo
+0055.KL,Basic Materials,Yahoo
+0056.KL,Technology,Yahoo
+0058.KL,Financial Services,Yahoo
+0059.KL,Industrials,Yahoo
+0060.KL,Technology,Yahoo
+0064.KL,Industrials,Yahoo
+0065.KL,Technology,Yahoo
+0066.KL,Technology,Yahoo
+0069.KL,Real Estate,Yahoo
+0070.KL,Industrials,Yahoo
+0072.KL,Industrials,Yahoo
+0074.KL,Consumer Defensive,Yahoo
+0078.KL,Industrials,Yahoo
+0079.KL,Technology,Yahoo
+0080.KL,Industrials,Yahoo
+0081.KL,Industrials,Yahoo
+0082.KL,Communication Services,Yahoo
+0083.KL,Technology,Yahoo
+0084.KL,Industrials,Yahoo
+0085.KL,Technology,Yahoo
+0086.KL,Technology,Yahoo
+0089.KL,Industrials,Yahoo
+0090.KL,Technology,Yahoo
+0091.KL,Industrials,Yahoo
+0092.KL,Communication Services,Yahoo
+0093.KL,Technology,Yahoo
+0094.KL,Healthcare,Yahoo
+0095.KL,Consumer Defensive,Yahoo
+0096.KL,Industrials,Yahoo
+0097.KL,Technology,Yahoo
+0098.KL,Basic Materials,Yahoo
+0099.KL,Industrials,Yahoo
+0100.KL,Basic Materials,Yahoo
+0101.KL,Healthcare,Yahoo
+0102.KL,Industrials,Yahoo
+0103.KL,Communication Services,Yahoo
+0104.KL,Industrials,Yahoo
+0105.KL,Basic Materials,Yahoo
+0106.KL,Technology,Yahoo
+0107.KL,Consumer Defensive,Yahoo
+0108.KL,Technology,Yahoo
+0109.KL,Basic Materials,Yahoo
+0111.KL,Technology,Yahoo
+0112.KL,Industrials,Yahoo
+0113.KL,Technology,Yahoo
+0116.KL,Consumer Cyclical,Yahoo
+0117.KL,Consumer Defensive,Yahoo
+0118.KL,Technology,Yahoo
+0119.KL,Technology,Yahoo
+0120.KL,Technology,Yahoo
+0122.KL,Industrials,Yahoo
+0123.KL,Technology,Yahoo
+0126.KL,Technology,Yahoo
+0127.KL,Technology,Yahoo
+0128.KL,Industrials,Yahoo
+0129.KL,Technology,Yahoo
+0131.KL,Technology,Yahoo
+0132.KL,Technology,Yahoo
+0133.KL,Industrials,Yahoo
+0136.KL,Consumer Defensive,Yahoo
+0138.KL,Technology,Yahoo
+0140.KL,Industrials,Yahoo
+0143.KL,Technology,Yahoo
+0145.KL,Technology,Yahoo
+0146.KL,Technology,Yahoo
+0148.KL,Consumer Defensive,Yahoo
+0149.KL,Industrials,Yahoo
+0150.KL,Financial Services,Yahoo
+0151.KL,Industrials,Yahoo
+0152.KL,Technology,Yahoo
+0153.KL,Consumer Cyclical,Yahoo
+0154.KL,Industrials,Yahoo
+0155.KL,Healthcare,Yahoo
+0156.KL,Technology,Yahoo
+0157.KL,Healthcare,Yahoo
+0160.KL,Energy,Yahoo
+0161.KL,Basic Materials,Yahoo
+0162.KL,Industrials,Yahoo
+0163.KL,Healthcare,Yahoo
+0165.KL,Communication Services,Yahoo
+0166.KL,Technology,Yahoo
+0167.KL,Industrials,Yahoo
+0168.KL,Industrials,Yahoo
+0169.KL,Technology,Yahoo
+0172.KL,Communication Services,Yahoo
+0173.KL,Communication Services,Yahoo
+0174.KL,Technology,Yahoo
+0175.KL,Consumer Defensive,Yahoo
+0176.KL,Technology,Yahoo
+0177.KL,Industrials,Yahoo
+0178.KL,Consumer Defensive,Yahoo
+0179.KL,Consumer Defensive,Yahoo
+0180.KL,Consumer Defensive,Yahoo
+0181.KL,Technology,Yahoo
+0182.KL,Healthcare,Yahoo
+0183.KL,Technology,Yahoo
+0185.KL,Industrials,Yahoo
+0186.KL,Industrials,Yahoo
+0187.KL,Healthcare,Yahoo
+0188.KL,Industrials,Yahoo
+0189.KL,Consumer Defensive,Yahoo
+0191.KL,Industrials,Yahoo
+0192.KL,Industrials,Yahoo
+0193.KL,Industrials,Yahoo
+0195.KL,Communication Services,Yahoo
+0196.KL,Technology,Yahoo
+0197.KL,Consumer Cyclical,Yahoo
+0198.KL,Industrials,Yahoo
+0199.KL,Industrials,Yahoo
+0200.KL,Technology,Yahoo
+0201.KL,Consumer Defensive,Yahoo
+0202.KL,Technology,Yahoo
+0203.KL,Technology,Yahoo
+0205.KL,Basic Materials,Yahoo
+0206.KL,Real Estate,Yahoo
+0207.KL,Industrials,Yahoo
+0208.KL,Industrials,Yahoo
+0209.KL,Industrials,Yahoo
+0210.KL,Consumer Cyclical,Yahoo
+0211.KL,Basic Materials,Yahoo
+0212.KL,Consumer Defensive,Yahoo
+0213.KL,Industrials,Yahoo
+0215.KL,Technology,Yahoo
+0216.KL,Consumer Cyclical,Yahoo
+0217.KL,Industrials,Yahoo
+0218.KL,Technology,Yahoo
+0219.KL,Energy,Yahoo
+0220.KL,Energy,Yahoo
+0221.KL,Industrials,Yahoo
+0222.KL,Healthcare,Yahoo
+0223.KL,Industrials,Yahoo
+0225.KL,Industrials,Yahoo
+0226.KL,Industrials,Yahoo
+0227.KL,Industrials,Yahoo
+0228.KL,Consumer Cyclical,Yahoo
+0229.KL,Consumer Cyclical,Yahoo
+0230.KL,Consumer Cyclical,Yahoo
+0231.KL,Industrials,Yahoo
+0233.KL,Technology,Yahoo
+0235.KL,Industrials,Yahoo
+0236.KL,Technology,Yahoo
+0237.KL,Industrials,Yahoo
+0238.KL,Industrials,Yahoo
+0239.KL,Consumer Cyclical,Yahoo
+0240.KL,Industrials,Yahoo
+0241.KL,Industrials,Yahoo
+0242.KL,Financial Services,Yahoo
+0243.KL,Healthcare,Yahoo
+0245.KL,Industrials,Yahoo
+0246.KL,Industrials,Yahoo
+0247.KL,Industrials,Yahoo
+0248.KL,Industrials,Yahoo
+0249.KL,Technology,Yahoo
+0250.KL,Consumer Cyclical,Yahoo
+0251.KL,Industrials,Yahoo
+0252.KL,Consumer Defensive,Yahoo
+0253.KL,Technology,Yahoo
+0255.KL,Industrials,Yahoo
+0256.KL,Healthcare,Yahoo
+0257.KL,Industrials,Yahoo
+0258.KL,Technology,Yahoo
+0259.KL,Technology,Yahoo
+0260.KL,Consumer Defensive,Yahoo
+0261.KL,Industrials,Yahoo
+0262.KL,Industrials,Yahoo
+0263.KL,Consumer Cyclical,Yahoo
+0265.KL,Technology,Yahoo
+0266.KL,Basic Materials,Yahoo
+0267.KL,Industrials,Yahoo
+0268.KL,Consumer Cyclical,Yahoo
+0269.KL,Consumer Cyclical,Yahoo
+0270.KL,Technology,Yahoo
+0271.KL,Consumer Defensive,Yahoo
+0272.KL,Technology,Yahoo
+0273.KL,Real Estate,Yahoo
+0275.KL,Technology,Yahoo
+0276.KL,Technology,Yahoo
+0277.KL,Technology,Yahoo
+0278.KL,Technology,Yahoo
+0279.KL,Consumer Cyclical,Yahoo
+0280.KL,Consumer Defensive,Yahoo
+0281.KL,Technology,Yahoo
+0282.KL,Industrials,Yahoo
+0283.KL,Healthcare,Yahoo
+0284.KL,Industrials,Yahoo
+0285.KL,Financial Services,Yahoo
+0286.KL,Financial Services,Yahoo
+0287.KL,Consumer Cyclical,Yahoo
+0288.KL,Basic Materials,Yahoo
+0289.KL,Basic Materials,Yahoo
+0290.KL,Technology,Yahoo
+0291.KL,Industrials,Yahoo
+0292.KL,Industrials,Yahoo
+0293.KL,Industrials,Yahoo
+0295.KL,Industrials,Yahoo
+0296.KL,Industrials,Yahoo
+0297.KL,Basic Materials,Yahoo
+0298.KL,Industrials,Yahoo
+0299.KL,Industrials,Yahoo
+0300.KL,Consumer Defensive,Yahoo
+0301.KL,Basic Materials,Yahoo
+03021.KL,Financial Services,Yahoo
+03023.KL,Healthcare,Yahoo
+0303.KL,Healthcare,Yahoo
+0304.KL,Consumer Defensive,Yahoo
+0305.KL,Industrials,Yahoo
+0306.KL,Basic Materials,Yahoo
+03067.KL,Consumer Cyclical,Yahoo
+0307.KL,Industrials,Yahoo
+03071.KL,Consumer Defensive,Yahoo
+0308.KL,Real Estate,Yahoo
+0309.KL,Consumer Defensive,Yahoo
+0310.KL,Industrials,Yahoo
+0311.KL,Technology,Yahoo
+0312.KL,Consumer Defensive,Yahoo
+0313.KL,Basic Materials,Yahoo
+0315.KL,Communication Services,Yahoo
+0316.KL,Consumer Defensive,Yahoo
+0317.KL,Industrials,Yahoo
+0318.KL,Utilities,Yahoo
+0319.KL,Technology,Yahoo
+0320.KL,Energy,Yahoo
+0321.KL,Industrials,Yahoo
+0322.KL,Consumer Cyclical,Yahoo
+0323.KL,Technology,Yahoo
+0325.KL,Technology,Yahoo
+0326.KL,Consumer Cyclical,Yahoo
+0327.KL,Consumer Defensive,Yahoo
+0328.KL,Industrials,Yahoo
+0329.KL,Healthcare,Yahoo
+0330.KL,Consumer Defensive,Yahoo
+0331.KL,Basic Materials,Yahoo
+0332.KL,Healthcare,Yahoo
+0333.KL,Consumer Defensive,Yahoo
+0335.KL,Consumer Cyclical,Yahoo
+0336.KL,Basic Materials,Yahoo
+0337.KL,Industrials,Yahoo
+0338.KL,Consumer Cyclical,Yahoo
+0339.KL,Industrials,Yahoo
+0340.KL,Technology,Yahoo
+0341.KL,Basic Materials,Yahoo
+0342.KL,Technology,Yahoo
+0343.KL,Technology,Yahoo
+0345.KL,Industrials,Yahoo
+0346.KL,Basic Materials,Yahoo
+0347.KL,Industrials,Yahoo
+0348.KL,Industrials,Yahoo
+0349.KL,Basic Materials,Yahoo
+0350.KL,Consumer Cyclical,Yahoo
+0351.KL,Industrials,Yahoo
+0352.KL,Basic Materials,Yahoo
+0353.KL,Industrials,Yahoo
+0356.KL,Consumer Defensive,Yahoo
+0357.KL,Consumer Cyclical,Yahoo
+0358.KL,Technology,Yahoo
+0359.KL,Industrials,Yahoo
+0360.KL,Industrials,Yahoo
+0361.KL,Industrials,Yahoo
+0362.KL,Industrials,Yahoo
+0363.KL,Healthcare,Yahoo
+0365.KL,Consumer Defensive,Yahoo
+0366.KL,Industrials,Yahoo
+0367.KL,Industrials,Yahoo
+0368.KL,Industrials,Yahoo
+0369.KL,Utilities,Yahoo
+0370.KL,Industrials,Yahoo
+0371.KL,Consumer Defensive,Yahoo
+0372.KL,Industrials,Yahoo
+0373.KL,Technology,Yahoo
+0375.KL,Industrials,Yahoo
+0376.KL,Technology,Yahoo
+0378.KL,Consumer Defensive,Yahoo
+0379.KL,Basic Materials,Yahoo
+0380.KL,Consumer Cyclical,Yahoo
+0381.KL,Basic Materials,Yahoo
+0382.KL,Communication Services,Yahoo
+0383.KL,Energy,Yahoo
+0385.KL,Basic Materials,Yahoo
+0386.KL,Communication Services,Yahoo
+0387.KL,Consumer Defensive,Yahoo
+0388.KL,Consumer Cyclical,Yahoo
+0389.KL,Industrials,Yahoo
+0390.KL,Industrials,Yahoo
+0391.KL,Industrials,Yahoo
+0392.KL,Industrials,Yahoo
+0393.KL,Consumer Cyclical,Yahoo
+0395.KL,Technology,Yahoo
+0396.KL,Industrials,Yahoo
+0397.KL,Industrials,Yahoo
+0398.KL,Consumer Cyclical,Yahoo
+0399.KL,Industrials,Yahoo
+0450.KL,Industrials,Yahoo
+0451.KL,Industrials,Yahoo
+0452.KL,Real Estate,Yahoo
+0453.KL,Industrials,Yahoo
+0455.KL,Consumer Cyclical,Yahoo
+0456.KL,Technology,Yahoo
+0457.KL,Technology,Yahoo
+0458.KL,Energy,Yahoo
+0459.KL,Industrials,Yahoo
+0460.KL,Consumer Defensive,Yahoo
+0461.KL,Consumer Defensive,Yahoo
+0462.KL,Industrials,Yahoo
+0463.KL,Basic Materials,Yahoo
+0465.KL,Consumer Cyclical,Yahoo
+0466.KL,Technology,Yahoo
+0467.KL,Consumer Defensive,Yahoo
+0468.KL,Energy,Yahoo
+0469.KL,Industrials,Yahoo
+0470.KL,Consumer Defensive,Yahoo
+0471.KL,Industrials,Yahoo
+0472.KL,Industrials,Yahoo
+0473.KL,Industrials,Yahoo
+0475.KL,Basic Materials,Yahoo
+0476.KL,Consumer Cyclical,Yahoo
+0477.KL,Technology,Yahoo
+0478.KL,Consumer Defensive,Yahoo
+0479.KL,Technology,Yahoo
+0480.KL,Industrials,Yahoo
+0481.KL,Real Estate,Yahoo
+0482.KL,Technology,Yahoo
+0483.KL,Technology,Yahoo
+0485.KL,Consumer Cyclical,Yahoo
+0486.KL,Technology,Yahoo
+0487.KL,Industrials,Yahoo
+0488.KL,Consumer Cyclical,Yahoo
+0489.KL,Industrials,Yahoo
+1015.KL,Financial Services,Yahoo
+1023.KL,Financial Services,Yahoo
+1058.KL,Financial Services,Yahoo
+1066.KL,Financial Services,Yahoo
+1082.KL,Financial Services,Yahoo
+1147.KL,Real Estate,Yahoo
+1155.KL,Financial Services,Yahoo
+1163.KL,Financial Services,Yahoo
+1163PA.KL,Financial Services,Yahoo
+1171.KL,Financial Services,Yahoo
+1198.KL,Financial Services,Yahoo
+1287.KL,Real Estate,Yahoo
+1295.KL,Financial Services,Yahoo
+1481.KL,Consumer Cyclical,Yahoo
+1538.KL,Real Estate,Yahoo
+1562.KL,Industrials,Yahoo
+1589.KL,Real Estate,Yahoo
+1619.KL,Consumer Cyclical,Yahoo
+1643.KL,Consumer Cyclical,Yahoo
+1651.KL,Industrials,Yahoo
+1694.KL,Real Estate,Yahoo
+1724.KL,Real Estate,Yahoo
+1818.KL,Financial Services,Yahoo
+1899.KL,Industrials,Yahoo
+1929.KL,Consumer Defensive,Yahoo
+1961.KL,Consumer Defensive,Yahoo
+1996.KL,Consumer Defensive,Yahoo
+2038.KL,Consumer Defensive,Yahoo
+2054.KL,Consumer Defensive,Yahoo
+2062.KL,Industrials,Yahoo
+2089.KL,Consumer Defensive,Yahoo
+2097.KL,Consumer Cyclical,Yahoo
+2127.KL,Basic Materials,Yahoo
+2135.KL,Consumer Defensive,Yahoo
+2143.KL,Consumer Cyclical,Yahoo
+2224.KL,Real Estate,Yahoo
+2259.KL,Real Estate,Yahoo
+2291.KL,Consumer Defensive,Yahoo
+2429.KL,Real Estate,Yahoo
+2445.KL,Industrials,Yahoo
+2453.KL,Consumer Defensive,Yahoo
+2488.KL,Financial Services,Yahoo
+2542.KL,Consumer Defensive,Yahoo
+2569.KL,Consumer Defensive,Yahoo
+2593.KL,Consumer Defensive,Yahoo
+2607.KL,Consumer Cyclical,Yahoo
+2658.KL,Consumer Defensive,Yahoo
+2674.KL,Basic Materials,Yahoo
+2682.KL,Real Estate,Yahoo
+2739.KL,Consumer Cyclical,Yahoo
+2755.KL,Consumer Defensive,Yahoo
+2828.KL,Consumer Defensive,Yahoo
+2836.KL,Consumer Defensive,Yahoo
+2852.KL,Basic Materials,Yahoo
+3018.KL,Consumer Cyclical,Yahoo
+3026.KL,Consumer Defensive,Yahoo
+3034.KL,Industrials,Yahoo
+3042.KL,Energy,Yahoo
+3069.KL,Utilities,Yahoo
+3107.KL,Consumer Defensive,Yahoo
+3158.KL,Real Estate,Yahoo
+3174.KL,Real Estate,Yahoo
+3182.KL,Consumer Cyclical,Yahoo
+3204.KL,Industrials,Yahoo
+3239.KL,Industrials,Yahoo
+3247.KL,Technology,Yahoo
+3255.KL,Consumer Defensive,Yahoo
+3298.KL,Basic Materials,Yahoo
+3301.KL,Consumer Cyclical,Yahoo
+3336.KL,Industrials,Yahoo
+3379.KL,Financial Services,Yahoo
+3395.KL,Industrials,Yahoo
+3417.KL,Real Estate,Yahoo
+3441.KL,Basic Materials,Yahoo
+3476.KL,Consumer Defensive,Yahoo
+3514.KL,Technology,Yahoo
+3557.KL,Real Estate,Yahoo
+3565.KL,Industrials,Yahoo
+3573.KL,Consumer Cyclical,Yahoo
+3611.KL,Real Estate,Yahoo
+3662.KL,Consumer Defensive,Yahoo
+3689.KL,Consumer Defensive,Yahoo
+3719.KL,Consumer Cyclical,Yahoo
+3743.KL,Real Estate,Yahoo
+3778.KL,Basic Materials,Yahoo
+3794.KL,Basic Materials,Yahoo
+3816.KL,Industrials,Yahoo
+3859.KL,Consumer Cyclical,Yahoo
+3867.KL,Technology,Yahoo
+3883.KL,Basic Materials,Yahoo
+3891.KL,Consumer Cyclical,Yahoo
+3905.KL,Industrials,Yahoo
+3913.KL,Real Estate,Yahoo
+3948.KL,Consumer Defensive,Yahoo
+4006.KL,Consumer Cyclical,Yahoo
+4022.KL,Real Estate,Yahoo
+4057.KL,Real Estate,Yahoo
+4065.KL,Consumer Defensive,Yahoo
+4081.KL,Consumer Defensive,Yahoo
+4162.KL,Consumer Defensive,Yahoo
+4197.KL,Consumer Cyclical,Yahoo
+4219.KL,Industrials,Yahoo
+4235.KL,Basic Materials,Yahoo
+4243.KL,Industrials,Yahoo
+4251.KL,Real Estate,Yahoo
+4286.KL,Real Estate,Yahoo
+4316.KL,Consumer Defensive,Yahoo
+4324.KL,Energy,Yahoo
+4359.KL,Technology,Yahoo
+4375.KL,Industrials,Yahoo
+4383.KL,Consumer Defensive,Yahoo
+4405.KL,Consumer Cyclical,Yahoo
+4456.KL,Technology,Yahoo
+4464.KL,Real Estate,Yahoo
+4502.KL,Communication Services,Yahoo
+4596.KL,Industrials,Yahoo
+4634.KL,Industrials,Yahoo
+4677.KL,Utilities,Yahoo
+4707.KL,Consumer Defensive,Yahoo
+4715.KL,Consumer Cyclical,Yahoo
+4723.KL,Industrials,Yahoo
+4731.KL,Consumer Cyclical,Yahoo
+4758.KL,Basic Materials,Yahoo
+4847.KL,Industrials,Yahoo
+4863.KL,Communication Services,Yahoo
+4995.KL,Consumer Cyclical,Yahoo
+5000.KL,Basic Materials,Yahoo
+5001.KL,Basic Materials,Yahoo
+5005.KL,Technology,Yahoo
+5006.KL,Industrials,Yahoo
+5007.KL,Industrials,Yahoo
+5009.KL,Basic Materials,Yahoo
+5010.KL,Industrials,Yahoo
+5011.KL,Technology,Yahoo
+5012.KL,Consumer Defensive,Yahoo
+5015.KL,Consumer Cyclical,Yahoo
+5016.KL,Industrials,Yahoo
+5020.KL,Real Estate,Yahoo
+5021.KL,Basic Materials,Yahoo
+5022.KL,Basic Materials,Yahoo
+5024.KL,Consumer Defensive,Yahoo
+5025.KL,Basic Materials,Yahoo
+5026.KL,Consumer Defensive,Yahoo
+5027.KL,Consumer Defensive,Yahoo
+5028.KL,Technology,Yahoo
+5029.KL,Consumer Defensive,Yahoo
+5031.KL,Communication Services,Yahoo
+5032.KL,Industrials,Yahoo
+5036.KL,Technology,Yahoo
+5037.KL,Technology,Yahoo
+5038.KL,Real Estate,Yahoo
+5041.KL,Utilities,Yahoo
+5042.KL,Industrials,Yahoo
+5048.KL,Basic Materials,Yahoo
+5049.KL,Real Estate,Yahoo
+5053.KL,Real Estate,Yahoo
+5054.KL,Industrials,Yahoo
+5056.KL,Industrials,Yahoo
+5062.KL,Real Estate,Yahoo
+5065.KL,Consumer Cyclical,Yahoo
+5066.KL,Consumer Defensive,Yahoo
+5068.KL,Industrials,Yahoo
+5069.KL,Consumer Defensive,Yahoo
+5070.KL,Industrials,Yahoo
+5071.KL,Energy,Yahoo
+5072.KL,Basic Materials,Yahoo
+5073.KL,Industrials,Yahoo
+5075.KL,Real Estate,Yahoo
+5077.KL,Industrials,Yahoo
+5078.KL,Energy,Yahoo
+5079.KL,Healthcare,Yahoo
+5080.KL,Consumer Cyclical,Yahoo
+5081.KL,Consumer Defensive,Yahoo
+5084.KL,Real Estate,Yahoo
+5085.KL,Industrials,Yahoo
+5087.KL,Basic Materials,Yahoo
+5088.KL,Financial Services,Yahoo
+5090.KL,Communication Services,Yahoo
+5094.KL,Basic Materials,Yahoo
+5095.KL,Basic Materials,Yahoo
+5098.KL,Basic Materials,Yahoo
+5099.KL,Industrials,Yahoo
+5100.KL,Consumer Cyclical,Yahoo
+5101.KL,Consumer Cyclical,Yahoo
+5102.KL,Consumer Defensive,Yahoo
+5104.KL,Industrials,Yahoo
+5105.KL,Consumer Defensive,Yahoo
+5106.KL,Real Estate,Yahoo
+5107.KL,Industrials,Yahoo
+5108.KL,Financial Services,Yahoo
+5109.KL,Real Estate,Yahoo
+5110.KL,Real Estate,Yahoo
+5111.KL,Real Estate,Yahoo
+5112.KL,Consumer Defensive,Yahoo
+5113.KL,Consumer Defensive,Yahoo
+5115.KL,Energy,Yahoo
+5116.KL,Real Estate,Yahoo
+5120.KL,Real Estate,Yahoo
+5121.KL,Real Estate,Yahoo
+5123.KL,Real Estate,Yahoo
+5125.KL,Basic Materials,Yahoo
+5126.KL,Consumer Defensive,Yahoo
+5127.KL,Real Estate,Yahoo
+5129.KL,Industrials,Yahoo
+5130.KL,Real Estate,Yahoo
+5131.KL,Consumer Cyclical,Yahoo
+5132.KL,Energy,Yahoo
+5133.KL,Energy,Yahoo
+5134.KL,Industrials,Yahoo
+5135.KL,Consumer Defensive,Yahoo
+5136.KL,Basic Materials,Yahoo
+5138.KL,Consumer Defensive,Yahoo
+5139.KL,Financial Services,Yahoo
+5140.KL,Industrials,Yahoo
+5141.KL,Energy,Yahoo
+5142.KL,Energy,Yahoo
+5143.KL,Basic Materials,Yahoo
+5145.KL,Industrials,Yahoo
+5147.KL,Basic Materials,Yahoo
+5148.KL,Real Estate,Yahoo
+5149.KL,Industrials,Yahoo
+5151.KL,Basic Materials,Yahoo
+5152.KL,Industrials,Yahoo
+5156.KL,Consumer Cyclical,Yahoo
+5157.KL,Consumer Defensive,Yahoo
+5159.KL,Consumer Cyclical,Yahoo
+5160.KL,Consumer Cyclical,Yahoo
+5161.KL,Technology,Yahoo
+5162.KL,Technology,Yahoo
+5165.KL,Basic Materials,Yahoo
+5166.KL,Consumer Defensive,Yahoo
+5168.KL,Basic Materials,Yahoo
+5169.KL,Industrials,Yahoo
+5171.KL,Industrials,Yahoo
+5172.KL,Consumer Cyclical,Yahoo
+5173.KL,Industrials,Yahoo
+5176.KL,Real Estate,Yahoo
+5178.KL,Industrials,Yahoo
+5180.KL,Real Estate,Yahoo
+5182.KL,Real Estate,Yahoo
+5183.KL,Basic Materials,Yahoo
+5184.KL,Utilities,Yahoo
+5185.KL,Financial Services,Yahoo
+5186.KL,Energy,Yahoo
+5188.KL,Consumer Defensive,Yahoo
+5190.KL,Industrials,Yahoo
+5191.KL,Real Estate,Yahoo
+5192.KL,Basic Materials,Yahoo
+5195.KL,Technology,Yahoo
+5196.KL,Consumer Cyclical,Yahoo
+5197.KL,Basic Materials,Yahoo
+5198.KL,Consumer Cyclical,Yahoo
+5199.KL,Energy,Yahoo
+5200.KL,Real Estate,Yahoo
+5202.KL,Consumer Defensive,Yahoo
+5204.KL,Consumer Defensive,Yahoo
+5205.KL,Industrials,Yahoo
+5207.KL,Real Estate,Yahoo
+5208.KL,Industrials,Yahoo
+5209.KL,Utilities,Yahoo
+5210.KL,Energy,Yahoo
+5211.KL,Industrials,Yahoo
+5212.KL,Real Estate,Yahoo
+5216.KL,Technology,Yahoo
+5218.KL,Energy,Yahoo
+5219.KL,Industrials,Yahoo
+5220.KL,Consumer Cyclical,Yahoo
+5223.KL,Consumer Defensive,Yahoo
+5225.KL,Healthcare,Yahoo
+5226.KL,Industrials,Yahoo
+5227.KL,Real Estate,Yahoo
+5228.KL,Financial Services,Yahoo
+5230.KL,Financial Services,Yahoo
+5231.KL,Industrials,Yahoo
+5232.KL,Basic Materials,Yahoo
+5235SS.KL,Real Estate,Yahoo
+5236.KL,Real Estate,Yahoo
+5238.KL,Industrials,Yahoo
+5239.KL,Real Estate,Yahoo
+5242.KL,Consumer Cyclical,Yahoo
+5243.KL,Energy,Yahoo
+5246.KL,Industrials,Yahoo
+5247.KL,Consumer Defensive,Yahoo
+5248.KL,Consumer Cyclical,Yahoo
+5249.KL,Real Estate,Yahoo
+5250.KL,Consumer Defensive,Yahoo
+5252.KL,Communication Services,Yahoo
+5253.KL,Industrials,Yahoo
+5255.KL,Energy,Yahoo
+5257.KL,Energy,Yahoo
+5258.KL,Financial Services,Yahoo
+5259.KL,Industrials,Yahoo
+5260.KL,Consumer Cyclical,Yahoo
+5263.KL,Industrials,Yahoo
+5264.KL,Utilities,Yahoo
+5265.KL,Consumer Cyclical,Yahoo
+5267.KL,Industrials,Yahoo
+5269.KL,Real Estate,Yahoo
+5271.KL,Consumer Cyclical,Yahoo
+5272.KL,Utilities,Yahoo
+5273.KL,Basic Materials,Yahoo
+5274.KL,Financial Services,Yahoo
+5275.KL,Consumer Cyclical,Yahoo
+5276.KL,Industrials,Yahoo
+5277.KL,Technology,Yahoo
+5278.KL,Healthcare,Yahoo
+5280.KL,Real Estate,Yahoo
+5281.KL,Industrials,Yahoo
+5283.KL,Real Estate,Yahoo
+5284.KL,Basic Materials,Yahoo
+5285.KL,Consumer Defensive,Yahoo
+5286.KL,Technology,Yahoo
+5288.KL,Real Estate,Yahoo
+5289.KL,Basic Materials,Yahoo
+5291.KL,Industrials,Yahoo
+5292.KL,Industrials,Yahoo
+5293.KL,Industrials,Yahoo
+5295.KL,Consumer Cyclical,Yahoo
+5296.KL,Consumer Cyclical,Yahoo
+5297.KL,Industrials,Yahoo
+5298.KL,Basic Materials,Yahoo
+5299.KL,Real Estate,Yahoo
+5300.KL,Consumer Defensive,Yahoo
+5301.KL,Financial Services,Yahoo
+5302.KL,Technology,Yahoo
+5303.KL,Industrials,Yahoo
+5305.KL,Consumer Cyclical,Yahoo
+5306.KL,Consumer Defensive,Yahoo
+5307.KL,Real Estate,Yahoo
+5308.KL,Basic Materials,Yahoo
+5309.KL,Industrials,Yahoo
+5310.KL,Real Estate,Yahoo
+5311.KL,Technology,Yahoo
+5313.KL,Real Estate,Yahoo
+5315.KL,Real Estate,Yahoo
+5316.KL,Consumer Cyclical,Yahoo
+5317.KL,Technology,Yahoo
+5318.KL,Consumer Defensive,Yahoo
+5319.KL,Consumer Defensive,Yahoo
+5320.KL,Industrials,Yahoo
+5321.KL,Energy,Yahoo
+5322.KL,Consumer Cyclical,Yahoo
+5323.KL,Consumer Defensive,Yahoo
+5325.KL,Consumer Cyclical,Yahoo
+5326.KL,Consumer Cyclical,Yahoo
+5327.KL,Industrials,Yahoo
+5328.KL,Consumer Defensive,Yahoo
+5329.KL,Industrials,Yahoo
+5330.KL,Basic Materials,Yahoo
+5331.KL,Basic Materials,Yahoo
+5332.KL,Communication Services,Yahoo
+5335.KL,Industrials,Yahoo
+5336.KL,Consumer Cyclical,Yahoo
+5337.KL,Consumer Cyclical,Yahoo
+5338.KL,Real Estate,Yahoo
+5340.KL,Technology,Yahoo
+5341.KL,Healthcare,Yahoo
+5343.KL,Utilities,Yahoo
+5345.KL,Industrials,Yahoo
+5346.KL,Consumer Defensive,Yahoo
+5347.KL,Utilities,Yahoo
+5348.KL,Energy,Yahoo
+5351.KL,Consumer Cyclical,Yahoo
+5352.KL,Industrials,Yahoo
+5356.KL,Technology,Yahoo
+5357.KL,Technology,Yahoo
+5358.KL,Healthcare,Yahoo
+5359.KL,Real Estate,Yahoo
+5360.KL,Consumer Cyclical,Yahoo
+5371.KL,Basic Materials,Yahoo
+5398.KL,Industrials,Yahoo
+5401.KL,Real Estate,Yahoo
+5517.KL,Consumer Cyclical,Yahoo
+5533.KL,Consumer Defensive,Yahoo
+5555.KL,Healthcare,Yahoo
+5568.KL,Industrials,Yahoo
+5576.KL,Basic Materials,Yahoo
+5606.KL,Real Estate,Yahoo
+5614.KL,Utilities,Yahoo
+5649.KL,Basic Materials,Yahoo
+5657.KL,Consumer Cyclical,Yahoo
+5665.KL,Basic Materials,Yahoo
+5673.KL,Industrials,Yahoo
+5681.KL,Energy,Yahoo
+5703.KL,Industrials,Yahoo
+5738.KL,Consumer Cyclical,Yahoo
+5789.KL,Real Estate,Yahoo
+5797.KL,Basic Materials,Yahoo
+5819.KL,Financial Services,Yahoo
+5827.KL,Real Estate,Yahoo
+5843.KL,Industrials,Yahoo
+5878.KL,Healthcare,Yahoo
+5908.KL,Industrials,Yahoo
+5916.KL,Basic Materials,Yahoo
+5932.KL,Industrials,Yahoo
+5983.KL,Consumer Cyclical,Yahoo
+6009.KL,Financial Services,Yahoo
+6012.KL,Communication Services,Yahoo
+6017.KL,Real Estate,Yahoo
+6033.KL,Energy,Yahoo
+6041.KL,Real Estate,Yahoo
+6068.KL,Consumer Cyclical,Yahoo
+6076.KL,Real Estate,Yahoo
+6084.KL,Communication Services,Yahoo
+6139.KL,Financial Services,Yahoo
+6149.KL,Industrials,Yahoo
+6173.KL,Industrials,Yahoo
+6181.KL,Real Estate,Yahoo
+6203.KL,Consumer Defensive,Yahoo
+6211.KL,Basic Materials,Yahoo
+6254.KL,Industrials,Yahoo
+6262.KL,Consumer Defensive,Yahoo
+6297.KL,Consumer Cyclical,Yahoo
+6351.KL,Consumer Cyclical,Yahoo
+6378.KL,Basic Materials,Yahoo
+6399.KL,Communication Services,Yahoo
+6432.KL,Consumer Defensive,Yahoo
+6459.KL,Financial Services,Yahoo
+6483.KL,Financial Services,Yahoo
+6491.KL,Industrials,Yahoo
+6521.KL,Industrials,Yahoo
+6556.KL,Basic Materials,Yahoo
+6599.KL,Consumer Cyclical,Yahoo
+6602.KL,Real Estate,Yahoo
+6633.KL,Consumer Defensive,Yahoo
+6637.KL,Technology,Yahoo
+6718.KL,Real Estate,Yahoo
+6742.KL,Utilities,Yahoo
+6769.KL,Real Estate,Yahoo
+6807.KL,Industrials,Yahoo
+6815.KL,Real Estate,Yahoo
+6874.KL,Utilities,Yahoo
+6888.KL,Communication Services,Yahoo
+6904.KL,Basic Materials,Yahoo
+6912.KL,Real Estate,Yahoo
+6939.KL,Consumer Cyclical,Yahoo
+6947.KL,Communication Services,Yahoo
+6963.KL,Technology,Yahoo
+6971.KL,Industrials,Yahoo
+6998.KL,Industrials,Yahoo
+7003.KL,Real Estate,Yahoo
+7004.KL,Consumer Cyclical,Yahoo
+7005.KL,Basic Materials,Yahoo
+7006.KL,Consumer Cyclical,Yahoo
+7010.KL,Industrials,Yahoo
+7013.KL,Industrials,Yahoo
+7014.KL,Basic Materials,Yahoo
+7016.KL,Industrials,Yahoo
+7020.KL,Basic Materials,Yahoo
+7022.KL,Technology,Yahoo
+7025.KL,Basic Materials,Yahoo
+7028.KL,Industrials,Yahoo
+7031.KL,Technology,Yahoo
+7033.KL,Industrials,Yahoo
+7034.KL,Consumer Cyclical,Yahoo
+7035.KL,Consumer Defensive,Yahoo
+7036.KL,Industrials,Yahoo
+7043.KL,Basic Materials,Yahoo
+7047.KL,Industrials,Yahoo
+7048.KL,Consumer Defensive,Yahoo
+7050.KL,Industrials,Yahoo
+7052.KL,Consumer Cyclical,Yahoo
+7053.KL,Industrials,Yahoo
+7054.KL,Consumer Defensive,Yahoo
+7055.KL,Industrials,Yahoo
+7060.KL,Consumer Cyclical,Yahoo
+7062.KL,Consumer Cyclical,Yahoo
+7066.KL,Real Estate,Yahoo
+7070.KL,Industrials,Yahoo
+7071.KL,Real Estate,Yahoo
+7076.KL,Industrials,Yahoo
+7077.KL,Real Estate,Yahoo
+7078.KL,Industrials,Yahoo
+7079.KL,Real Estate,Yahoo
+7080.KL,Consumer Cyclical,Yahoo
+7081.KL,Healthcare,Yahoo
+7082.KL,Financial Services,Yahoo
+7083.KL,Basic Materials,Yahoo
+7084.KL,Consumer Defensive,Yahoo
+7085.KL,Consumer Defensive,Yahoo
+7086.KL,Industrials,Yahoo
+7087.KL,Consumer Cyclical,Yahoo
+7088.KL,Consumer Cyclical,Yahoo
+7089.KL,Consumer Cyclical,Yahoo
+7091.KL,Industrials,Yahoo
+7095.KL,Technology,Yahoo
+7096.KL,Consumer Cyclical,Yahoo
+7097.KL,Industrials,Yahoo
+7099.KL,Industrials,Yahoo
+7100.KL,Technology,Yahoo
+7103.KL,Consumer Defensive,Yahoo
+7105.KL,Real Estate,Yahoo
+7106.KL,Healthcare,Yahoo
+7107.KL,Consumer Defensive,Yahoo
+7108.KL,Energy,Yahoo
+7113.KL,Healthcare,Yahoo
+7114.KL,Consumer Cyclical,Yahoo
+7115.KL,Industrials,Yahoo
+7117.KL,Industrials,Yahoo
+7120.KL,Real Estate,Yahoo
+7121.KL,Consumer Defensive,Yahoo
+7123.KL,Basic Materials,Yahoo
+7128.KL,Consumer Defensive,Yahoo
+7129.KL,Industrials,Yahoo
+7131.KL,Consumer Cyclical,Yahoo
+7132.KL,Consumer Cyclical,Yahoo
+7133.KL,Industrials,Yahoo
+7134.KL,Consumer Defensive,Yahoo
+7137.KL,Industrials,Yahoo
+7139.KL,Industrials,Yahoo
+7140.KL,Basic Materials,Yahoo
+7145.KL,Industrials,Yahoo
+7146.KL,Technology,Yahoo
+7148.KL,Healthcare,Yahoo
+7149.KL,Consumer Defensive,Yahoo
+7152.KL,Consumer Cyclical,Yahoo
+7153.KL,Healthcare,Yahoo
+7154.KL,Consumer Cyclical,Yahoo
+7155.KL,Basic Materials,Yahoo
+7157.KL,Consumer Cyclical,Yahoo
+7160.KL,Industrials,Yahoo
+7161.KL,Industrials,Yahoo
+7162.KL,Basic Materials,Yahoo
+7163.KL,Industrials,Yahoo
+7165.KL,Industrials,Yahoo
+7167.KL,Consumer Defensive,Yahoo
+7168.KL,Consumer Cyclical,Yahoo
+7170.KL,Industrials,Yahoo
+7172.KL,Industrials,Yahoo
+7173.KL,Basic Materials,Yahoo
+7174.KL,Consumer Defensive,Yahoo
+7176.KL,Consumer Defensive,Yahoo
+7178.KL,Healthcare,Yahoo
+7179.KL,Consumer Cyclical,Yahoo
+7180.KL,Basic Materials,Yahoo
+7181.KL,Technology,Yahoo
+7184.KL,Technology,Yahoo
+7187.KL,Consumer Cyclical,Yahoo
+7188.KL,Basic Materials,Yahoo
+7191.KL,Healthcare,Yahoo
+7192.KL,Basic Materials,Yahoo
+7195.KL,Real Estate,Yahoo
+7197.KL,Industrials,Yahoo
+7198.KL,Industrials,Yahoo
+7199.KL,Industrials,Yahoo
+7200.KL,Consumer Cyclical,Yahoo
+7201.KL,Industrials,Yahoo
+7202.KL,Basic Materials,Yahoo
+7203.KL,Basic Materials,Yahoo
+7204.KL,Technology,Yahoo
+7207.KL,Industrials,Yahoo
+7208.KL,Consumer Cyclical,Yahoo
+7209.KL,Consumer Cyclical,Yahoo
+7210.KL,Industrials,Yahoo
+7211.KL,Consumer Cyclical,Yahoo
+7212.KL,Industrials,Yahoo
+7215.KL,Consumer Cyclical,Yahoo
+7216.KL,Consumer Defensive,Yahoo
+7218.KL,Industrials,Yahoo
+7219.KL,Basic Materials,Yahoo
+7221.KL,Industrials,Yahoo
+7222.KL,Basic Materials,Yahoo
+7223.KL,Basic Materials,Yahoo
+7225.KL,Industrials,Yahoo
+7228.KL,Energy,Yahoo
+7229.KL,Industrials,Yahoo
+7230.KL,Consumer Cyclical,Yahoo
+7231.KL,Industrials,Yahoo
+7232.KL,Industrials,Yahoo
+7233.KL,Industrials,Yahoo
+7234.KL,Consumer Cyclical,Yahoo
+7235.KL,Industrials,Yahoo
+7237.KL,Consumer Defensive,Yahoo
+7239.KL,Consumer Cyclical,Yahoo
+7240.KL,Industrials,Yahoo
+7241.KL,Industrials,Yahoo
+7243.KL,Consumer Cyclical,Yahoo
+7245.KL,Industrials,Yahoo
+7245PA.KL,Industrials,Yahoo
+7246.KL,Consumer Cyclical,Yahoo
+7247.KL,Financial Services,Yahoo
+7248.KL,Consumer Cyclical,Yahoo
+7249.KL,Real Estate,Yahoo
+7250.KL,Energy,Yahoo
+7252.KL,Consumer Defensive,Yahoo
+7277.KL,Energy,Yahoo
+7285.KL,Consumer Cyclical,Yahoo
+7293.KL,Energy,Yahoo
+7315.KL,Industrials,Yahoo
+7323.KL,Industrials,Yahoo
+7374.KL,Industrials,Yahoo
+7382.KL,Real Estate,Yahoo
+7439.KL,Consumer Defensive,Yahoo
+7471.KL,Industrials,Yahoo
+7501.KL,Consumer Defensive,Yahoo
+7528.KL,Industrials,Yahoo
+7544.KL,Industrials,Yahoo
+7579.KL,Industrials,Yahoo
+7595.KL,Industrials,Yahoo
+7609.KL,Industrials,Yahoo
+7668.KL,Healthcare,Yahoo
+7692.KL,Industrials,Yahoo
+7757.KL,Industrials,Yahoo
+7765.KL,Industrials,Yahoo
+7773.KL,Consumer Cyclical,Yahoo
+7803.KL,Basic Materials,Yahoo
+7811.KL,Consumer Cyclical,Yahoo
+7854.KL,Basic Materials,Yahoo
+7889.KL,Real Estate,Yahoo
+7935.KL,Consumer Cyclical,Yahoo
+7943.KL,Industrials,Yahoo
+7986.KL,Industrials,Yahoo
+8044.KL,Industrials,Yahoo
+8052.KL,Basic Materials,Yahoo
+8079.KL,Consumer Cyclical,Yahoo
+8117.KL,Basic Materials,Yahoo
+8141.KL,Real Estate,Yahoo
+8176.KL,Technology,Yahoo
+8192.KL,Industrials,Yahoo
+8206.KL,Real Estate,Yahoo
+8273.KL,Consumer Cyclical,Yahoo
+8303.KL,Consumer Defensive,Yahoo
+8311.KL,Industrials,Yahoo
+8338.KL,Technology,Yahoo
+8346.KL,Industrials,Yahoo
+8362.KL,Consumer Cyclical,Yahoo
+8397.KL,Industrials,Yahoo
+8419.KL,Industrials,Yahoo
+8435.KL,Basic Materials,Yahoo
+8486.KL,Basic Materials,Yahoo
+8494.KL,Real Estate,Yahoo
+8524.KL,Industrials,Yahoo
+8567.KL,Industrials,Yahoo
+8583.KL,Real Estate,Yahoo
+8591.KL,Industrials,Yahoo
+8605.KL,Consumer Cyclical,Yahoo
+8613.KL,Industrials,Yahoo
+8621.KL,Financial Services,Yahoo
+8648.KL,Industrials,Yahoo
+8664.KL,Real Estate,Yahoo
+8664PA.KL,Real Estate,Yahoo
+8664PC.KL,Real Estate,Yahoo
+8702.KL,Industrials,Yahoo
+8745.KL,Real Estate,Yahoo
+8869.KL,Basic Materials,Yahoo
+8877.KL,Industrials,Yahoo
+8885.KL,Consumer Cyclical,Yahoo
+8893.KL,Real Estate,Yahoo
+8907.KL,Technology,Yahoo
+8923.KL,Real Estate,Yahoo
+8966.KL,Consumer Cyclical,Yahoo
+8982.KL,Consumer Defensive,Yahoo
+9008.KL,Industrials,Yahoo
+9016.KL,Basic Materials,Yahoo
+9059.KL,Consumer Defensive,Yahoo
+9075.KL,Technology,Yahoo
+9083.KL,Basic Materials,Yahoo
+9091.KL,Consumer Cyclical,Yahoo
+9113.KL,Healthcare,Yahoo
+9121.KL,Industrials,Yahoo
+9148.KL,Consumer Cyclical,Yahoo
+9172.KL,Technology,Yahoo
+9199.KL,Basic Materials,Yahoo
+9237.KL,Basic Materials,Yahoo
+9261.KL,Industrials,Yahoo
+9288.KL,Consumer Cyclical,Yahoo
+9296.KL,Financial Services,Yahoo
+9318.KL,Industrials,Yahoo
+9326.KL,Basic Materials,Yahoo
+9334.KL,Technology,Yahoo
+9369.KL,Consumer Cyclical,Yahoo
+9377.KL,Technology,Yahoo
+9385.KL,Consumer Defensive,Yahoo
+9393.KL,Technology,Yahoo
+9407.KL,Consumer Cyclical,Yahoo
+9423.KL,Basic Materials,Yahoo
+9431.KL,Communication Services,Yahoo
+9466.KL,Industrials,Yahoo
+9571.KL,Industrials,Yahoo
+9598.KL,Industrials,Yahoo
+9601.KL,Industrials,Yahoo
+9679.KL,Industrials,Yahoo
+9717.KL,Industrials,Yahoo
+9741.KL,Industrials,Yahoo
+9776.KL,Consumer Defensive,Yahoo
+9792.KL,Consumer Defensive,Yahoo
+9822.KL,Industrials,Yahoo
+9873.KL,Basic Materials,Yahoo
+9881.KL,Basic Materials,Yahoo
+9938.KL,Consumer Cyclical,Yahoo
+9946.KL,Consumer Defensive,Yahoo
+9954.KL,Basic Materials,Yahoo
+9962.KL,Real Estate,Yahoo
+9997.KL,Consumer Cyclical,Yahoo
+A,Health Care,GICS via Wikipedia
+AA,Materials,GICS via Wikipedia
+AAL,Industrials,GICS via Wikipedia
+AAMI,Financials,GICS via Wikipedia
+AAON,Industrials,GICS via Wikipedia
+AAP,Consumer Discretionary,GICS via Wikipedia
+AAPL,Information Technology,GICS via Wikipedia
+AAT,Real Estate,GICS via Wikipedia
+ABBV,Health Care,GICS via Wikipedia
+ABCB,Financials,GICS via Wikipedia
+ABG,Consumer Discretionary,GICS via Wikipedia
+ABM,Industrials,GICS via Wikipedia
+ABNB,Consumer Discretionary,GICS via Wikipedia
+ABT,Health Care,GICS via Wikipedia
+ACAD,Health Care,GICS via Wikipedia
+ACGL,Financials,GICS via Wikipedia
+ACHC,Health Care,GICS via Wikipedia
+ACI,Consumer Staples,GICS via Wikipedia
+ACIW,Information Technology,GICS via Wikipedia
+ACLS,Information Technology,GICS via Wikipedia
+ACM,Industrials,GICS via Wikipedia
+ACMR,Information Technology,GICS via Wikipedia
+ACN,Information Technology,GICS via Wikipedia
+ACT,Financials,GICS via Wikipedia
+ADAM,Real Estate,GICS via Wikipedia
+ADBE,Information Technology,GICS via Wikipedia
+ADC,Real Estate,GICS via Wikipedia
+ADEA,Information Technology,GICS via Wikipedia
+ADI,Information Technology,GICS via Wikipedia
+ADIG,Information Technology,GICS via Wikipedia
+ADM,Consumer Staples,GICS via Wikipedia
+ADMA,Health Care,GICS via Wikipedia
+ADNT,Consumer Discretionary,GICS via Wikipedia
+ADP,Industrials,GICS via Wikipedia
+ADSK,Information Technology,GICS via Wikipedia
+ADT,Consumer Discretionary,GICS via Wikipedia
+ADUS,Health Care,GICS via Wikipedia
+AEE,Utilities,GICS via Wikipedia
+AEIS,Information Technology,GICS via Wikipedia
+AEO,Consumer Discretionary,GICS via Wikipedia
+AEP,Utilities,GICS via Wikipedia
+AESI,Energy,GICS via Wikipedia
+AFG,Financials,GICS via Wikipedia
+AFL,Financials,GICS via Wikipedia
+AGCO,Industrials,GICS via Wikipedia
+AGNC,Financials,GICS via Wikipedia
+AGNT,Real Estate,GICS via Wikipedia
+AGO,Financials,GICS via Wikipedia
+AGX,Industrials,GICS via Wikipedia
+AGYS,Information Technology,GICS via Wikipedia
+AHCO,Health Care,GICS via Wikipedia
+AHR,Real Estate,GICS via Wikipedia
+AIG,Financials,GICS via Wikipedia
+AIN,Industrials,GICS via Wikipedia
+AIR,Industrials,GICS via Wikipedia
+AIT,Industrials,GICS via Wikipedia
+AIZ,Financials,GICS via Wikipedia
+AJG,Financials,GICS via Wikipedia
+AKAM,Information Technology,GICS via Wikipedia
+AKR,Real Estate,GICS via Wikipedia
+ALB,Materials,GICS via Wikipedia
+ALG,Industrials,GICS via Wikipedia
+ALGM,Information Technology,GICS via Wikipedia
+ALGN,Health Care,GICS via Wikipedia
+ALGT,Industrials,GICS via Wikipedia
+ALHC,Health Care,GICS via Wikipedia
+ALK,Industrials,GICS via Wikipedia
+ALKS,Health Care,GICS via Wikipedia
+ALL,Financials,GICS via Wikipedia
+ALLE,Industrials,GICS via Wikipedia
+ALLY,Financials,GICS via Wikipedia
+ALRM,Financials,GICS via Wikipedia
+ALSN,Industrials,GICS via Wikipedia
+ALV,Consumer Discretionary,GICS via Wikipedia
+AM,Energy,GICS via Wikipedia
+AMAT,Information Technology,GICS via Wikipedia
+AMCR,Materials,GICS via Wikipedia
+AMD,Information Technology,GICS via Wikipedia
+AME,Industrials,GICS via Wikipedia
+AMG,Financials,GICS via Wikipedia
+AMGN,Health Care,GICS via Wikipedia
+AMH,Real Estate,GICS via Wikipedia
+AMKR,Information Technology,GICS via Wikipedia
+AMN,Health Care,GICS via Wikipedia
+AMP,Financials,GICS via Wikipedia
+AMPH,Health Care,GICS via Wikipedia
+AMR,Materials,GICS via Wikipedia
+AMRX,Health Care,GICS via Wikipedia
+AMSF,Financials,GICS via Wikipedia
+AMT,Real Estate,GICS via Wikipedia
+AMTM,Industrials,GICS via Wikipedia
+AMZN,Consumer Discretionary,GICS via Wikipedia
+AN,Consumer Discretionary,GICS via Wikipedia
+ANDE,Consumer Staples,GICS via Wikipedia
+ANET,Information Technology,GICS via Wikipedia
+ANF,Consumer Discretionary,GICS via Wikipedia
+ANIP,Health Care,GICS via Wikipedia
+AON,Financials,GICS via Wikipedia
+AORT,Health Care,GICS via Wikipedia
+AOS,Industrials,GICS via Wikipedia
+AOSL,Information Technology,GICS via Wikipedia
+APA,Energy,GICS via Wikipedia
+APAM,Financials,GICS via Wikipedia
+APD,Materials,GICS via Wikipedia
+APG,Industrials,GICS via Wikipedia
+APH,Information Technology,GICS via Wikipedia
+APLE,Real Estate,GICS via Wikipedia
+APO,Financials,GICS via Wikipedia
+APOG,Industrials,GICS via Wikipedia
+APP,Communication Services,GICS via Wikipedia
+APPF,Information Technology,GICS via Wikipedia
+APTV,Consumer Discretionary,GICS via Wikipedia
+AR,Energy,GICS via Wikipedia
+ARCB,Industrials,GICS via Wikipedia
+ARES,Financials,GICS via Wikipedia
+ARLO,Information Technology,GICS via Wikipedia
+ARMK,Consumer Discretionary,GICS via Wikipedia
+AROC,Energy,GICS via Wikipedia
+ARR,Real Estate,GICS via Wikipedia
+ARW,Information Technology,GICS via Wikipedia
+ARWR,Health Care,GICS via Wikipedia
+ASB,Financials,GICS via Wikipedia
+ASH,Materials,GICS via Wikipedia
+ASO,Consumer Discretionary,GICS via Wikipedia
+ASTE,Industrials,GICS via Wikipedia
+ASTH,Health Care,GICS via Wikipedia
+ATEN,Information Technology,GICS via Wikipedia
+ATI,Industrials,GICS via Wikipedia
+ATMU,Industrials,GICS via Wikipedia
+ATO,Utilities,GICS via Wikipedia
+ATR,Materials,GICS via Wikipedia
+AUB,Financials,GICS via Wikipedia
+AVA,Utilities,GICS via Wikipedia
+AVAV,Industrials,GICS via Wikipedia
+AVGO,Information Technology,GICS via Wikipedia
+AVNT,Materials,GICS via Wikipedia
+AVPT,Information Technology,GICS via Wikipedia
+AVT,Information Technology,GICS via Wikipedia
+AVTR,Health Care,GICS via Wikipedia
+AVY,Materials,GICS via Wikipedia
+AWI,Industrials,GICS via Wikipedia
+AWK,Utilities,GICS via Wikipedia
+AWR,Utilities,GICS via Wikipedia
+AX,Financials,GICS via Wikipedia
+AXON,Industrials,GICS via Wikipedia
+AXP,Financials,GICS via Wikipedia
+AXTA,Materials,GICS via Wikipedia
+AYI,Industrials,GICS via Wikipedia
+AZO,Consumer Discretionary,GICS via Wikipedia
+AZTA,Health Care,GICS via Wikipedia
+AZZ,Industrials,GICS via Wikipedia
+BA,Industrials,GICS via Wikipedia
+BAC,Financials,GICS via Wikipedia
+BAH,Industrials,GICS via Wikipedia
+BALL,Materials,GICS via Wikipedia
+BANC,Financials,GICS via Wikipedia
+BANF,Financials,GICS via Wikipedia
+BANR,Financials,GICS via Wikipedia
+BAX,Health Care,GICS via Wikipedia
+BBT,Financials,GICS via Wikipedia
+BBWI,Consumer Discretionary,GICS via Wikipedia
+BBY,Consumer Discretionary,GICS via Wikipedia
+BC,Consumer Discretionary,GICS via Wikipedia
+BCC,Industrials,GICS via Wikipedia
+BCO,Industrials,GICS via Wikipedia
+BCPC,Materials,GICS via Wikipedia
+BDC,Information Technology,GICS via Wikipedia
+BDX,Health Care,GICS via Wikipedia
+BE,Industrials,GICS via Wikipedia
+BEN,Financials,GICS via Wikipedia
+BF-B,Consumer Staples,GICS via Wikipedia
+BFAM,Consumer Discretionary,GICS via Wikipedia
+BFH,Financials,GICS via Wikipedia
+BFS,Real Estate,GICS via Wikipedia
+BG,Consumer Staples,GICS via Wikipedia
+BGC,Financials,GICS via Wikipedia
+BHE,Information Technology,GICS via Wikipedia
+BHF,Financials,GICS via Wikipedia
+BIIB,Health Care,GICS via Wikipedia
+BILL,Information Technology,GICS via Wikipedia
+BIO,Health Care,GICS via Wikipedia
+BJ,Consumer Staples,GICS via Wikipedia
+BJRI,Consumer Discretionary,GICS via Wikipedia
+BKE,Consumer Discretionary,GICS via Wikipedia
+BKNG,Consumer Discretionary,GICS via Wikipedia
+BKR,Energy,GICS via Wikipedia
+BKU,Financials,GICS via Wikipedia
+BL,Information Technology,GICS via Wikipedia
+BLK,Financials,GICS via Wikipedia
+BLKB,Information Technology,GICS via Wikipedia
+BMI,Information Technology,GICS via Wikipedia
+BMRN,Health Care,GICS via Wikipedia
+BMY,Health Care,GICS via Wikipedia
+BNL,Real Estate,GICS via Wikipedia
+BNY,Financials,GICS via Wikipedia
+BOH,Financials,GICS via Wikipedia
+BOOT,Consumer Discretionary,GICS via Wikipedia
+BOX,Information Technology,GICS via Wikipedia
+BR,Industrials,GICS via Wikipedia
+BRC,Industrials,GICS via Wikipedia
+BRK-B,Financials,GICS via Wikipedia
+BRKR,Health Care,GICS via Wikipedia
+BRO,Financials,GICS via Wikipedia
+BROS,Consumer Discretionary,GICS via Wikipedia
+BRX,Real Estate,GICS via Wikipedia
+BSX,Health Care,GICS via Wikipedia
+BSY,Information Technology,GICS via Wikipedia
+BTSG,Health Care,GICS via Wikipedia
+BTU,Energy,GICS via Wikipedia
+BURL,Consumer Discretionary,GICS via Wikipedia
+BWA,Consumer Discretionary,GICS via Wikipedia
+BWXT,Industrials,GICS via Wikipedia
+BX,Financials,GICS via Wikipedia
+BXMT,Financials,GICS via Wikipedia
+BXP,Real Estate,GICS via Wikipedia
+BYD,Consumer Discretionary,GICS via Wikipedia
+C,Financials,GICS via Wikipedia
+CACC,Financials,GICS via Wikipedia
+CACI,Industrials,GICS via Wikipedia
+CAG,Consumer Staples,GICS via Wikipedia
+CAH,Health Care,GICS via Wikipedia
+CAKE,Consumer Discretionary,GICS via Wikipedia
+CALM,Consumer Staples,GICS via Wikipedia
+CALX,Information Technology,GICS via Wikipedia
+CALY,Consumer Discretionary,GICS via Wikipedia
+CAR,Industrials,GICS via Wikipedia
+CARG,Communication Services,GICS via Wikipedia
+CARR,Industrials,GICS via Wikipedia
+CART,Consumer Staples,GICS via Wikipedia
+CASH,Financials,GICS via Wikipedia
+CASY,Consumer Staples,GICS via Wikipedia
+CAT,Industrials,GICS via Wikipedia
+CATY,Financials,GICS via Wikipedia
+CAVA,Consumer Discretionary,GICS via Wikipedia
+CB,Financials,GICS via Wikipedia
+CBOE,Financials,GICS via Wikipedia
+CBRE,Real Estate,GICS via Wikipedia
+CBRL,Consumer Discretionary,GICS via Wikipedia
+CBSH,Financials,GICS via Wikipedia
+CBT,Materials,GICS via Wikipedia
+CBU,Financials,GICS via Wikipedia
+CC,Materials,GICS via Wikipedia
+CCI,Real Estate,GICS via Wikipedia
+CCK,Materials,GICS via Wikipedia
+CCL,Consumer Discretionary,GICS via Wikipedia
+CCOI,Communication Services,GICS via Wikipedia
+CCS,Consumer Discretionary,GICS via Wikipedia
+CDE,Materials,GICS via Wikipedia
+CDNS,Information Technology,GICS via Wikipedia
+CDP,Real Estate,GICS via Wikipedia
+CDW,Information Technology,GICS via Wikipedia
+CE,Materials,GICS via Wikipedia
+CEG,Utilities,GICS via Wikipedia
+CELH,Consumer Staples,GICS via Wikipedia
+CENT,Consumer Staples,GICS via Wikipedia
+CENTA,Consumer Staples,GICS via Wikipedia
+CENX,Materials,GICS via Wikipedia
+CERT,Health Care,GICS via Wikipedia
+CF,Materials,GICS via Wikipedia
+CFFN,Financials,GICS via Wikipedia
+CFG,Financials,GICS via Wikipedia
+CFR,Financials,GICS via Wikipedia
+CG,Financials,GICS via Wikipedia
+CGNX,Information Technology,GICS via Wikipedia
+CHCO,Financials,GICS via Wikipedia
+CHD,Consumer Staples,GICS via Wikipedia
+CHDN,Consumer Discretionary,GICS via Wikipedia
+CHE,Health Care,GICS via Wikipedia
+CHEF,Consumer Staples,GICS via Wikipedia
+CHH,Consumer Discretionary,GICS via Wikipedia
+CHRD,Energy,GICS via Wikipedia
+CHRW,Industrials,GICS via Wikipedia
+CHTR,Communication Services,GICS via Wikipedia
+CHWY,Consumer Discretionary,GICS via Wikipedia
+CHYM,Financials,GICS via Wikipedia
+CI,Health Care,GICS via Wikipedia
+CIEN,Information Technology,GICS via Wikipedia
+CINF,Financials,GICS via Wikipedia
+CL,Consumer Staples,GICS via Wikipedia
+CLF,Materials,GICS via Wikipedia
+CLH,Industrials,GICS via Wikipedia
+CLSK,Information Technology,GICS via Wikipedia
+CLX,Consumer Staples,GICS via Wikipedia
+CMC,Materials,GICS via Wikipedia
+CMCSA,Communication Services,GICS via Wikipedia
+CME,Financials,GICS via Wikipedia
+CMG,Consumer Discretionary,GICS via Wikipedia
+CMI,Industrials,GICS via Wikipedia
+CMS,Utilities,GICS via Wikipedia
+CNC,Health Care,GICS via Wikipedia
+CNH,Industrials,GICS via Wikipedia
+CNK,Communication Services,GICS via Wikipedia
+CNM,Industrials,GICS via Wikipedia
+CNMD,Health Care,GICS via Wikipedia
+CNO,Financials,GICS via Wikipedia
+CNP,Utilities,GICS via Wikipedia
+CNR,Energy,GICS via Wikipedia
+CNS,Financials,GICS via Wikipedia
+CNX,Energy,GICS via Wikipedia
+CNXC,Industrials,GICS via Wikipedia
+CNXN,Information Technology,GICS via Wikipedia
+COCO,Consumer Staples,GICS via Wikipedia
+COF,Financials,GICS via Wikipedia
+COHR,Information Technology,GICS via Wikipedia
+COHU,Information Technology,GICS via Wikipedia
+COIN,Financials,GICS via Wikipedia
+COKE,Consumer Staples,GICS via Wikipedia
+COLB,Financials,GICS via Wikipedia
+COLL,Health Care,GICS via Wikipedia
+COLM,Consumer Discretionary,GICS via Wikipedia
+CON,Health Care,GICS via Wikipedia
+COO,Health Care,GICS via Wikipedia
+COP,Energy,GICS via Wikipedia
+COR,Health Care,GICS via Wikipedia
+CORT,Health Care,GICS via Wikipedia
+COST,Consumer Staples,GICS via Wikipedia
+COTY,Consumer Staples,GICS via Wikipedia
+CPAY,Financials,GICS via Wikipedia
+CPB,Consumer Staples,GICS via Wikipedia
+CPF,Financials,GICS via Wikipedia
+CPK,Utilities,GICS via Wikipedia
+CPRT,Industrials,GICS via Wikipedia
+CPT,Real Estate,GICS via Wikipedia
+CR,Industrials,GICS via Wikipedia
+CRBG,Financials,GICS via Wikipedia
+CRC,Energy,GICS via Wikipedia
+CRGY,Energy,GICS via Wikipedia
+CRH,Materials,GICS via Wikipedia
+CRI,Consumer Discretionary,GICS via Wikipedia
+CRK,Energy,GICS via Wikipedia
+CRL,Health Care,GICS via Wikipedia
+CRM,Information Technology,GICS via Wikipedia
+CROX,Consumer Discretionary,GICS via Wikipedia
+CRS,Industrials,GICS via Wikipedia
+CRSR,Information Technology,GICS via Wikipedia
+CRUS,Information Technology,GICS via Wikipedia
+CRVL,Health Care,GICS via Wikipedia
+CRWD,Information Technology,GICS via Wikipedia
+CSCO,Information Technology,GICS via Wikipedia
+CSGP,Real Estate,GICS via Wikipedia
+CSL,Industrials,GICS via Wikipedia
+CSR,Real Estate,GICS via Wikipedia
+CSW,Industrials,GICS via Wikipedia
+CSX,Industrials,GICS via Wikipedia
+CTAS,Industrials,GICS via Wikipedia
+CTRE,Real Estate,GICS via Wikipedia
+CTS,Information Technology,GICS via Wikipedia
+CTSH,Information Technology,GICS via Wikipedia
+CTVA,Materials,GICS via Wikipedia
+CUBE,Real Estate,GICS via Wikipedia
+CUBI,Financials,GICS via Wikipedia
+CURB,Real Estate,GICS via Wikipedia
+CUZ,Real Estate,GICS via Wikipedia
+CVBF,Financials,GICS via Wikipedia
+CVCO,Consumer Discretionary,GICS via Wikipedia
+CVI,Energy,GICS via Wikipedia
+CVLT,Information Technology,GICS via Wikipedia
+CVNA,Consumer Discretionary,GICS via Wikipedia
+CVS,Health Care,GICS via Wikipedia
+CVSA,Consumer Discretionary,GICS via Wikipedia
+CVX,Energy,GICS via Wikipedia
+CW,Industrials,GICS via Wikipedia
+CWEN,Utilities,GICS via Wikipedia
+CWK,Real Estate,GICS via Wikipedia
+CWST,Industrials,GICS via Wikipedia
+CWT,Utilities,GICS via Wikipedia
+CXM,Information Technology,GICS via Wikipedia
+CXT,Information Technology,GICS via Wikipedia
+CXW,Industrials,GICS via Wikipedia
+CYTK,Health Care,GICS via Wikipedia
+CZR,Consumer Discretionary,GICS via Wikipedia
+D,Utilities,GICS via Wikipedia
+DAL,Industrials,GICS via Wikipedia
+DAN,Consumer Discretionary,GICS via Wikipedia
+DAR,Consumer Staples,GICS via Wikipedia
+DASH,Consumer Discretionary,GICS via Wikipedia
+DAVE,Financials,GICS via Wikipedia
+DBD,Information Technology,GICS via Wikipedia
+DBX,Information Technology,GICS via Wikipedia
+DCH,Consumer Discretionary,GICS via Wikipedia
+DCI,Industrials,GICS via Wikipedia
+DCOM,Financials,GICS via Wikipedia
+DD,Industrials,GICS via Wikipedia
+DDOG,Information Technology,GICS via Wikipedia
+DE,Industrials,GICS via Wikipedia
+DEA,Real Estate,GICS via Wikipedia
+DECK,Consumer Discretionary,GICS via Wikipedia
+DEI,Real Estate,GICS via Wikipedia
+DELL,Information Technology,GICS via Wikipedia
+DFH,Consumer Discretionary,GICS via Wikipedia
+DFIN,Financials,GICS via Wikipedia
+DG,Consumer Staples,GICS via Wikipedia
+DGII,Information Technology,GICS via Wikipedia
+DGX,Health Care,GICS via Wikipedia
+DHI,Consumer Discretionary,GICS via Wikipedia
+DHR,Health Care,GICS via Wikipedia
+DINO,Energy,GICS via Wikipedia
+DIOD,Information Technology,GICS via Wikipedia
+DIS,Communication Services,GICS via Wikipedia
+DKS,Consumer Discretionary,GICS via Wikipedia
+DLB,Information Technology,GICS via Wikipedia
+DLR,Real Estate,GICS via Wikipedia
+DLTR,Consumer Staples,GICS via Wikipedia
+DLX,Industrials,GICS via Wikipedia
+DMC,Consumer Staples,GICS via Wikipedia
+DNOW,Industrials,GICS via Wikipedia
+DOC,Real Estate,GICS via Wikipedia
+DOCN,Information Technology,GICS via Wikipedia
+DOCS,Health Care,GICS via Wikipedia
+DOCU,Information Technology,GICS via Wikipedia
+DORM,Consumer Discretionary,GICS via Wikipedia
+DOV,Industrials,GICS via Wikipedia
+DOW,Materials,GICS via Wikipedia
+DPZ,Consumer Discretionary,GICS via Wikipedia
+DRH,Real Estate,GICS via Wikipedia
+DRI,Consumer Discretionary,GICS via Wikipedia
+DT,Information Technology,GICS via Wikipedia
+DTE,Utilities,GICS via Wikipedia
+DTM,Energy,GICS via Wikipedia
+DUK,Utilities,GICS via Wikipedia
+DUOL,Consumer Discretionary,GICS via Wikipedia
+DV,Communication Services,GICS via Wikipedia
+DVA,Health Care,GICS via Wikipedia
+DVN,Energy,GICS via Wikipedia
+DXC,Information Technology,GICS via Wikipedia
+DXCM,Health Care,GICS via Wikipedia
+DXPE,Industrials,GICS via Wikipedia
+DY,Industrials,GICS via Wikipedia
+EAT,Consumer Discretionary,GICS via Wikipedia
+EBAY,Consumer Discretionary,GICS via Wikipedia
+EBC,Financials,GICS via Wikipedia
+ECG,Industrials,GICS via Wikipedia
+ECHO,Communication Services,GICS via Wikipedia
+ECL,Materials,GICS via Wikipedia
+ECPG,Financials,GICS via Wikipedia
+ED,Utilities,GICS via Wikipedia
+EEFT,Financials,GICS via Wikipedia
+EFC,Financials,GICS via Wikipedia
+EFOR,Information Technology,GICS via Wikipedia
+EFX,Industrials,GICS via Wikipedia
+EG,Financials,GICS via Wikipedia
+EGBN,Financials,GICS via Wikipedia
+EGP,Real Estate,GICS via Wikipedia
+EHC,Health Care,GICS via Wikipedia
+EIG,Financials,GICS via Wikipedia
+EIX,Utilities,GICS via Wikipedia
+EL,Consumer Staples,GICS via Wikipedia
+ELAN,Health Care,GICS via Wikipedia
+ELF,Consumer Staples,GICS via Wikipedia
+ELS,Real Estate,GICS via Wikipedia
+ELV,Health Care,GICS via Wikipedia
+EME,Industrials,GICS via Wikipedia
+EMN,Materials,GICS via Wikipedia
+EMR,Industrials,GICS via Wikipedia
+ENOV,Health Care,GICS via Wikipedia
+ENPH,Information Technology,GICS via Wikipedia
+ENR,Consumer Staples,GICS via Wikipedia
+ENS,Industrials,GICS via Wikipedia
+ENSG,Health Care,GICS via Wikipedia
+ENTG,Information Technology,GICS via Wikipedia
+ENVA,Financials,GICS via Wikipedia
+EOG,Energy,GICS via Wikipedia
+EPAC,Industrials,GICS via Wikipedia
+EPAM,Information Technology,GICS via Wikipedia
+EPC,Consumer Staples,GICS via Wikipedia
+EPR,Real Estate,GICS via Wikipedia
+EPRT,Real Estate,GICS via Wikipedia
+EQH,Financials,GICS via Wikipedia
+EQIX,Real Estate,GICS via Wikipedia
+EQT,Energy,GICS via Wikipedia
+ERIE,Financials,GICS via Wikipedia
+ES,Utilities,GICS via Wikipedia
+ESAB,Industrials,GICS via Wikipedia
+ESE,Industrials,GICS via Wikipedia
+ESI,Materials,GICS via Wikipedia
+ESNT,Financials,GICS via Wikipedia
+ESS,Real Estate,GICS via Wikipedia
+ETN,Industrials,GICS via Wikipedia
+ETR,Utilities,GICS via Wikipedia
+ETSY,Consumer Discretionary,GICS via Wikipedia
+EVR,Financials,GICS via Wikipedia
+EVRG,Utilities,GICS via Wikipedia
+EVTC,Financials,GICS via Wikipedia
+EW,Health Care,GICS via Wikipedia
+EWBC,Financials,GICS via Wikipedia
+EXC,Utilities,GICS via Wikipedia
+EXE,Energy,GICS via Wikipedia
+EXEL,Health Care,GICS via Wikipedia
+EXLS,Industrials,GICS via Wikipedia
+EXP,Materials,GICS via Wikipedia
+EXPD,Industrials,GICS via Wikipedia
+EXPE,Consumer Discretionary,GICS via Wikipedia
+EXPO,Industrials,GICS via Wikipedia
+EXR,Real Estate,GICS via Wikipedia
+EXTR,Information Technology,GICS via Wikipedia
+EYE,Consumer Discretionary,GICS via Wikipedia
+EZPW,Financials,GICS via Wikipedia
+F,Consumer Discretionary,GICS via Wikipedia
+FA,Industrials,GICS via Wikipedia
+FAF,Financials,GICS via Wikipedia
+FANG,Energy,GICS via Wikipedia
+FAST,Industrials,GICS via Wikipedia
+FBIN,Industrials,GICS via Wikipedia
+FBK,Financials,GICS via Wikipedia
+FBNC,Financials,GICS via Wikipedia
+FBP,Financials,GICS via Wikipedia
+FBRT,Real Estate,GICS via Wikipedia
+FCF,Financials,GICS via Wikipedia
+FCFS,Financials,GICS via Wikipedia
+FCN,Industrials,GICS via Wikipedia
+FCPT,Real Estate,GICS via Wikipedia
+FCX,Materials,GICS via Wikipedia
+FDS,Financials,GICS via Wikipedia
+FDX,Industrials,GICS via Wikipedia
+FDXF,Industrials,GICS via Wikipedia
+FE,Utilities,GICS via Wikipedia
+FELE,Industrials,GICS via Wikipedia
+FERG,Industrials,GICS via Wikipedia
+FFBC,Financials,GICS via Wikipedia
+FFIN,Financials,GICS via Wikipedia
+FFIV,Information Technology,GICS via Wikipedia
+FG,Financials,GICS via Wikipedia
+FHB,Financials,GICS via Wikipedia
+FHI,Financials,GICS via Wikipedia
+FHN,Financials,GICS via Wikipedia
+FIBK,Financials,GICS via Wikipedia
+FICO,Information Technology,GICS via Wikipedia
+FIS,Financials,GICS via Wikipedia
+FISV,Financials,GICS via Wikipedia
+FITB,Financials,GICS via Wikipedia
+FIVE,Consumer Discretionary,GICS via Wikipedia
+FIVN,Information Technology,GICS via Wikipedia
+FIX,Industrials,GICS via Wikipedia
+FIZZ,Consumer Staples,GICS via Wikipedia
+FLEX,Information Technology,GICS via Wikipedia
+FLG,Financials,GICS via Wikipedia
+FLO,Consumer Staples,GICS via Wikipedia
+FLR,Industrials,GICS via Wikipedia
+FLS,Industrials,GICS via Wikipedia
+FMC,Materials,GICS via Wikipedia
+FN,Information Technology,GICS via Wikipedia
+FNB,Financials,GICS via Wikipedia
+FND,Consumer Discretionary,GICS via Wikipedia
+FNF,Financials,GICS via Wikipedia
+FORM,Information Technology,GICS via Wikipedia
+FOUR,Financials,GICS via Wikipedia
+FOX,Communication Services,GICS via Wikipedia
+FOXA,Communication Services,GICS via Wikipedia
+FOXF,Consumer Discretionary,GICS via Wikipedia
+FR,Real Estate,GICS via Wikipedia
+FRPT,Consumer Staples,GICS via Wikipedia
+FRSH,Information Technology,GICS via Wikipedia
+FRT,Real Estate,GICS via Wikipedia
+FSLR,Information Technology,GICS via Wikipedia
+FSS,Industrials,GICS via Wikipedia
+FTDR,Consumer Discretionary,GICS via Wikipedia
+FTI,Energy,GICS via Wikipedia
+FTNT,Information Technology,GICS via Wikipedia
+FTRE,Health Care,GICS via Wikipedia
+FTV,Industrials,GICS via Wikipedia
+FUL,Materials,GICS via Wikipedia
+FULT,Financials,GICS via Wikipedia
+FUN,Consumer Discretionary,GICS via Wikipedia
+G,Industrials,GICS via Wikipedia
+GAP,Consumer Discretionary,GICS via Wikipedia
+GATX,Industrials,GICS via Wikipedia
+GBCI,Financials,GICS via Wikipedia
+GBX,Industrials,GICS via Wikipedia
+GD,Industrials,GICS via Wikipedia
+GDDY,Information Technology,GICS via Wikipedia
+GE,Industrials,GICS via Wikipedia
+GEF,Materials,GICS via Wikipedia
+GEHC,Health Care,GICS via Wikipedia
+GEN,Information Technology,GICS via Wikipedia
+GEO,Industrials,GICS via Wikipedia
+GEV,Industrials,GICS via Wikipedia
+GFF,Industrials,GICS via Wikipedia
+GGG,Industrials,GICS via Wikipedia
+GHC,Consumer Discretionary,GICS via Wikipedia
+GIII,Consumer Discretionary,GICS via Wikipedia
+GILD,Health Care,GICS via Wikipedia
+GIS,Consumer Staples,GICS via Wikipedia
+GKOS,Health Care,GICS via Wikipedia
+GL,Financials,GICS via Wikipedia
+GLPI,Real Estate,GICS via Wikipedia
+GLW,Information Technology,GICS via Wikipedia
+GM,Consumer Discretionary,GICS via Wikipedia
+GME,Consumer Discretionary,GICS via Wikipedia
+GMED,Health Care,GICS via Wikipedia
+GNL,Real Estate,GICS via Wikipedia
+GNRC,Industrials,GICS via Wikipedia
+GNTX,Consumer Discretionary,GICS via Wikipedia
+GNW,Financials,GICS via Wikipedia
+GO,Consumer Staples,GICS via Wikipedia
+GOLF,Consumer Discretionary,GICS via Wikipedia
+GOOG,Communication Services,GICS via Wikipedia
+GOOGL,Communication Services,GICS via Wikipedia
+GPC,Consumer Discretionary,GICS via Wikipedia
+GPI,Consumer Discretionary,GICS via Wikipedia
+GPK,Materials,GICS via Wikipedia
+GPN,Financials,GICS via Wikipedia
+GPOR,Energy,GICS via Wikipedia
+GRBK,Consumer Discretionary,GICS via Wikipedia
+GRMN,Consumer Discretionary,GICS via Wikipedia
+GS,Financials,GICS via Wikipedia
+GSHD,Financials,GICS via Wikipedia
+GT,Consumer Discretionary,GICS via Wikipedia
+GTES,Industrials,GICS via Wikipedia
+GTM,Communication Services,GICS via Wikipedia
+GTY,Real Estate,GICS via Wikipedia
+GVA,Industrials,GICS via Wikipedia
+GWRE,Information Technology,GICS via Wikipedia
+GWW,Industrials,GICS via Wikipedia
+GXO,Industrials,GICS via Wikipedia
+H,Consumer Discretionary,GICS via Wikipedia
+HAE,Health Care,GICS via Wikipedia
+HAFC,Financials,GICS via Wikipedia
+HAL,Energy,GICS via Wikipedia
+HALO,Health Care,GICS via Wikipedia
+HAS,Consumer Discretionary,GICS via Wikipedia
+HASI,Financials,GICS via Wikipedia
+HAYW,Industrials,GICS via Wikipedia
+HBAN,Financials,GICS via Wikipedia
+HCA,Health Care,GICS via Wikipedia
+HCC,Materials,GICS via Wikipedia
+HCI,Financials,GICS via Wikipedia
+HCSG,Industrials,GICS via Wikipedia
+HD,Consumer Discretionary,GICS via Wikipedia
+HE,Utilities,GICS via Wikipedia
+HFWA,Financials,GICS via Wikipedia
+HGV,Consumer Discretionary,GICS via Wikipedia
+HHH,Real Estate,GICS via Wikipedia
+HIG,Financials,GICS via Wikipedia
+HII,Industrials,GICS via Wikipedia
+HIMS,Health Care,GICS via Wikipedia
+HIW,Real Estate,GICS via Wikipedia
+HL,Materials,GICS via Wikipedia
+HLI,Financials,GICS via Wikipedia
+HLIT,Information Technology,GICS via Wikipedia
+HLNE,Financials,GICS via Wikipedia
+HLT,Consumer Discretionary,GICS via Wikipedia
+HLX,Energy,GICS via Wikipedia
+HMN,Financials,GICS via Wikipedia
+HNI,Industrials,GICS via Wikipedia
+HOG,Consumer Discretionary,GICS via Wikipedia
+HOMB,Financials,GICS via Wikipedia
+HON,Industrials,GICS via Wikipedia
+HONA,Industrials,GICS via Wikipedia
+HOOD,Financials,GICS via Wikipedia
+HOPE,Financials,GICS via Wikipedia
+HP,Energy,GICS via Wikipedia
+HPE,Information Technology,GICS via Wikipedia
+HPQ,Information Technology,GICS via Wikipedia
+HQY,Health Care,GICS via Wikipedia
+HR,Real Estate,GICS via Wikipedia
+HRB,Consumer Discretionary,GICS via Wikipedia
+HRL,Consumer Staples,GICS via Wikipedia
+HRMY,Health Care,GICS via Wikipedia
+HSIC,Health Care,GICS via Wikipedia
+HST,Real Estate,GICS via Wikipedia
+HSTM,Health Care,GICS via Wikipedia
+HSY,Consumer Staples,GICS via Wikipedia
+HTH,Financials,GICS via Wikipedia
+HTLD,Industrials,GICS via Wikipedia
+HTO,Utilities,GICS via Wikipedia
+HUBB,Industrials,GICS via Wikipedia
+HUBG,Industrials,GICS via Wikipedia
+HUBS,Information Technology,GICS via Wikipedia
+HUM,Health Care,GICS via Wikipedia
+HURN,Industrials,GICS via Wikipedia
+HWC,Financials,GICS via Wikipedia
+HWKN,Materials,GICS via Wikipedia
+HWM,Industrials,GICS via Wikipedia
+HXL,Industrials,GICS via Wikipedia
+HZN,Utilities,GICS via Wikipedia
+HZO,Consumer Discretionary,GICS via Wikipedia
+IART,Health Care,GICS via Wikipedia
+IBKR,Financials,GICS via Wikipedia
+IBM,Information Technology,GICS via Wikipedia
+IBOC,Financials,GICS via Wikipedia
+IBP,Consumer Discretionary,GICS via Wikipedia
+ICE,Financials,GICS via Wikipedia
+ICHR,Information Technology,GICS via Wikipedia
+ICUI,Health Care,GICS via Wikipedia
+IDA,Utilities,GICS via Wikipedia
+IDCC,Information Technology,GICS via Wikipedia
+IDXX,Health Care,GICS via Wikipedia
+IESC,Industrials,GICS via Wikipedia
+IEX,Industrials,GICS via Wikipedia
+IFF,Materials,GICS via Wikipedia
+IIPR,Real Estate,GICS via Wikipedia
+ILMN,Health Care,GICS via Wikipedia
+INCY,Health Care,GICS via Wikipedia
+INDB,Financials,GICS via Wikipedia
+INGM,Information Technology,GICS via Wikipedia
+INGR,Consumer Staples,GICS via Wikipedia
+INSP,Health Care,GICS via Wikipedia
+INSW,Energy,GICS via Wikipedia
+INTC,Information Technology,GICS via Wikipedia
+INTU,Information Technology,GICS via Wikipedia
+INVA,Health Care,GICS via Wikipedia
+INVH,Real Estate,GICS via Wikipedia
+INVX,Energy,GICS via Wikipedia
+IOSP,Materials,GICS via Wikipedia
+IP,Materials,GICS via Wikipedia
+IPAR,Consumer Staples,GICS via Wikipedia
+IPGP,Information Technology,GICS via Wikipedia
+IQV,Health Care,GICS via Wikipedia
+IR,Industrials,GICS via Wikipedia
+IRDM,Communication Services,GICS via Wikipedia
+IRM,Real Estate,GICS via Wikipedia
+IRT,Real Estate,GICS via Wikipedia
+ISRG,Health Care,GICS via Wikipedia
+IT,Information Technology,GICS via Wikipedia
+ITGR,Health Care,GICS via Wikipedia
+ITRI,Information Technology,GICS via Wikipedia
+ITT,Industrials,GICS via Wikipedia
+ITW,Industrials,GICS via Wikipedia
+IVT,Real Estate,GICS via Wikipedia
+IVZ,Financials,GICS via Wikipedia
+J,Industrials,GICS via Wikipedia
+JAZZ,Health Care,GICS via Wikipedia
+JBGS,Real Estate,GICS via Wikipedia
+JBHT,Industrials,GICS via Wikipedia
+JBL,Information Technology,GICS via Wikipedia
+JBLU,Industrials,GICS via Wikipedia
+JBSS,Consumer Staples,GICS via Wikipedia
+JBTM,Industrials,GICS via Wikipedia
+JCI,Industrials,GICS via Wikipedia
+JEF,Financials,GICS via Wikipedia
+JHX,Materials,GICS via Wikipedia
+JJSF,Consumer Staples,GICS via Wikipedia
+JKHY,Financials,GICS via Wikipedia
+JLL,Real Estate,GICS via Wikipedia
+JNJ,Health Care,GICS via Wikipedia
+JOE,Real Estate,GICS via Wikipedia
+JPM,Financials,GICS via Wikipedia
+JXN,Financials,GICS via Wikipedia
+KAI,Industrials,GICS via Wikipedia
+KALU,Materials,GICS via Wikipedia
+KBH,Consumer Discretionary,GICS via Wikipedia
+KBR,Industrials,GICS via Wikipedia
+KD,Information Technology,GICS via Wikipedia
+KDP,Consumer Staples,GICS via Wikipedia
+KEX,Industrials,GICS via Wikipedia
+KEY,Financials,GICS via Wikipedia
+KEYS,Information Technology,GICS via Wikipedia
+KFY,Industrials,GICS via Wikipedia
+KGS,Energy,GICS via Wikipedia
+KHC,Consumer Staples,GICS via Wikipedia
+KIM,Real Estate,GICS via Wikipedia
+KKR,Financials,GICS via Wikipedia
+KLAC,Information Technology,GICS via Wikipedia
+KLIC,Information Technology,GICS via Wikipedia
+KMB,Consumer Staples,GICS via Wikipedia
+KMI,Energy,GICS via Wikipedia
+KMPR,Financials,GICS via Wikipedia
+KMT,Industrials,GICS via Wikipedia
+KMX,Consumer Discretionary,GICS via Wikipedia
+KN,Information Technology,GICS via Wikipedia
+KNF,Materials,GICS via Wikipedia
+KNSL,Financials,GICS via Wikipedia
+KNTK,Energy,GICS via Wikipedia
+KNX,Industrials,GICS via Wikipedia
+KO,Consumer Staples,GICS via Wikipedia
+KOP,Materials,GICS via Wikipedia
+KR,Consumer Staples,GICS via Wikipedia
+KRC,Real Estate,GICS via Wikipedia
+KRG,Real Estate,GICS via Wikipedia
+KRMN,Industrials,GICS via Wikipedia
+KRYS,Health Care,GICS via Wikipedia
+KSS,Consumer Discretionary,GICS via Wikipedia
+KTB,Consumer Discretionary,GICS via Wikipedia
+KTOS,Industrials,GICS via Wikipedia
+KWR,Materials,GICS via Wikipedia
+L,Financials,GICS via Wikipedia
+LAD,Consumer Discretionary,GICS via Wikipedia
+LAMR,Real Estate,GICS via Wikipedia
+LAUR,Consumer Discretionary,GICS via Wikipedia
+LAZ,Financials,GICS via Wikipedia
+LBRT,Energy,GICS via Wikipedia
+LCII,Consumer Discretionary,GICS via Wikipedia
+LDOS,Industrials,GICS via Wikipedia
+LEA,Consumer Discretionary,GICS via Wikipedia
+LECO,Industrials,GICS via Wikipedia
+LEN,Consumer Discretionary,GICS via Wikipedia
+LEU,Energy,GICS via Wikipedia
+LFST,Health Care,GICS via Wikipedia
+LFUS,Information Technology,GICS via Wikipedia
+LGIH,Consumer Discretionary,GICS via Wikipedia
+LGND,Health Care,GICS via Wikipedia
+LH,Health Care,GICS via Wikipedia
+LHX,Industrials,GICS via Wikipedia
+LIF,Information Technology,GICS via Wikipedia
+LII,Industrials,GICS via Wikipedia
+LIN,Materials,GICS via Wikipedia
+LITE,Information Technology,GICS via Wikipedia
+LIVN,Health Care,GICS via Wikipedia
+LKFN,Financials,GICS via Wikipedia
+LKQ,Consumer Discretionary,GICS via Wikipedia
+LLY,Health Care,GICS via Wikipedia
+LMAT,Health Care,GICS via Wikipedia
+LMT,Industrials,GICS via Wikipedia
+LNC,Financials,GICS via Wikipedia
+LNG,Energy,GICS via Wikipedia
+LNN,Materials,GICS via Wikipedia
+LNT,Utilities,GICS via Wikipedia
+LNTH,Health Care,GICS via Wikipedia
+LOAR,Industrials,GICS via Wikipedia
+LOPE,Consumer Discretionary,GICS via Wikipedia
+LOW,Consumer Discretionary,GICS via Wikipedia
+LPG,Energy,GICS via Wikipedia
+LPX,Industrials,GICS via Wikipedia
+LQDA,Health Care,GICS via Wikipedia
+LQDT,Industrials,GICS via Wikipedia
+LRCX,Information Technology,GICS via Wikipedia
+LRN,Consumer Discretionary,GICS via Wikipedia
+LSCC,Information Technology,GICS via Wikipedia
+LSTR,Industrials,GICS via Wikipedia
+LTC,Real Estate,GICS via Wikipedia
+LTH,Consumer Discretionary,GICS via Wikipedia
+LULU,Consumer Discretionary,GICS via Wikipedia
+LUMN,Communication Services,GICS via Wikipedia
+LUV,Industrials,GICS via Wikipedia
+LVS,Consumer Discretionary,GICS via Wikipedia
+LW,Consumer Staples,GICS via Wikipedia
+LYB,Materials,GICS via Wikipedia
+LYFT,Industrials,GICS via Wikipedia
+LYV,Communication Services,GICS via Wikipedia
+LZ,Industrials,GICS via Wikipedia
+LZB,Consumer Discretionary,GICS via Wikipedia
+M,Consumer Discretionary,GICS via Wikipedia
+MA,Financials,GICS via Wikipedia
+MAA,Real Estate,GICS via Wikipedia
+MAC,Real Estate,GICS via Wikipedia
+MAN,Industrials,GICS via Wikipedia
+MANH,Information Technology,GICS via Wikipedia
+MAR,Consumer Discretionary,GICS via Wikipedia
+MARA,Information Technology,GICS via Wikipedia
+MAS,Industrials,GICS via Wikipedia
+MAT,Consumer Discretionary,GICS via Wikipedia
+MATW,Consumer Discretionary,GICS via Wikipedia
+MATX,Industrials,GICS via Wikipedia
+MBC,Industrials,GICS via Wikipedia
+MBGL,Industrials,GICS via Wikipedia
+MBIN,Financials,GICS via Wikipedia
+MC,Financials,GICS via Wikipedia
+MCD,Consumer Discretionary,GICS via Wikipedia
+MCHP,Information Technology,GICS via Wikipedia
+MCK,Health Care,GICS via Wikipedia
+MCO,Financials,GICS via Wikipedia
+MCRI,Consumer Discretionary,GICS via Wikipedia
+MCY,Financials,GICS via Wikipedia
+MD,Health Care,GICS via Wikipedia
+MDLZ,Consumer Staples,GICS via Wikipedia
+MDT,Health Care,GICS via Wikipedia
+MDU,Utilities,GICS via Wikipedia
+MEDP,Health Care,GICS via Wikipedia
+MET,Financials,GICS via Wikipedia
+META,Communication Services,GICS via Wikipedia
+MFP,Industrials,GICS via Wikipedia
+MGEE,Utilities,GICS via Wikipedia
+MGM,Consumer Discretionary,GICS via Wikipedia
+MGRC,Industrials,GICS via Wikipedia
+MGY,Energy,GICS via Wikipedia
+MHK,Consumer Discretionary,GICS via Wikipedia
+MHO,Consumer Discretionary,GICS via Wikipedia
+MIDD,Industrials,GICS via Wikipedia
+MIR,Information Technology,GICS via Wikipedia
+MKC,Consumer Staples,GICS via Wikipedia
+MKSI,Information Technology,GICS via Wikipedia
+MKTX,Financials,GICS via Wikipedia
+MLI,Industrials,GICS via Wikipedia
+MLKN,Industrials,GICS via Wikipedia
+MLM,Materials,GICS via Wikipedia
+MMI,Real Estate,GICS via Wikipedia
+MMM,Industrials,GICS via Wikipedia
+MMS,Industrials,GICS via Wikipedia
+MMSI,Health Care,GICS via Wikipedia
+MNST,Consumer Staples,GICS via Wikipedia
+MO,Consumer Staples,GICS via Wikipedia
+MOG-A,Industrials,GICS via Wikipedia
+MOH,Health Care,GICS via Wikipedia
+MORN,Financials,GICS via Wikipedia
+MP,Materials,GICS via Wikipedia
+MPC,Energy,GICS via Wikipedia
+MPT,Real Estate,GICS via Wikipedia
+MPWR,Information Technology,GICS via Wikipedia
+MRCY,Industrials,GICS via Wikipedia
+MRK,Health Care,GICS via Wikipedia
+MRNA,Health Care,GICS via Wikipedia
+MRP,Real Estate,GICS via Wikipedia
+MRSH,Financials,GICS via Wikipedia
+MRTN,Industrials,GICS via Wikipedia
+MRVL,Information Technology,GICS via Wikipedia
+MS,Financials,GICS via Wikipedia
+MSA,Industrials,GICS via Wikipedia
+MSCI,Financials,GICS via Wikipedia
+MSEX,Utilities,GICS via Wikipedia
+MSFT,Information Technology,GICS via Wikipedia
+MSGK,Communication Services,GICS via Wikipedia
+MSGR,Communication Services,GICS via Wikipedia
+MSI,Information Technology,GICS via Wikipedia
+MSM,Industrials,GICS via Wikipedia
+MTB,Financials,GICS via Wikipedia
+MTCH,Communication Services,GICS via Wikipedia
+MTD,Health Care,GICS via Wikipedia
+MTDR,Energy,GICS via Wikipedia
+MTG,Financials,GICS via Wikipedia
+MTH,Consumer Discretionary,GICS via Wikipedia
+MTN,Consumer Discretionary,GICS via Wikipedia
+MTRN,Materials,GICS via Wikipedia
+MTSI,Information Technology,GICS via Wikipedia
+MTUS,Materials,GICS via Wikipedia
+MTX,Materials,GICS via Wikipedia
+MTZ,Industrials,GICS via Wikipedia
+MU,Information Technology,GICS via Wikipedia
+MUR,Energy,GICS via Wikipedia
+MUSA,Consumer Discretionary,GICS via Wikipedia
+MWA,Industrials,GICS via Wikipedia
+MXL,Information Technology,GICS via Wikipedia
+MYRG,Industrials,GICS via Wikipedia
+MZTI,Consumer Staples,GICS via Wikipedia
+NABL,Information Technology,GICS via Wikipedia
+NATL,Financials,GICS via Wikipedia
+NAVI,Financials,GICS via Wikipedia
+NBHC,Financials,GICS via Wikipedia
+NBIX,Health Care,GICS via Wikipedia
+NBTB,Financials,GICS via Wikipedia
+NCLH,Consumer Discretionary,GICS via Wikipedia
+NDAQ,Financials,GICS via Wikipedia
+NDSN,Industrials,GICS via Wikipedia
+NE,Energy,GICS via Wikipedia
+NEE,Utilities,GICS via Wikipedia
+NEM,Materials,GICS via Wikipedia
+NEO,Health Care,GICS via Wikipedia
+NEOG,Health Care,GICS via Wikipedia
+NEU,Materials,GICS via Wikipedia
+NFG,Utilities,GICS via Wikipedia
+NFLX,Communication Services,GICS via Wikipedia
+NGVT,Materials,GICS via Wikipedia
+NHC,Health Care,GICS via Wikipedia
+NHI,Real Estate,GICS via Wikipedia
+NI,Utilities,GICS via Wikipedia
+NIC,Financials,GICS via Wikipedia
+NJR,Utilities,GICS via Wikipedia
+NKE,Consumer Discretionary,GICS via Wikipedia
+NLY,Financials,GICS via Wikipedia
+NMIH,Financials,GICS via Wikipedia
+NNN,Real Estate,GICS via Wikipedia
+NOC,Industrials,GICS via Wikipedia
+NOG,Energy,GICS via Wikipedia
+NOV,Energy,GICS via Wikipedia
+NOVT,Information Technology,GICS via Wikipedia
+NOW,Information Technology,GICS via Wikipedia
+NPK,Industrials,GICS via Wikipedia
+NPO,Industrials,GICS via Wikipedia
+NRG,Utilities,GICS via Wikipedia
+NSC,Industrials,GICS via Wikipedia
+NSIT,Industrials,GICS via Wikipedia
+NSP,Industrials,GICS via Wikipedia
+NSSC,Information Technology,GICS via Wikipedia
+NTAP,Information Technology,GICS via Wikipedia
+NTCT,Information Technology,GICS via Wikipedia
+NTNX,Information Technology,GICS via Wikipedia
+NTRS,Financials,GICS via Wikipedia
+NTST,Real Estate,GICS via Wikipedia
+NUE,Materials,GICS via Wikipedia
+NVDA,Information Technology,GICS via Wikipedia
+NVR,Consumer Discretionary,GICS via Wikipedia
+NVST,Health Care,GICS via Wikipedia
+NVT,Industrials,GICS via Wikipedia
+NWBI,Financials,GICS via Wikipedia
+NWL,Consumer Discretionary,GICS via Wikipedia
+NWN,Utilities,GICS via Wikipedia
+NWS,Communication Services,GICS via Wikipedia
+NWSA,Communication Services,GICS via Wikipedia
+NX,Industrials,GICS via Wikipedia
+NXPI,Information Technology,GICS via Wikipedia
+NXRT,Real Estate,GICS via Wikipedia
+NXST,Communication Services,GICS via Wikipedia
+NXT,Industrials,GICS via Wikipedia
+NYT,Communication Services,GICS via Wikipedia
+O,Real Estate,GICS via Wikipedia
+OC,Industrials,GICS via Wikipedia
+ODFL,Industrials,GICS via Wikipedia
+OFG,Financials,GICS via Wikipedia
+OGE,Utilities,GICS via Wikipedia
+OGN,Health Care,GICS via Wikipedia
+OGS,Utilities,GICS via Wikipedia
+OHI,Real Estate,GICS via Wikipedia
+OI,Materials,GICS via Wikipedia
+OII,Energy,GICS via Wikipedia
+OKE,Energy,GICS via Wikipedia
+OKTA,Information Technology,GICS via Wikipedia
+OLED,Information Technology,GICS via Wikipedia
+OLLI,Consumer Discretionary,GICS via Wikipedia
+OLN,Materials,GICS via Wikipedia
+OMC,Communication Services,GICS via Wikipedia
+OMCL,Health Care,GICS via Wikipedia
+ON,Information Technology,GICS via Wikipedia
+ONB,Financials,GICS via Wikipedia
+ONTO,Information Technology,GICS via Wikipedia
+OPCH,Health Care,GICS via Wikipedia
+OPLN,Industrials,GICS via Wikipedia
+ORA,Utilities,GICS via Wikipedia
+ORCL,Information Technology,GICS via Wikipedia
+ORI,Financials,GICS via Wikipedia
+ORLY,Consumer Discretionary,GICS via Wikipedia
+OSIS,Information Technology,GICS via Wikipedia
+OSK,Industrials,GICS via Wikipedia
+OSW,Consumer Discretionary,GICS via Wikipedia
+OTIS,Industrials,GICS via Wikipedia
+OTTR,Utilities,GICS via Wikipedia
+OUT,Real Estate,GICS via Wikipedia
+OVV,Energy,GICS via Wikipedia
+OXY,Energy,GICS via Wikipedia
+OZK,Financials,GICS via Wikipedia
+P,Information Technology,GICS via Wikipedia
+PAG,Consumer Discretionary,GICS via Wikipedia
+PAHC,Health Care,GICS via Wikipedia
+PANW,Information Technology,GICS via Wikipedia
+PARR,Energy,GICS via Wikipedia
+PATH,Information Technology,GICS via Wikipedia
+PATK,Consumer Discretionary,GICS via Wikipedia
+PAYC,Industrials,GICS via Wikipedia
+PAYO,Financials,GICS via Wikipedia
+PAYX,Industrials,GICS via Wikipedia
+PB,Financials,GICS via Wikipedia
+PBF,Energy,GICS via Wikipedia
+PBH,Health Care,GICS via Wikipedia
+PBI,Industrials,GICS via Wikipedia
+PCAR,Industrials,GICS via Wikipedia
+PCG,Utilities,GICS via Wikipedia
+PCTY,Industrials,GICS via Wikipedia
+PDFS,Information Technology,GICS via Wikipedia
+PEB,Real Estate,GICS via Wikipedia
+PECO,Real Estate,GICS via Wikipedia
+PEG,Utilities,GICS via Wikipedia
+PEGA,Information Technology,GICS via Wikipedia
+PEN,Health Care,GICS via Wikipedia
+PENG,Information Technology,GICS via Wikipedia
+PENN,Consumer Discretionary,GICS via Wikipedia
+PEP,Consumer Staples,GICS via Wikipedia
+PFBC,Financials,GICS via Wikipedia
+PFE,Health Care,GICS via Wikipedia
+PFG,Financials,GICS via Wikipedia
+PFGC,Consumer Staples,GICS via Wikipedia
+PFS,Financials,GICS via Wikipedia
+PG,Consumer Staples,GICS via Wikipedia
+PGNY,Health Care,GICS via Wikipedia
+PGR,Financials,GICS via Wikipedia
+PH,Industrials,GICS via Wikipedia
+PHIN,Consumer Discretionary,GICS via Wikipedia
+PHM,Consumer Discretionary,GICS via Wikipedia
+PI,Information Technology,GICS via Wikipedia
+PII,Consumer Discretionary,GICS via Wikipedia
+PINS,Communication Services,GICS via Wikipedia
+PIPR,Financials,GICS via Wikipedia
+PJT,Financials,GICS via Wikipedia
+PK,Real Estate,GICS via Wikipedia
+PKG,Materials,GICS via Wikipedia
+PLAB,Information Technology,GICS via Wikipedia
+PLD,Real Estate,GICS via Wikipedia
+PLMR,Financials,GICS via Wikipedia
+PLNT,Consumer Discretionary,GICS via Wikipedia
+PLTR,Information Technology,GICS via Wikipedia
+PLUS,Information Technology,GICS via Wikipedia
+PLXS,Information Technology,GICS via Wikipedia
+PM,Consumer Staples,GICS via Wikipedia
+PMT,Real Estate,GICS via Wikipedia
+PNC,Financials,GICS via Wikipedia
+PNFP,Financials,GICS via Wikipedia
+PNR,Industrials,GICS via Wikipedia
+PNW,Utilities,GICS via Wikipedia
+PODD,Health Care,GICS via Wikipedia
+POOL,Consumer Discretionary,GICS via Wikipedia
+POR,Utilities,GICS via Wikipedia
+POST,Consumer Staples,GICS via Wikipedia
+POWI,Information Technology,GICS via Wikipedia
+POWL,Industrials,GICS via Wikipedia
+PPC,Consumer Staples,GICS via Wikipedia
+PPG,Materials,GICS via Wikipedia
+PPL,Utilities,GICS via Wikipedia
+PPLI,Communication Services,GICS via Wikipedia
+PR,Energy,GICS via Wikipedia
+PRDO,Consumer Discretionary,GICS via Wikipedia
+PRG,Financials,GICS via Wikipedia
+PRGO,Health Care,GICS via Wikipedia
+PRGS,Information Technology,GICS via Wikipedia
+PRI,Financials,GICS via Wikipedia
+PRIM,Industrials,GICS via Wikipedia
+PRK,Financials,GICS via Wikipedia
+PRKS,Consumer Discretionary,GICS via Wikipedia
+PRLB,Industrials,GICS via Wikipedia
+PRSU,Consumer Discretionary,GICS via Wikipedia
+PRU,Financials,GICS via Wikipedia
+PRVA,Health Care,GICS via Wikipedia
+PSA,Real Estate,GICS via Wikipedia
+PSMT,Consumer Staples,GICS via Wikipedia
+PSN,Industrials,GICS via Wikipedia
+PSX,Energy,GICS via Wikipedia
+PTC,Information Technology,GICS via Wikipedia
+PTCT,Health Care,GICS via Wikipedia
+PTEN,Energy,GICS via Wikipedia
+PTGX,Health Care,GICS via Wikipedia
+PTON,Consumer Discretionary,GICS via Wikipedia
+PVH,Consumer Discretionary,GICS via Wikipedia
+PWR,Industrials,GICS via Wikipedia
+PYPL,Financials,GICS via Wikipedia
+PZZA,Consumer Discretionary,GICS via Wikipedia
+Q,Information Technology,GICS via Wikipedia
+QCOM,Information Technology,GICS via Wikipedia
+QDEL,Health Care,GICS via Wikipedia
+QLYS,Information Technology,GICS via Wikipedia
+QNST,Communication Services,GICS via Wikipedia
+QTWO,Information Technology,GICS via Wikipedia
+R,Industrials,GICS via Wikipedia
+RAL,Information Technology,GICS via Wikipedia
+RBA,Industrials,GICS via Wikipedia
+RBC,Industrials,GICS via Wikipedia
+RCL,Consumer Discretionary,GICS via Wikipedia
+RCUS,Health Care,GICS via Wikipedia
+RDDT,Communication Services,GICS via Wikipedia
+RDN,Financials,GICS via Wikipedia
+RDNT,Health Care,GICS via Wikipedia
+REG,Real Estate,GICS via Wikipedia
+REGN,Health Care,GICS via Wikipedia
+RELY,Financials,GICS via Wikipedia
+RES,Energy,GICS via Wikipedia
+REX,Energy,GICS via Wikipedia
+REXR,Real Estate,GICS via Wikipedia
+REYN,Consumer Staples,GICS via Wikipedia
+REZI,Industrials,GICS via Wikipedia
+RF,Financials,GICS via Wikipedia
+RGA,Financials,GICS via Wikipedia
+RGEN,Health Care,GICS via Wikipedia
+RGLD,Materials,GICS via Wikipedia
+RH,Consumer Discretionary,GICS via Wikipedia
+RHI,Industrials,GICS via Wikipedia
+RHP,Real Estate,GICS via Wikipedia
+RIG,Energy,GICS via Wikipedia
+RITM,Financials,GICS via Wikipedia
+RJF,Financials,GICS via Wikipedia
+RKT,Financials,GICS via Wikipedia
+RL,Consumer Discretionary,GICS via Wikipedia
+RLI,Financials,GICS via Wikipedia
+RMBS,Information Technology,GICS via Wikipedia
+RMD,Health Care,GICS via Wikipedia
+RNG,Information Technology,GICS via Wikipedia
+RNR,Financials,GICS via Wikipedia
+RNST,Financials,GICS via Wikipedia
+ROAD,Industrials,GICS via Wikipedia
+ROCK,Industrials,GICS via Wikipedia
+ROG,Information Technology,GICS via Wikipedia
+ROIV,Health Care,GICS via Wikipedia
+ROK,Industrials,GICS via Wikipedia
+ROL,Industrials,GICS via Wikipedia
+ROP,Information Technology,GICS via Wikipedia
+ROST,Consumer Discretionary,GICS via Wikipedia
+RPM,Materials,GICS via Wikipedia
+RRC,Energy,GICS via Wikipedia
+RRR,Consumer Discretionary,GICS via Wikipedia
+RRX,Industrials,GICS via Wikipedia
+RS,Materials,GICS via Wikipedia
+RSG,Industrials,GICS via Wikipedia
+RSI,Consumer Discretionary,GICS via Wikipedia
+RTX,Industrials,GICS via Wikipedia
+RUN,Industrials,GICS via Wikipedia
+RUSHA,Industrials,GICS via Wikipedia
+RUSHB,Industrials,GICS via Wikipedia
+RVTY,Health Care,GICS via Wikipedia
+RXO,Industrials,GICS via Wikipedia
+RYAN,Financials,GICS via Wikipedia
+RYN,Real Estate,GICS via Wikipedia
+SABR,Consumer Discretionary,GICS via Wikipedia
+SAFE,Real Estate,GICS via Wikipedia
+SAFT,Financials,GICS via Wikipedia
+SAH,Consumer Discretionary,GICS via Wikipedia
+SAIA,Industrials,GICS via Wikipedia
+SAIC,Industrials,GICS via Wikipedia
+SANM,Information Technology,GICS via Wikipedia
+SARO,Industrials,GICS via Wikipedia
+SBAC,Real Estate,GICS via Wikipedia
+SBCF,Financials,GICS via Wikipedia
+SBH,Consumer Discretionary,GICS via Wikipedia
+SBRA,Real Estate,GICS via Wikipedia
+SBSI,Financials,GICS via Wikipedia
+SBUX,Consumer Discretionary,GICS via Wikipedia
+SCHL,Consumer Discretionary,GICS via Wikipedia
+SCHW,Financials,GICS via Wikipedia
+SCI,Consumer Discretionary,GICS via Wikipedia
+SCL,Materials,GICS via Wikipedia
+SCSC,Information Technology,GICS via Wikipedia
+SDGR,Health Care,GICS via Wikipedia
+SEDG,Information Technology,GICS via Wikipedia
+SEI,Energy,GICS via Wikipedia
+SEIC,Financials,GICS via Wikipedia
+SEZL,Financials,GICS via Wikipedia
+SF,Financials,GICS via Wikipedia
+SFBS,Financials,GICS via Wikipedia
+SFM,Consumer Staples,GICS via Wikipedia
+SFNC,Financials,GICS via Wikipedia
+SGI,Consumer Discretionary,GICS via Wikipedia
+SHAK,Consumer Discretionary,GICS via Wikipedia
+SHC,Health Care,GICS via Wikipedia
+SHEN,Communication Services,GICS via Wikipedia
+SHO,Real Estate,GICS via Wikipedia
+SHOO,Consumer Discretionary,GICS via Wikipedia
+SHW,Materials,GICS via Wikipedia
+SIG,Consumer Discretionary,GICS via Wikipedia
+SIGI,Financials,GICS via Wikipedia
+SIRI,Communication Services,GICS via Wikipedia
+SITM,Information Technology,GICS via Wikipedia
+SJM,Consumer Staples,GICS via Wikipedia
+SKT,Real Estate,GICS via Wikipedia
+SKY,Consumer Discretionary,GICS via Wikipedia
+SKYD,Communication Services,GICS via Wikipedia
+SKYW,Industrials,GICS via Wikipedia
+SLAB,Information Technology,GICS via Wikipedia
+SLB,Energy,GICS via Wikipedia
+SLG,Real Estate,GICS via Wikipedia
+SLGN,Materials,GICS via Wikipedia
+SLM,Financials,GICS via Wikipedia
+SLVM,Materials,GICS via Wikipedia
+SM,Energy,GICS via Wikipedia
+SMCI,Information Technology,GICS via Wikipedia
+SMG,Materials,GICS via Wikipedia
+SMP,Consumer Discretionary,GICS via Wikipedia
+SMPL,Consumer Staples,GICS via Wikipedia
+SMTC,Information Technology,GICS via Wikipedia
+SN,Consumer Discretionary,GICS via Wikipedia
+SNA,Industrials,GICS via Wikipedia
+SNDK,Information Technology,GICS via Wikipedia
+SNDR,Industrials,GICS via Wikipedia
+SNEX,Financials,GICS via Wikipedia
+SNPS,Information Technology,GICS via Wikipedia
+SNX,Information Technology,GICS via Wikipedia
+SO,Utilities,GICS via Wikipedia
+SOLS,Materials,GICS via Wikipedia
+SOLV,Health Care,GICS via Wikipedia
+SON,Materials,GICS via Wikipedia
+SONO,Consumer Discretionary,GICS via Wikipedia
+SPG,Real Estate,GICS via Wikipedia
+SPGI,Financials,GICS via Wikipedia
+SPHR,Communication Services,GICS via Wikipedia
+SPNT,Financials,GICS via Wikipedia
+SPSC,Information Technology,GICS via Wikipedia
+SPXC,Industrials,GICS via Wikipedia
+SR,Utilities,GICS via Wikipedia
+SRE,Utilities,GICS via Wikipedia
+SRPT,Health Care,GICS via Wikipedia
+SSB,Financials,GICS via Wikipedia
+SSD,Industrials,GICS via Wikipedia
+ST,Industrials,GICS via Wikipedia
+STAA,Health Care,GICS via Wikipedia
+STAG,Real Estate,GICS via Wikipedia
+STBA,Financials,GICS via Wikipedia
+STC,Financials,GICS via Wikipedia
+STE,Health Care,GICS via Wikipedia
+STEP,Financials,GICS via Wikipedia
+STLD,Materials,GICS via Wikipedia
+STRA,Consumer Discretionary,GICS via Wikipedia
+STRL,Industrials,GICS via Wikipedia
+STT,Financials,GICS via Wikipedia
+STWD,Financials,GICS via Wikipedia
+STX,Information Technology,GICS via Wikipedia
+STZ,Consumer Staples,GICS via Wikipedia
+SUI,Real Estate,GICS via Wikipedia
+SUPN,Health Care,GICS via Wikipedia
+SW,Materials,GICS via Wikipedia
+SWK,Industrials,GICS via Wikipedia
+SWKS,Information Technology,GICS via Wikipedia
+SWX,Utilities,GICS via Wikipedia
+SXI,Industrials,GICS via Wikipedia
+SXT,Materials,GICS via Wikipedia
+SYF,Financials,GICS via Wikipedia
+SYK,Health Care,GICS via Wikipedia
+SYNA,Information Technology,GICS via Wikipedia
+SYY,Consumer Staples,GICS via Wikipedia
+T,Communication Services,GICS via Wikipedia
+TALO,Energy,GICS via Wikipedia
+TBBK,Financials,GICS via Wikipedia
+TDC,Information Technology,GICS via Wikipedia
+TDG,Industrials,GICS via Wikipedia
+TDS,Communication Services,GICS via Wikipedia
+TDW,Energy,GICS via Wikipedia
+TDY,Information Technology,GICS via Wikipedia
+TEL,Information Technology,GICS via Wikipedia
+TENB,Information Technology,GICS via Wikipedia
+TER,Information Technology,GICS via Wikipedia
+TEX,Industrials,GICS via Wikipedia
+TFC,Financials,GICS via Wikipedia
+TFIN,Financials,GICS via Wikipedia
+TFX,Health Care,GICS via Wikipedia
+TGT,Consumer Staples,GICS via Wikipedia
+TGTX,Health Care,GICS via Wikipedia
+THC,Health Care,GICS via Wikipedia
+THG,Financials,GICS via Wikipedia
+THO,Consumer Discretionary,GICS via Wikipedia
+THRM,Consumer Discretionary,GICS via Wikipedia
+TILE,Industrials,GICS via Wikipedia
+TJX,Consumer Discretionary,GICS via Wikipedia
+TKO,Communication Services,GICS via Wikipedia
+TKR,Industrials,GICS via Wikipedia
+TLN,Utilities,GICS via Wikipedia
+TMDX,Health Care,GICS via Wikipedia
+TMO,Health Care,GICS via Wikipedia
+TMP,Financials,GICS via Wikipedia
+TMUS,Communication Services,GICS via Wikipedia
+TNC,Industrials,GICS via Wikipedia
+TNDM,Health Care,GICS via Wikipedia
+TNL,Consumer Discretionary,GICS via Wikipedia
+TOL,Consumer Discretionary,GICS via Wikipedia
+TOST,Financials,GICS via Wikipedia
+TPC,Industrials,GICS via Wikipedia
+TPL,Energy,GICS via Wikipedia
+TPR,Consumer Discretionary,GICS via Wikipedia
+TR,Consumer Staples,GICS via Wikipedia
+TREX,Industrials,GICS via Wikipedia
+TRGP,Energy,GICS via Wikipedia
+TRIP,Communication Services,GICS via Wikipedia
+TRMB,Information Technology,GICS via Wikipedia
+TRMK,Financials,GICS via Wikipedia
+TRN,Industrials,GICS via Wikipedia
+TRNO,Real Estate,GICS via Wikipedia
+TROW,Financials,GICS via Wikipedia
+TRST,Financials,GICS via Wikipedia
+TRU,Industrials,GICS via Wikipedia
+TRUP,Financials,GICS via Wikipedia
+TRV,Financials,GICS via Wikipedia
+TSCO,Consumer Discretionary,GICS via Wikipedia
+TSLA,Consumer Discretionary,GICS via Wikipedia
+TSN,Consumer Staples,GICS via Wikipedia
+TT,Industrials,GICS via Wikipedia
+TTC,Industrials,GICS via Wikipedia
+TTEK,Industrials,GICS via Wikipedia
+TTMI,Information Technology,GICS via Wikipedia
+TTWO,Communication Services,GICS via Wikipedia
+TWLO,Information Technology,GICS via Wikipedia
+TXCP,Financials,GICS via Wikipedia
+TXN,Information Technology,GICS via Wikipedia
+TXNM,Utilities,GICS via Wikipedia
+TXRH,Consumer Discretionary,GICS via Wikipedia
+TXT,Industrials,GICS via Wikipedia
+TYL,Information Technology,GICS via Wikipedia
+UA,Consumer Discretionary,GICS via Wikipedia
+UAA,Consumer Discretionary,GICS via Wikipedia
+UAL,Industrials,GICS via Wikipedia
+UBER,Industrials,GICS via Wikipedia
+UBSI,Financials,GICS via Wikipedia
+UCB,Financials,GICS via Wikipedia
+UCTT,Information Technology,GICS via Wikipedia
+UDR,Real Estate,GICS via Wikipedia
+UE,Real Estate,GICS via Wikipedia
+UFCS,Financials,GICS via Wikipedia
+UFPI,Industrials,GICS via Wikipedia
+UFPT,Health Care,GICS via Wikipedia
+UGI,Utilities,GICS via Wikipedia
+UHS,Health Care,GICS via Wikipedia
+ULS,Industrials,GICS via Wikipedia
+ULTA,Consumer Discretionary,GICS via Wikipedia
+UMBF,Financials,GICS via Wikipedia
+UNF,Industrials,GICS via Wikipedia
+UNFI,Consumer Staples,GICS via Wikipedia
+UNH,Health Care,GICS via Wikipedia
+UNIT,Communication Services,GICS via Wikipedia
+UNM,Financials,GICS via Wikipedia
+UNP,Industrials,GICS via Wikipedia
+UPBD,Consumer Discretionary,GICS via Wikipedia
+UPS,Industrials,GICS via Wikipedia
+UPWK,Industrials,GICS via Wikipedia
+URBN,Consumer Discretionary,GICS via Wikipedia
+URI,Industrials,GICS via Wikipedia
+USB,Financials,GICS via Wikipedia
+USFD,Consumer Staples,GICS via Wikipedia
+USLM,Materials,GICS via Wikipedia
+USPH,Health Care,GICS via Wikipedia
+UTHR,Health Care,GICS via Wikipedia
+UTI,Consumer Discretionary,GICS via Wikipedia
+UTL,Utilities,GICS via Wikipedia
+UVV,Consumer Staples,GICS via Wikipedia
+V,Financials,GICS via Wikipedia
+VAC,Consumer Discretionary,GICS via Wikipedia
+VC,Consumer Discretionary,GICS via Wikipedia
+VCEL,Health Care,GICS via Wikipedia
+VCTR,Financials,GICS via Wikipedia
+VCYT,Health Care,GICS via Wikipedia
+VECO,Information Technology,GICS via Wikipedia
+VEEV,Health Care,GICS via Wikipedia
+VFC,Consumer Discretionary,GICS via Wikipedia
+VGNT,Consumer Discretionary,GICS via Wikipedia
+VIAV,Information Technology,GICS via Wikipedia
+VICI,Real Estate,GICS via Wikipedia
+VICR,Industrials,GICS via Wikipedia
+VIR,Health Care,GICS via Wikipedia
+VIRT,Financials,GICS via Wikipedia
+VLO,Energy,GICS via Wikipedia
+VLTO,Industrials,GICS via Wikipedia
+VLY,Financials,GICS via Wikipedia
+VMC,Materials,GICS via Wikipedia
+VMI,Industrials,GICS via Wikipedia
+VMRK,Real Estate,GICS via Wikipedia
+VNO,Real Estate,GICS via Wikipedia
+VNOM,Energy,GICS via Wikipedia
+VNT,Information Technology,GICS via Wikipedia
+VOYA,Financials,GICS via Wikipedia
+VRRM,Industrials,GICS via Wikipedia
+VRSK,Industrials,GICS via Wikipedia
+VRSN,Information Technology,GICS via Wikipedia
+VRT,Industrials,GICS via Wikipedia
+VRTS,Financials,GICS via Wikipedia
+VRTX,Health Care,GICS via Wikipedia
+VSAT,Information Technology,GICS via Wikipedia
+VSEC,Industrials,GICS via Wikipedia
+VSH,Information Technology,GICS via Wikipedia
+VSNT,Communication Services,GICS via Wikipedia
+VST,Utilities,GICS via Wikipedia
+VSTS,Industrials,GICS via Wikipedia
+VSXY,Consumer Discretionary,GICS via Wikipedia
+VTOL,Energy,GICS via Wikipedia
+VTR,Real Estate,GICS via Wikipedia
+VTRS,Health Care,GICS via Wikipedia
+VVV,Consumer Discretionary,GICS via Wikipedia
+VVX,Industrials,GICS via Wikipedia
+VYLR,Consumer Staples,GICS via Wikipedia
+VYX,Information Technology,GICS via Wikipedia
+VZ,Communication Services,GICS via Wikipedia
+WAB,Industrials,GICS via Wikipedia
+WABC,Financials,GICS via Wikipedia
+WAFD,Financials,GICS via Wikipedia
+WAL,Financials,GICS via Wikipedia
+WAT,Health Care,GICS via Wikipedia
+WAY,Health Care,GICS via Wikipedia
+WCC,Industrials,GICS via Wikipedia
+WD,Financials,GICS via Wikipedia
+WDAY,Information Technology,GICS via Wikipedia
+WDC,Information Technology,GICS via Wikipedia
+WDFC,Consumer Staples,GICS via Wikipedia
+WEC,Utilities,GICS via Wikipedia
+WELL,Real Estate,GICS via Wikipedia
+WEN,Consumer Discretionary,GICS via Wikipedia
+WERN,Industrials,GICS via Wikipedia
+WEX,Financials,GICS via Wikipedia
+WFC,Financials,GICS via Wikipedia
+WFRD,Energy,GICS via Wikipedia
+WGO,Consumer Discretionary,GICS via Wikipedia
+WH,Consumer Discretionary,GICS via Wikipedia
+WHD,Energy,GICS via Wikipedia
+WINA,Consumer Discretionary,GICS via Wikipedia
+WING,Consumer Discretionary,GICS via Wikipedia
+WK,Information Technology,GICS via Wikipedia
+WKC,Energy,GICS via Wikipedia
+WLK,Materials,GICS via Wikipedia
+WLY,Communication Services,GICS via Wikipedia
+WM,Industrials,GICS via Wikipedia
+WMB,Energy,GICS via Wikipedia
+WMG,Communication Services,GICS via Wikipedia
+WMS,Industrials,GICS via Wikipedia
+WMT,Consumer Staples,GICS via Wikipedia
+WOR,Industrials,GICS via Wikipedia
+WPC,Real Estate,GICS via Wikipedia
+WRB,Financials,GICS via Wikipedia
+WRBY,Consumer Discretionary,GICS via Wikipedia
+WRLD,Financials,GICS via Wikipedia
+WS,Materials,GICS via Wikipedia
+WSBC,Financials,GICS via Wikipedia
+WSC,Industrials,GICS via Wikipedia
+WSFS,Financials,GICS via Wikipedia
+WSM,Consumer Discretionary,GICS via Wikipedia
+WSO,Industrials,GICS via Wikipedia
+WST,Health Care,GICS via Wikipedia
+WT,Financials,GICS via Wikipedia
+WTFC,Financials,GICS via Wikipedia
+WTRG,Utilities,GICS via Wikipedia
+WTS,Industrials,GICS via Wikipedia
+WTW,Financials,GICS via Wikipedia
+WU,Financials,GICS via Wikipedia
+WWD,Industrials,GICS via Wikipedia
+WWW,Consumer Discretionary,GICS via Wikipedia
+WY,Real Estate,GICS via Wikipedia
+WYNN,Consumer Discretionary,GICS via Wikipedia
+XEL,Utilities,GICS via Wikipedia
+XHR,Real Estate,GICS via Wikipedia
+XNCR,Health Care,GICS via Wikipedia
+XOM,Energy,GICS via Wikipedia
+XPEL,Consumer Discretionary,GICS via Wikipedia
+XPO,Industrials,GICS via Wikipedia
+XRAY,Health Care,GICS via Wikipedia
+XYL,Industrials,GICS via Wikipedia
+XYZ,Financials,GICS via Wikipedia
+YELP,Communication Services,GICS via Wikipedia
+YETI,Consumer Discretionary,GICS via Wikipedia
+YOU,Information Technology,GICS via Wikipedia
+YUM,Consumer Discretionary,GICS via Wikipedia
+ZBH,Health Care,GICS via Wikipedia
+ZBRA,Information Technology,GICS via Wikipedia
+ZD,Communication Services,GICS via Wikipedia
+ZION,Financials,GICS via Wikipedia
+ZTS,Health Care,GICS via Wikipedia
+ZWS,Industrials,GICS via Wikipedia
