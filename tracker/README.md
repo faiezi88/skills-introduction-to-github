@@ -39,13 +39,17 @@ and the 30-day pause are worked out by the daily run (`latest/risk`). Change the
 
 It writes nothing to the app. It looks at the stops and buy points of the stocks you follow, and at the bot's
 buy setups whose volume already beats 1.4x a normal full day. Market direction is only judged after the close.
-A level alerts once a day here, and the daily run then says whether the close confirmed it.
+It also says so when a stock you hold has no price from today although the market is open or the price source
+failed. A level alerts once a day here, and the daily run then says whether the close confirmed it.
 
 ## Phone alerts
 
 A free Telegram bot of your own sends one message per run when, since the last run:
 
 - a stock you hold (real or paper) closed at or below its stop;
+- a stock you hold without a stop closed 8% or more below your cost;
+- a stock you hold has no price for the session, so its stop could not be checked;
+- a stock you follow had a share split or bonus issue;
 - a stock you marked Buy or Watch closed at or above its buy point;
 - a `BUY SETUP` from the previous session closed above its buy point on at least 1.4x normal volume,
   unless that market is in a correction;
@@ -53,8 +57,18 @@ A free Telegram bot of your own sends one message per run when, since the last r
 
 Each level alerts once, and can alert again after the price has moved 3% back. Prices are closing prices
 from the free, delayed feeds, so these alerts come after the close. Neither they nor the check during trading
-hours replace a stop order at your broker. After a share split, check the stop you entered, because past prices are
-adjusted and your stop is not.
+hours replace a stop order at your broker.
+
+**Splits and bonus issues.** The daily run saves the ones Yahoo lists in each stock's document (`splits`). The bot and
+the app then restate your older trades, stops and buy points in today's shares; the entries themselves never change. A stop
+you changed on or after the split date (`stopAt`) is left alone. A trade written down after the split (`loggedAt`) may
+already be in new shares: its price against that day's close decides, and its id is then in the split's `skip` list. Dates
+are the market's own (`day`), so a US buy after midnight in Malaysia belongs to the session before. A fall of 25%
+or more in one day may be one that Yahoo has not listed yet, so that alert says to check first. Rights issues and
+spin-offs are not handled.
+
+**Fees.** Left blank, a trade's fees are estimated from Moomoo Malaysia's price list, minimums included (Bitcoin: Luno's
+0.6%). They use the same formulas as the backtests, so change both together.
 
 The bot token is a secret: it is read from the environment variable `TELEGRAM_BOT_TOKEN` and must never be
 committed to this public repository. Messages hold the stock, price and level, never quantities or account
