@@ -51,7 +51,7 @@ footer{padding-block:24px 60px;color:var(--soft);font-size:14px;border-top:1px s
 </style></head><body>
 <header><h1>Trade tracker</h1><nav id="nav" aria-label="Sections"><a href="#today">Today</a><a href="#stocks">My stocks</a><a href="#decisions">Decisions</a><a href="#journal">Journal</a></nav></header>
 <main id="main"><div class="empty">Loading your tracker…</div></main>
-<footer>This app proposes and records. It never sends an order to a broker. Prices are free, delayed daily closes from Yahoo Finance, so check your broker before trading. Tested on past prices, after costs: the US rules made between about −2% and +1% a year in 2017–2026 (two checks differ and are being re-run), against 13.8% for an S&amp;P 500 ETF. The Bursa rules lost about 0.6% a year in 2016–2026, the middle of 24 runs that ranged from a 3.1% loss to a 2.1% gain, against a 1.8% gain for a KLCI ETF. Past results don't predict future ones. Not financial advice.</footer>
+<footer>This app proposes and records. It never sends an order to a broker. Prices are free, delayed daily closes from Yahoo Finance, so check your broker before trading. Tested on past prices, after costs: the US rules lost about 1.5% a year in 2017–2026, the middle of 100 runs, most of them between a 4.6% loss and a 1.8% gain, against a 13.8% gain for an S&amp;P 500 ETF. The Bursa rules lost about 0.6% a year in 2016–2026, the middle of 24 runs that ranged from a 3.1% loss to a 2.1% gain, against a 1.8% gain for a KLCI ETF. Past results don't predict future ones. Not financial advice.</footer>
 <dialog id="dlg" aria-labelledby="dt"></dialog><div id="msg" role="status"></div>
 <script>{
 const $=i=>document.getElementById(i),main=$('main'),dlg=$('dlg');
@@ -146,7 +146,7 @@ function today(){const ov=D.latest.overview,m=ui.m,mk=ov?.markets?.[m],L=D.lates
   <div><h3>Headlines</h3><ul>${(ov.headlines||[]).slice(0,8).map(h=>`<li>${/^https:\/\//.test(h.link)?`<a href="${esc(h.link)}" target="_blank" rel="noopener">${esc(h.title)}</a>`:esc(h.title)}<br><span class="soft small">${esc(h.source)}</span></li>`).join('')||'<li class="soft">No headlines today.</li>'}</ul></div></section>`}
 function coin(b){return b?`<section><div class="item"><div><h3>Bitcoin</h3><p class="soft small">${esc((b.reasons||[]).join(' · '))}</p></div>${n4([['Price',b.currency+' '+price(b.close)],['Buy point',price(b.entry)],['Stop',price(b.stop)],['RSI',num(b.rsi,0)]])}${acts('BTC/MYR')}</div><p class="soft small">${esc(b.source)}</p></section>`:''}
 // Faiezi's choice after the US backtest. Newer scans carry the same warning at the start of `reasons`.
-const TESTED={us:'made between about −2% and +1% a year in 2017–2026, against 13.8% for an S&amp;P 500 ETF',bursa:'lost about 0.6% a year in 2016–2026, against a 1.8% gain for a KLCI ETF'};
+const TESTED={us:'lost about 1.5% a year in 2017–2026, against a 13.8% gain for an S&amp;P 500 ETF',bursa:'lost about 0.6% a year in 2016–2026, against a 1.8% gain for a KLCI ETF'};
 const testWarn=p=>p.action==='BUY SETUP'&&!String(p.reasons||'').startsWith('BACKTEST WARNING')?`<p class="warn small">Backtest warning: these rules ${TESTED[market(p.symbol)]}.</p>`:'';
 const fitNote=p=>{if(!p.shares||p.action!=='BUY SETUP')return'';const k=mainMode(),cur=MK[market(p.symbol)].cur,x=room(risk(k,cur),{symbol:p.symbol,price:p.entry,stop:p.stop},p.shares,cur);
   return x.why.length?`<p class="warn small">The suggested size is over your limits in your ${modeName(k)} account. ${x.fit?`The largest that fits is ${units(p.symbol,x.fit)}.`:'Nothing more fits.'}</p>`:''};
