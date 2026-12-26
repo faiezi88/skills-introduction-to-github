@@ -12,12 +12,11 @@ from pathlib import Path
 
 import pandas as pd
 
-from .alerts import MAX_CHASE, MAX_SETUPS, AlertNotSent, _price, send
-from .config import MARKETS, SETTINGS
+from .alerts import MAX_CHASE, MAX_SETUPS, AlertNotSent, _price, send, split_note
+from .config import MARKETS, SETTINGS, TIMEZONES
 from .daily import broke_out, doc_id, luno_last, tracked
 from .trading.risk import market_of
 
-TIMEZONES = {"bursa": "Asia/Kuala_Lumpur", "us": "America/New_York"}
 MAX_LEVEL_AGE = 7     # days: older buy setups are out of date
 
 
@@ -64,7 +63,7 @@ def find(market: str, state: dict, frames: dict[str, pd.DataFrame], btc: float |
             if key and last <= stop and key not in seen:
                 label = "" if mode == "manual" else "paper trade, "
                 out.append({"key": key, "kind": "stop", "text": f"STOP {name}: {label}now {_price(last)}, at or below "
-                                                                f"your stop of {_price(stop)}. The rule is to sell."})
+                                                                f"your stop of {_price(stop)}. The rule is to sell.{split_note(position)}"})
         decision = t.get("decision") or {}
         entry = decision.get("entry")
         key = f"{s}|buy:{entry:g}" if entry else None

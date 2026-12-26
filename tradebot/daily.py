@@ -70,7 +70,7 @@ def load_state(folder: Path) -> dict[str, dict[str, dict]]:
 
 
 def trades_frame(state: dict) -> pd.DataFrame:
-    cols = ["id", "at", "symbol", "side", "qty", "price", "fees", "stop", "target", "mode"]
+    cols = ["id", "at", "symbol", "side", "qty", "price", "fees", "stop", "target", "mode", "loggedAt", "stopAt", "stopSplit"]
     rows = [{**{c: None for c in cols}, **d["data"], "id": i} for i, d in state["trades"].items()]
     df = pd.DataFrame(rows, columns=cols)
     df["fees"] = pd.to_numeric(df["fees"]).fillna(0.0)
@@ -92,7 +92,7 @@ def note_splits(state: dict, prices) -> None:
     saved = state["latest"].get("risk") or {}
     state["latest"]["risk"] = {**saved, "data": {**saved.get("data", {}), "splits": {}}}
     df = trades_frame(state)
-    df["ts"] = [_local(t) for t in df["at"]]
+    df["ts"] = df["at"]
     state["latest"]["risk"]["data"]["splits"] = find_splits(df, prices, splits)
 
 
@@ -261,6 +261,8 @@ def tracked(state: dict) -> dict[str, dict]:
         pos = positions_from(df[df["mode"] == mode])
         for _, p in pos[pos["qty"] > 1e-9].iterrows():
             out[p["symbol"]][mode] = {k: (None if pd.isna(p[k]) else float(p[k])) for k in ("qty", "avg_cost", "stop", "target")}
+            if p["check"]:
+                out[p["symbol"]][mode]["check"] = True      # a split makes the stop uncertain
     return out
 
 

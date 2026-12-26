@@ -35,6 +35,10 @@ def _price(x: float) -> str:
     return f"{x:.2f}" if x >= 10 else f"{x:.3f}"
 
 
+def split_note(position: dict) -> str:
+    return " This share was split and your stop may not be converted right, so check it first." if position.get("check") else ""
+
+
 def _market_changes(docs: dict, state: dict) -> list[dict]:
     old = state["latest"].get("overview", {}).get("data", {}).get("markets", {})
     out = []
@@ -63,13 +67,20 @@ def _stock_alerts(doc: dict, followed: dict, before: dict, market_status: str | 
         stop = position.get("stop")
         if not stop:
             continue
+        if position.get("check"):
+            key = f"split:{mode}:{stop:g}"
+            active.add(key)
+            if key not in already:
+                label = "" if mode == "manual" else " for the paper trade"
+                out.append({"kind": "split", "text": f"SPLIT {name}: the number of shares changed. Check your stop{label}: "
+                                                     f"the tracker now uses {_price(stop)}. Save it again to confirm."})
         key = f"stop:{mode}:{stop:g}"
         if close <= stop:
             active.add(key)
             if key not in already:
                 label = "" if mode == "manual" else "paper trade, "
                 out.append({"kind": "stop", "text": f"STOP {name}: {label}closed at {_price(close)}, at or below "
-                                                    f"your stop of {_price(stop)}. The rule is to sell."})
+                                                    f"your stop of {_price(stop)}. The rule is to sell.{split_note(position)}"})
         elif key in already and close <= stop * (1 + RESET_GAP):
             active.add(key)
 
@@ -119,10 +130,10 @@ def find_alerts(docs: dict[str, dict], state: dict, market: str) -> dict:
             stocks += _stock_alerts(doc, follow.get(doc["symbol"], {}), before, status)
     latest = docs[f"latest/{market}"]
     alerts = ([a for a in stocks if a["kind"] == "stop"] + _market_changes(docs, state)
-              + [a for a in stocks if a["kind"] == "buy"] + _new_setups(latest))
+              + [a for a in stocks if a["kind"] in ("buy", "split")] + _new_setups(latest))
     kinds = {a["kind"] for a in alerts}
     title = ("Stop reached" if "stop" in kinds else "Market direction changed" if "market" in kinds
-             else "Buy point reached")
+             else "Check a stop" if "split" in kinds and not kinds & {"buy", "setup"} else "Buy point reached")
     lines = [a["text"] for a in alerts]
     if alerts:
         lines.append(f"{MARKETS[market].name} close of {latest['asOf']}, real but delayed prices. "

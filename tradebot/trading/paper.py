@@ -47,11 +47,13 @@ def positions_from(df: pd.DataFrame) -> pd.DataFrame:
     rows = {}
     for _, t in df.iterrows():
         p = rows.setdefault(t["symbol"], {"symbol": t["symbol"], "market": t["market"], "currency": t["currency"],
-                                          "qty": 0.0, "cost": 0.0, "realised": 0.0, "stop": None, "target": None})
+                                          "qty": 0.0, "cost": 0.0, "realised": 0.0, "stop": None, "target": None,
+                                          "check": False})
         if t["side"] == "buy":
             p["qty"] += t["qty"]
             p["cost"] += t["qty"] * t["price"] + t["fees"]
-            p["stop"] = t["stop"] if pd.notna(t["stop"]) else p["stop"]
+            if pd.notna(t["stop"]):
+                p["stop"], p["check"] = t["stop"], bool(t.get("check", False))
             p["target"] = t["target"] if pd.notna(t["target"]) else p["target"]
         else:
             avg = p["cost"] / p["qty"] if p["qty"] else 0
@@ -60,7 +62,8 @@ def positions_from(df: pd.DataFrame) -> pd.DataFrame:
             p["qty"] -= t["qty"]
     out = pd.DataFrame(rows.values())
     if out.empty:
-        return pd.DataFrame(columns=["symbol", "market", "currency", "qty", "avg_cost", "realised", "stop", "target"])
+        return pd.DataFrame(columns=["symbol", "market", "currency", "qty", "avg_cost", "realised", "stop", "target",
+                                     "check"])
     out["avg_cost"] = out["cost"] / out["qty"].where(out["qty"] > 0)
     return out.drop(columns="cost")
 
@@ -93,9 +96,16 @@ class PaperAccount:
             cash += (-v - t["fees"]) if t["side"] == "buy" else (v - t["fees"])
         return cash
 
+    def adjusted(self, mode: str | None = None) -> tuple[pd.DataFrame, dict]:
+        """Trades in today's share count, and the splits that were applied. The journal keeps what you really traded."""
+        t = self.trades(mode)
+        t["loggedAt"] = t["stopAt"] = t["ts"]      # written down when placed, and never edited after
+        found = find_splits(t, self.prices, self.splits)
+        return apply_splits(t, found), found
+
     def positions(self, mode: str | None = "paper") -> pd.DataFrame:
         """Open positions with average cost (FIFO-free average-cost method) and realised P&L."""
-        return positions_from(self.trades(mode))
+        return positions_from(self.adjusted(mode)[0])
 
     def held(self, symbol: str, mode: str = "paper") -> float:
         pos = self.positions(mode)
@@ -104,10 +114,9 @@ class PaperAccount:
 
     # ---------------------------------------------------------------- orders
     def state(self, currency: str, mode: str = "paper") -> AccountState:
-        trades = self.trades(mode)
+        trades, found = self.adjusted(mode)
         trades = trades[trades["currency"] == currency]
-        found = find_splits(trades, self.prices, self.splits)
-        state = account_state(apply_splits(trades, found), currency, SETTINGS.capital.get(currency, 0.0), self.prices,
+        state = account_state(trades, currency, SETTINGS.capital.get(currency, 0.0), self.prices,
                               Limits.from_settings(), sector_of)
         for s in sorted(set(trades.loc[trades["id"].astype(str).isin(found), "symbol"])):
             state.notes.append(f"{s}: share split since you bought, limits use the new share count and price")

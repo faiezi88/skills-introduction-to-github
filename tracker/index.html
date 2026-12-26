@@ -70,14 +70,15 @@ const tone=v=>v>0?'gain':v<0?'loss':'';
 const day=s=>{if(!s)return'–';const d=/^\d{4}-\d\d-\d\d$/.test(s)?new Date(s+'T12:00:00'):new Date(s);return isNaN(d)?'–':d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})};
 const local=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 // Trades in today's share count: after a split the bot saves a factor (tradebot/trading/splits.py). The saved journal is not changed.
-const split=t=>{const a=D.latest.risk?.splits?.[t.id];return a?{...t,qty:t.qty*a.factor,price:t.price/a.factor,target:t.target==null?null:t.target/a.factor,stop:a.stopWas!=null&&t.stop===a.stopWas?t.stop/a.factor:t.stop,split:a.factor}:t};
+const split=t=>{const a=D.latest.risk?.splits?.[t.id];if(!a)return t;const same=(t.stopAt??null)===(a.stopAt??null);
+  return{...t,qty:+(t.qty*a.factor).toFixed(6),price:t.price/a.factor,target:t.target==null?null:t.target/a.factor,stop:same&&a.stopWas!=null&&t.stop===a.stopWas?t.stop/a.stopFactor:t.stop,split:a.factor,check:same&&a.check}};
 const rows=c=>Object.entries(D[c]).map(([id,d])=>c==='trades'?split({...d,id}):({...d,id}));
 const byTime=(a,b)=>String(a.at).localeCompare(String(b.at))||a.id.localeCompare(b.id);
 // Same average-cost method as the bot (positions_from in tradebot/trading/paper.py).
 function book(mode){const pos={},closed=[];
   for(const t of rows('trades').filter(t=>t.mode===mode).sort(byTime)){
     const p=pos[t.symbol]??={symbol:t.symbol,name:t.name,qty:0,cost:0,realised:0,stop:null,target:null},fee=+t.fees||0;
-    if(t.side==='buy'){p.qty+=t.qty;p.cost+=t.qty*t.price+fee;p.stop=t.stop??p.stop;p.target=t.target??p.target}
+    if(t.side==='buy'){p.qty+=t.qty;p.cost+=t.qty*t.price+fee;if(t.stop!=null){p.stop=t.stop;p.check=!!t.check}p.target=t.target??p.target}
     else{const avg=p.qty?p.cost/p.qty:0,r=t.qty*(t.price-avg)-fee;p.realised+=r;p.cost-=avg*t.qty;p.qty-=t.qty;closed.push({...t,r})}
     if(p.qty<1e-9){p.qty=0;p.cost=0}}
   return{pos,open:Object.values(pos).filter(p=>p.qty>0).map(p=>({...p,avg:p.cost/p.qty})),closed}}
@@ -158,7 +159,7 @@ function stocks(){const all=follow(),held=all.filter(s=>s.paper||s.real),watch=a
   const card=s=>{const d=s.doc,cur=MK[market(s.symbol)].cur,pos=[['Real',s.real,'manual'],['Paper',s.paper,'paper']].filter(p=>p[1]);
     return`<article class="item"><div><div class="row"><h3>${esc(s.symbol)}</h3>${d?`<span class="tag ${d.level}">${esc(d.headline)}</span>`:''}</div><p>${esc(d?.name||s.dec?.name||'')}</p>${d?d.notes.map(n=>`<p class="soft small">${esc(n)}</p>`).join(''):'<p class="soft small">The first update arrives with the next daily run.</p>'}</div>
     <div>${d?.chart?`<svg class="spark" data-c="${esc(did(s.symbol))}" role="img" aria-label="Last 90 sessions"></svg>`:''}${n4([['Close',d?.close!=null?cur+' '+price(d.close):'–'],['Today',pct(d?.change),tone(d?.change)],['50-day average',price(d?.ma50)],['Trend checks',d?.trendTotal?`${d.trendPassed}/${d.trendTotal}`:'–']])}
-    ${pos.map(([l,p,mode])=>{const pl=d?.close!=null?(d.close-p.avg)*p.qty:null;return`<div style="margin-top:10px">${n4([[l+' holding',num(p.qty,market(s.symbol)==='crypto'?4:0)],['Average cost',price(p.avg)],['Profit or loss',`${signed(pl,cur)} <span class="small">${pct(d?.close!=null?d.close/p.avg-1:null)}</span>`,tone(pl)],['To stop',p.stop?`${price(p.stop)} <span class="small">(${pct(d?.close?p.stop/d.close-1:null)})</span>`:'Not set']])}<div class="row"><button data-do="sell" data-mode="${mode}" data-s="${esc(s.symbol)}">Log a sell</button><button data-do="stop" data-mode="${mode}" data-s="${esc(s.symbol)}">Change stop</button></div></div>`}).join('')}
+    ${pos.map(([l,p,mode])=>{const pl=d?.close!=null?(d.close-p.avg)*p.qty:null;return`<div style="margin-top:10px">${n4([[l+' holding',num(p.qty,market(s.symbol)==='crypto'?4:0)],['Average cost',price(p.avg)],['Profit or loss',`${signed(pl,cur)} <span class="small">${pct(d?.close!=null?d.close/p.avg-1:null)}</span>`,tone(pl)],['To stop',p.stop?`${price(p.stop)} <span class="small">(${pct(d?.close?p.stop/d.close-1:null)})</span>`:'Not set']])}${p.check?'<p class="warn small">This share was split. Check that the stop is right for the new price, then save it with Change stop.</p>':''}<div class="row"><button data-do="sell" data-mode="${mode}" data-s="${esc(s.symbol)}">Log a sell</button><button data-do="stop" data-mode="${mode}" data-s="${esc(s.symbol)}">Change stop</button></div></div>`}).join('')}
     ${!pos.length&&s.dec?`<p class="soft small" style="margin-top:8px">Plan: buy at ${price(s.dec.entry)}, stop ${price(s.dec.stop)}</p>`:''}</div>
     <div class="row">${pos.length?`<button data-do="buy" data-s="${esc(s.symbol)}">Buy more</button>`:acts(s.symbol)}</div></article>`};
   const sec=(t,a,e)=>`<section><h3>${t} ${a.length||''}</h3><div class="list">${sort(a).map(card).join('')||`<p class="empty">${e}</p>`}</div></section>`;
@@ -181,7 +182,7 @@ function journal(){const mode=ui.j,b=book(mode),list=rows('trades').filter(t=>t.
   return`<section class="hero"><div class="row between"><h2>Journal</h2><div class="row"><button class="main" data-do="trade" data-s="">Add a trade</button><button data-do="settings">Capital and risk</button></div></div><div style="margin-top:18px">${chips('j',[['paper','Paper trades'],['manual','Real trades']])}</div>
   <div class="facts">${fact('Open, MYR',signed(M.open,'MYR'),tone(M.open))}${fact('Closed, MYR',signed(M.done,'MYR'),tone(M.done))}${fact('Open, USD',signed(U.open,'USD'),tone(U.open))}${fact('Closed, USD',signed(U.done,'USD'),tone(U.done))}${fact('Winning sells',b.closed.length?`${wins} of ${b.closed.length}`:'–')}${mode==='paper'?fact('Paper cash',`MYR ${num(cash('MYR'),0)}`)+fact('Paper cash',`USD ${num(cash('USD'),0)}`):''}</div>${M.miss+U.miss?`<p class="soft small">${M.miss+U.miss} open holding has no price yet and is left out.</p>`:''}</section>
   <section><h3>Risk in your ${modeName(mode)} trades</h3><div class="two">${['MYR','USD'].map(c=>riskPanel(mode,c)).join('')}</div><p class="soft small" style="margin-top:14px">These limits only warn you. Change them under Capital and risk.${D.latest.risk?'':' Sectors and the fall from your peak appear after the next daily update.'}</p></section>
-  <section><div class="row between"><h3>${list.length} ${mode==='paper'?'paper':'real'} trades</h3>${list.length?'<button data-do="csv">Copy as CSV</button>':''}</div><div class="list">${list.map(t=>{const c=b.closed.find(x=>x.id===t.id);return`<article class="item"><div><div class="row"><h3>${esc(t.symbol)}</h3><span class="tag">${t.side==='buy'?'Buy':'Sell'}</span></div><p class="soft small">${day(t.at)}${t.note?' · '+esc(t.note):''}${t.split?` · Shown after a share split, ${num(t.split)} new shares for each old one`:''}</p></div>${n4([['Quantity',num(t.qty,market(t.symbol)==='crypto'?6:0)],['Price',price(t.price)],['Fees',num(+t.fees||0,2)],c?['Result',signed(c.r,MK[market(t.symbol)].cur),tone(c.r)]:['Stop',price(t.stop)]])}<button class="plain" data-do="del" data-c="trades" data-id="${esc(t.id)}">Delete</button></article>`}).join('')||`<p class="empty">${mode==='paper'?'No paper trades yet.':'No real trades yet. After you trade at your broker, add it here.'}</p>`}</div></section>`}
+  <section><div class="row between"><h3>${list.length} ${mode==='paper'?'paper':'real'} trades</h3>${list.length?'<button data-do="csv">Copy as CSV</button>':''}</div><div class="list">${list.map(t=>{const c=b.closed.find(x=>x.id===t.id);return`<article class="item"><div><div class="row"><h3>${esc(t.symbol)}</h3><span class="tag">${t.side==='buy'?'Buy':'Sell'}</span></div><p class="soft small">${day(t.at)}${t.note?' · '+esc(t.note):''}${t.split?` · Shown after a share split, ${num(t.split)} new shares for each old one`:''}</p>${t.check?'<p class="warn small">Check the stop. The split may not be counted in it.</p>':''}</div>${n4([['Quantity',num(t.qty,market(t.symbol)==='crypto'?6:0)],['Price',price(t.price)],['Fees',num(+t.fees||0,2)],c?['Result',signed(c.r,MK[market(t.symbol)].cur),tone(c.r)]:['Stop',price(t.stop)]])}<button class="plain" data-do="del" data-c="trades" data-id="${esc(t.id)}">Delete</button></article>`}).join('')||`<p class="empty">${mode==='paper'?'No paper trades yet.':'No real trades yet. After you trade at your broker, add it here.'}</p>`}</div></section>`}
 
 const V={today,stocks,decisions,journal};
 const view=()=>V[location.hash.slice(1)]?location.hash.slice(1):'today';
@@ -203,7 +204,7 @@ function open(d){draft=d;const k=d.kind,s=d.sym||'',p=findProposal(s),b=market(s
     watch:[s?'Watch '+s:'Add a stock',sym+(s?'':F('name','Name, optional',''))+`<div class="f2">${F('entry','Buy point',plan.entry??'',N)}${F('stop','Planned stop',plan.stop??'',N)}</div>`+why('What are you waiting for?')],
     skip:['Skip '+s,why('Why skip it?')],
     sell:['Sell '+s,nums(live(s),held?.qty,'sell')+why('Why are you selling?')],
-    stop:['Change stop for '+s,F('stop','New stop',held?.stop??'',N+' required')],
+    stop:['Change stop for '+s,F('stop','New stop',held?.stop!=null?+held.stop.toFixed(4):'',N+' required')],
     trade:['Add a trade',mode+`<div class="f2">${sym}<label for="side">Side<select id="side"><option value="buy">Buy</option><option value="sell">Sell</option></select></label></div>`+nums()+why('Note, optional')],
     edit:['Edit reason',why('Reason',D.decisions[d.id]?.reason)],
     del:['Delete this entry?',`<p>${d.col==='trades'?'Your holdings and profit will be recalculated without this trade.':'The stock stops being followed if you have no other decision or trade on it.'}</p>`],
@@ -219,7 +220,7 @@ function trade(){const k=draft.kind;if(!['buy','sell','trade'].includes(k))retur
 // Same checks as the bot's check_order (tradebot/trading/risk.py).
 function problems(t){const e=[],w=[],v=t.qty*t.price,cap=capital(t.m.cur);
   if(!t.symbol)e.push('Enter a symbol.');if(!(t.qty>0)||!(t.price>0)){e.push('Enter a quantity and a price above zero.');return[e,w]}
-  if(t.m.lot===100&&t.qty%100)e.push('Bursa trades in lots of 100 shares.');
+  if(t.m.lot===100&&t.qty%100&&!(t.side==='sell'&&Math.abs(t.qty-(book(t.mode).pos[t.symbol]?.qty||0))<1e-6))e.push('Bursa trades in lots of 100 shares.');
   if(t.side==='buy'){if(t.mode==='paper'&&v+t.fees>cash(t.m.cur)+1e-9)e.push(`Not enough paper cash: ${t.m.cur} ${num(cash(t.m.cur),2)} available.`);
     if(v>cap*.25*1.0001)w.push(`This is ${Math.round(v/cap*100)}% of your capital. The limit in your rules is 25%.`);
     if(t.stop==null)w.push('No stop set. Minervini and O\'Neil both decide the exit before the entry.');else if(t.stop>=t.price)e.push('The stop must be below the buy price.');else if(1-t.stop/t.price>.08+1e-9)w.push(`The stop is ${((1-t.stop/t.price)*100).toFixed(1)}% away. Your maximum is 8%.`);
@@ -235,15 +236,15 @@ const close=()=>{draft=null;dlg.close()};
 async function save(){const d=draft,k=d.kind,t=trade(),bad=m=>{$('chk').innerHTML=`<p class="warn">${esc(m)}</p>`};
   const put=(c,o)=>db.collection(c).add(o),name=s=>D.stocks[did(s)]?.name||findProposal(s)?.name||lastDecision(s)?.name||(market(s)==='crypto'?'Bitcoin':val('name'))||'';
   const decide=(s,a,x={})=>{const p=findProposal(s),b=market(s)==='crypto'?D.latest.btc:null,L=p||b||{};return put('decisions',{symbol:s,name:name(s),action:a,reason:val('reason'),at:new Date().toISOString(),price:live(s)??x.price??null,entry:L.entry??null,stop:L.stop??null,score:p?.score??null,marketStatus:D.latest.overview?.markets?.[market(s)]?.status??null,...x})};
-  if(t){const[e]=problems(t);if(e.length)return bad(e[0]);const{m,...o}=t;
-    const ref=await put('trades',{...o,currency:m.cur,name:name(t.symbol),note:val('reason'),at:stamp()});
+  if(t){const[e]=problems(t);if(e.length)return bad(e[0]);const{m,...o}=t,now=new Date().toISOString();
+    const ref=await put('trades',{...o,currency:m.cur,name:name(t.symbol),note:val('reason'),at:stamp(),loggedAt:now,stopAt:t.stop==null?null:stamp()});
     if(k==='buy')await decide(t.symbol,'buy',{tradeId:ref.id,entry:t.price,stop:t.stop,price:t.price}).catch(()=>{throw{partial:1}});
     return`${t.side==='buy'?'Buy':'Sell'} recorded. No order was sent.`}
   if(k==='watch'){let s=(d.sym||val('sym')).toUpperCase();if(s==='BTC')s='BTC/MYR';if(/^\d{4}[A-Z]*$/.test(s))s+='.KL';if(!/^[A-Z0-9.\/-]{1,15}$/.test(s))return bad('Enter a symbol such as 1155.KL or AAPL.');
     const e=nv('entry'),st=nv('stop');if(e&&st&&st>=e)return bad('The stop must be below the buy point.');await decide(s,'watch',{entry:e,stop:st});return'Added to your watchlist.'}
   if(k==='skip'){await decide(d.sym,'skip');return'Skipped. It is still followed so you can compare later.'}
   if(k==='edit'){await db.doc('decisions/'+d.id).update({reason:val('reason')});return'Saved.'}
-  if(k==='stop'){const v=nv('stop'),last=rows('trades').filter(x=>x.symbol===d.sym&&x.mode===d.mode&&x.side==='buy').sort(byTime).pop();if(!(v>0))return bad('Enter a stop above zero.');await db.doc('trades/'+last.id).update({stop:v});return'Stop changed. Change it at your broker too if this is a real trade.'}
+  if(k==='stop'){const v=nv('stop'),last=rows('trades').filter(x=>x.symbol===d.sym&&x.mode===d.mode&&x.side==='buy').sort(byTime).pop();if(!(v>0))return bad('Enter a stop above zero.');await db.doc('trades/'+last.id).update({stop:v,stopAt:new Date().toISOString(),stopSplit:last.split||1});return'Stop changed. Change it at your broker too if this is a real trade.'}
   if(k==='del'){await db.doc(d.col+'/'+d.id).delete();return'Deleted.'}
   if(k==='settings'){const a=nv('cm'),b=nv('cu'),r=nv('risk');if(!(a>0&&b>0&&r>0&&r<=5))return bad('Enter amounts above zero, and a risk of 5% or less.');const l=[nv('lo'),nv('ls'),nv('lp')];if(l.some(x=>x==null||!(x>=0&&x<=100)))return bad('Enter limits from 0 to 100%.');await db.doc('settings/main').set({capitalMYR:a,capitalUSD:b,riskPct:r,openRiskPct:l[0],sectorPct:l[1],pausePct:l[2]});return'Saved. The next scan uses it.'}}
 dlg.addEventListener('input',check);dlg.addEventListener('cancel',()=>draft=null);

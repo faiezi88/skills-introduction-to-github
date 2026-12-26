@@ -55,7 +55,9 @@ Each level alerts once, and can alert again after the price has moved 3% back. P
 from the free, delayed feeds, so these alerts come after the close. Neither they nor the check during trading
 hours replace a stop order at your broker. After a share split
 or bonus issue, the daily run converts your trades and stops to the new share count without changing the saved
-journal. On the day of the split itself, before that run, a false stop alert is possible, and the buy points and
+journal. If it can't be sure which share count a stop is in, for example because the stop was changed on the day of
+the split, the app and the phone alert ask you to check it. Saving the stop again confirms it. On the day of the
+split itself, before that run, a false stop alert is possible, and the buy points and
 stops in your decisions are not converted, so check those yourself.
 
 The bot token is a secret: it is read from the environment variable `TELEGRAM_BOT_TOKEN` and must never be
