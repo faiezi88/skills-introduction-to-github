@@ -9,7 +9,6 @@ A proposal made at a close becomes a buy-stop order for the next session only:
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
 
 import numpy as np
@@ -17,6 +16,7 @@ import pandas as pd
 
 from ..config import SETTINGS
 from ..strategy.proposals import round_tick, size_position
+from ..trading.fees import bursa_cost
 from ..trading.limits import AccountState, DrawdownPause, Limits, check_limits
 
 
@@ -27,14 +27,6 @@ class Rules:
     vcp_only: bool = False
     costs: bool = True
     max_step: float = 0.0         # skip stocks where one Bursa price step is more than this share of the entry
-
-
-def bursa_cost(value: float) -> float:
-    """Fees for one order, from Moomoo MY's published list (a low-cost broker, checked December 2026).
-
-    Commission 0.03% + RM3 platform fee + 0.03% clearing, all with 8% SST, then stamp duty of RM1 per RM1,000.
-    """
-    return (value * 0.0003 + 3 + min(value * 0.0003, 1000)) * 1.08 + min(math.ceil(value / 1000), 1000)
 
 
 def tick(price: float, market: str) -> float:

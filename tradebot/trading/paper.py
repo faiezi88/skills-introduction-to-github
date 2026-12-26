@@ -13,6 +13,7 @@ from pathlib import Path
 import pandas as pd
 
 from ..config import DB_PATH, MARKETS, SETTINGS
+from .fees import order_fee
 from ..data.universe import sector_of
 from .limits import AccountState, Limits, account_state, check_limits, closes
 from .risk import check_order, market_of
@@ -123,7 +124,7 @@ class PaperAccount:
             else:
                 risk.warnings += [f"over limit: {o}" for o in over]
             risk.warnings += state.notes + ([] if sector else [f"{symbol}: sector unknown, sector limit not checked"])
-        fees = qty * price * m.fee_pct
+        fees = order_fee(m.key, qty * price, qty, side.lower() == "sell")
         return {"symbol": symbol, "side": side, "qty": qty, "price": price, "value": qty * price,
                 "fees": fees, "currency": m.currency, "stop": stop, "cash_before": cash,
                 "risk_if_stopped": (price - stop) * qty if stop and side == "buy" else None,

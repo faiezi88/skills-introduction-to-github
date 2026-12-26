@@ -35,19 +35,19 @@ class MarketSpec:
     lot_size: int = 1
     min_price: float = 0.0
     min_avg_value: float = 0.0  # 50-day average daily traded value (price * volume)
-    fee_pct: float = 0.0
+    fee_pct: float = 0.0        # Bitcoin only; shares use trading/fees.py
 
 
 MARKETS: dict[str, MarketSpec] = {
     "bursa": MarketSpec(
         key="bursa", name="Bursa Malaysia", currency="MYR",
         index_symbol="^KLSE", lot_size=100,
-        min_price=0.30, min_avg_value=1_000_000, fee_pct=0.0015,
+        min_price=0.30, min_avg_value=1_000_000,
     ),
     "us": MarketSpec(
         key="us", name="US Stocks", currency="USD",
         index_symbol="^GSPC", extra_indices=("^IXIC",), lot_size=1,
-        min_price=10.0, min_avg_value=10_000_000, fee_pct=0.0,
+        min_price=10.0, min_avg_value=10_000_000,
     ),
     "crypto": MarketSpec(
         key="crypto", name="Bitcoin", currency="MYR",

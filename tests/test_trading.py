@@ -38,12 +38,12 @@ def test_requires_confirmation(acct):
 
 def test_buy_sell_cycle(acct):
     acct.place("AAPL", "buy", 10, 100, 93, confirmed=True)
-    assert acct.cash("USD") == pytest.approx(5000 - 1000)
+    assert acct.cash("USD") == pytest.approx(5000 - 1000 - 1.42)  # USD1.42 in fees
     acct.place("AAPL", "sell", 10, 120, confirmed=True)
     pos = acct.positions()
     row = pos[pos["symbol"] == "AAPL"].iloc[0]
-    assert row["qty"] == 0 and row["realised"] == pytest.approx(200)
-    assert acct.cash("USD") == pytest.approx(5200)
+    assert row["qty"] == 0 and row["realised"] == pytest.approx(200 - 1.42 - 1.52)
+    assert acct.cash("USD") == pytest.approx(5200 - 1.42 - 1.52)
 
 
 def test_cannot_oversell_or_overspend(acct):
@@ -80,3 +80,15 @@ def test_scan_demo_runs():
 
     df, m = scan("bursa", min_tt=7)
     assert m["universe"] > 0 and {"symbol", "action", "entry", "stop", "shariah"} <= set(df.columns)
+
+
+def test_paper_fees_match_the_backtest():
+    from tradebot.backtest.engine import bursa_cost
+    from tradebot.trading.fees import order_fee
+
+    assert order_fee("bursa", 2_500, 1_000) == round(bursa_cost(2_500), 2)
+    assert 2 * order_fee("bursa", 2_500, 1_000) / 2_500 == pytest.approx(0.0063, abs=0.0002)  # a round trip
+    assert 2 * order_fee("bursa", 1_250, 1_000) / 1_250 == pytest.approx(0.0097, abs=0.0002)
+    assert order_fee("us", 1_000, 10) == pytest.approx(1.42, abs=0.01)
+    assert order_fee("us", 1_000, 10, sell=True) > order_fee("us", 1_000, 10)
+    assert order_fee("crypto", 1_000, 0.01) == pytest.approx(6.0)

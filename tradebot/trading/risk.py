@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from ..config import MARKETS, SETTINGS
+from .fees import order_fee
 
 
 @dataclass
@@ -36,8 +37,8 @@ def check_order(symbol: str, side: str, qty: float, price: float, cash: float, h
     value = qty * price
     capital = SETTINGS.capital.get(m.currency, 0)
     if side == "buy":
-        if value * (1 + m.fee_pct) > cash + 1e-9:
-            r.errors.append(f"not enough {m.currency} cash ({cash:,.2f} available, need {value:,.2f})")
+        if value + order_fee(m.key, value, qty) > cash + 1e-9:
+            r.errors.append(f"not enough {m.currency} cash ({cash:,.2f} available, need {value + order_fee(m.key, value, qty):,.2f} with fees)")
         if capital and value > capital * SETTINGS.max_position_pct * 1.0001:
             r.warnings.append(f"position is {value / capital:.0%} of capital (limit {SETTINGS.max_position_pct:.0%})")
         if stop is None:
