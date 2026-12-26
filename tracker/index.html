@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Trade tracker</title>
+<meta name="claude:search" content="A personal trade tracker and journal. A daily scan of Bursa Malaysia, US stocks and Bitcoin fills it with market status, trade proposals and an update for each followed stock. The owner chooses Buy, Watch or Skip with a reason, and logs paper and real trades. Dark plum app with four tabs; also a watchlist, portfolio and decision log.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;500&family=Inter:wght@400;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#1a0f1f;--up:#26182d;--line:#46344f;--ink:#fff;--soft:#c4b3d2;--rose:#ff8fa3;--gain:#8fe0c2}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+header,main,footer{max-width:1240px;margin:auto;padding-inline:max(16px,3vw)}
+header{display:flex;flex-wrap:wrap;gap:4px 24px;align-items:center;justify-content:space-between;padding-block:14px 0}
+h1{font:500 20px/1.2 "Inter Tight",Inter,sans-serif;margin:0}
+h2{font:300 clamp(32px,5.4vw,52px)/1.05 "Inter Tight",Inter,sans-serif;margin:0;letter-spacing:-.02em;text-wrap:balance}
+h3{font:500 22px/1.2 "Inter Tight",Inter,sans-serif;margin:0}
+p{margin:0}.soft{color:var(--soft)}.small{font-size:14px}.gain{color:var(--gain)}.loss{color:var(--rose)}
+nav{display:flex;overflow-x:auto;scrollbar-width:none}
+nav a{flex:none;color:var(--soft);text-decoration:none;padding:12px 12px 10px;border-bottom:2px solid transparent}
+nav a[aria-current]{color:var(--ink);border-color:var(--rose)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:8px 16px;border:1px solid var(--line);border-radius:8px;background:none;cursor:pointer}
+button:hover{background:var(--up)}button.main{background:var(--rose);color:#1a0f1f;border-color:var(--rose);font-weight:600}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:disabled{opacity:.45;cursor:default}button.plain{border:0;padding-inline:8px;color:var(--soft);text-decoration:underline;text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--rose);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.between{justify-content:space-between}
+section{padding-block:28px}section+section{border-top:1px solid var(--line)}
+.hero{position:relative;padding-top:22px}.hero svg{display:block;width:100%;height:clamp(200px,34vw,340px);margin-top:10px}
+.facts{display:flex;flex-wrap:wrap;gap:10px 32px;margin-top:14px}.facts b{display:block;font:300 26px/1.2 "Inter Tight",Inter,sans-serif}
+.list{display:grid;margin-top:10px}.item{padding-block:18px;border-top:1px solid var(--line);display:grid;gap:8px 28px;grid-template-columns:minmax(0,1.3fr) minmax(0,1.7fr) auto;align-items:start}
+.item:first-child{border-top:0}.nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 14px}.nums span{font-size:13px;color:var(--soft);display:block}
+.tag{font-size:13px;border:1px solid var(--line);border-radius:99px;padding:1px 9px;color:var(--soft);white-space:nowrap}
+.tag.act{background:var(--rose);color:#1a0f1f;border-color:var(--rose);font-weight:600}.tag.look{color:var(--rose);border-color:var(--rose)}
+.spark{width:100%;height:46px;display:block}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:24px 48px}
+ul{margin:8px 0 0;padding:0;list-style:none}li{padding-block:8px;border-top:1px solid var(--line)}li:first-child{border:0}
+a{color:inherit;text-underline-offset:3px}
+.empty{padding:28px 0;max-width:60ch;color:var(--soft)}
+#msg{position:fixed;inset:auto 16px 16px;max-width:520px;margin:auto;background:var(--ink);color:var(--bg);border-radius:10px;padding:12px 16px;z-index:9}#msg:empty{display:none}
+dialog{background:var(--up);color:var(--ink);border:1px solid var(--line);border-radius:14px;width:min(560px,calc(100vw - 24px));max-height:92dvh;padding:20px;overflow:auto}
+dialog::backdrop{background:#0009}
+form{display:grid;gap:12px;margin-top:14px}.f2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+label{display:grid;gap:4px;font-size:14px;color:var(--soft)}
+input,select,textarea{width:100%;min-height:44px;font-size:16px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:9px 11px}
+textarea{min-height:76px;resize:vertical}
+.warn{color:var(--rose)}
+footer{padding-block:24px 60px;color:var(--soft);font-size:14px;border-top:1px solid var(--line)}
+@media(max-width:820px){.item{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:420px){.nums{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style></head><body>
+<header><h1>Trade tracker</h1><nav id="nav" aria-label="Sections"><a href="#today">Today</a><a href="#stocks">My stocks</a><a href="#decisions">Decisions</a><a href="#journal">Journal</a></nav></header>
+<main id="main"><div class="empty">Loading your tracker…</div></main>
+<footer>This app proposes and records. It never sends an order to a broker. Prices are free, delayed daily closes from Yahoo Finance, so check your broker before trading. Tested on past prices, after costs: the US rules made about 0.7% a year in 2017–2026, against 13.8% for an S&amp;P 500 ETF. The Bursa rules made about 3% a year in 2016–2026, against 1.8% for a KLCI ETF, and that gap could be luck. Past results don't predict future ones. Not financial advice.</footer>
+<dialog id="dlg" aria-labelledby="dt"></dialog><div id="msg" role="status"></div>
+<script>{
+const $=i=>document.getElementById(i),main=$('main'),dlg=$('dlg');
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MK={bursa:{n:'Bursa Malaysia',i:'KLCI',cur:'MYR',lot:100,fee:.0015},us:{n:'US stocks',i:'S&P 500',cur:'USD',lot:1,fee:0},crypto:{n:'Bitcoin',i:'Bitcoin in ringgit',cur:'MYR',lot:0,fee:.006}};
+const market=s=>/\/|^BTC/i.test(s)?'crypto':/\.KL$/i.test(s)?'bursa':'us';
+const did=s=>s.replace('/','-');
+const D={trades:{},decisions:{},settings:{},latest:{},stocks:{}},ready=new Set();
+const COLS=Object.keys(D);
+let db=null,down='',ui={m:'bursa',f:'all',d:'all',j:'paper',more:0},draft=null;
+const num=(v,d)=>v==null||!isFinite(v)?'–':Number(v).toLocaleString('en-MY',{minimumFractionDigits:d??0,maximumFractionDigits:d??3});
+const price=v=>v==null?'–':num(v,Math.abs(v)>=1000?0:Math.abs(v)<1?3:2);
+const pct=(v,d=1)=>v==null||!isFinite(v)?'–':(v>0?'+':v<0?'−':'')+Math.abs(v*100).toFixed(d)+'%';
+const signed=(v,cur)=>v==null||!isFinite(v)?'–':(v>0?'+':v<0?'−':'')+cur+' '+num(Math.abs(v),2);
+const tone=v=>v>0?'gain':v<0?'loss':'';
+const day=s=>{if(!s)return'–';const d=/^\d{4}-\d\d-\d\d$/.test(s)?new Date(s+'T12:00:00'):new Date(s);return isNaN(d)?'–':d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})};
+const local=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const rows=c=>Object.entries(D[c]).map(([id,d])=>({...d,id}));
+const byTime=(a,b)=>String(a.at).localeCompare(String(b.at))||a.id.localeCompare(b.id);
+// Same average-cost method as the bot (positions_from in tradebot/trading/paper.py).
+function book(mode){const pos={},closed=[];
+  for(const t of rows('trades').filter(t=>t.mode===mode).sort(byTime)){
+    const p=pos[t.symbol]??={symbol:t.symbol,name:t.name,qty:0,cost:0,realised:0,stop:null,target:null},fee=+t.fees||0;
+    if(t.side==='buy'){p.qty+=t.qty;p.cost+=t.qty*t.price+fee;p.stop=t.stop??p.stop;p.target=t.target??p.target}
+    else{const avg=p.qty?p.cost/p.qty:0,r=t.qty*(t.price-avg)-fee;p.realised+=r;p.cost-=avg*t.qty;p.qty-=t.qty;closed.push({...t,r})}
+    if(p.qty<1e-9){p.qty=0;p.cost=0}}
+  return{pos,open:Object.values(pos).filter(p=>p.qty>0).map(p=>({...p,avg:p.cost/p.qty})),closed}}
+const capital=cur=>+(D.settings.main?.['capital'+cur])||(cur==='MYR'?10000:5000);
+const cash=cur=>rows('trades').filter(t=>t.mode==='paper'&&MK[market(t.symbol)].cur===cur).reduce((c,t)=>c+(t.side==='buy'?-1:1)*t.qty*t.price-(+t.fees||0),capital(cur));
+const lastDecision=s=>rows('decisions').filter(d=>d.symbol===s).sort(byTime).pop();
+const findProposal=s=>['bursa','us'].flatMap(m=>D.latest[m]?.proposals||[]).find(p=>p.symbol===s);
+const live=s=>D.stocks[did(s)]?.close??findProposal(s)?.close??(market(s)==='crypto'?D.latest.btc?.close:null);
+
+function line(svg,c,big){const w=svg.clientWidth,h=svg.clientHeight,v=c?.close||[];if(!w||v.length<2){svg.innerHTML='';return}
+  const lo=Math.min(...v),hi=Math.max(...v),r=hi-lo||1,pt=big?34:4,pb=big?30:4,right=big?84:2,x=i=>i/(v.length-1)*(w-right),y=n=>pt+(hi-n)/r*(h-pt-pb);
+  const path=v.map((n,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(n).toFixed(1)).join(''),end=v.length-1;
+  const hiI=v.indexOf(hi),t=(X,Y,s,a='start',f='var(--soft)',z=13)=>`<text x="${X}" y="${Y}" text-anchor="${a}" fill="${f}" font-size="${z}">${esc(s)}</text>`;
+  svg.innerHTML=(big?`<path d="${path}L${x(end)} ${h-pb}L0 ${h-pb}Z" fill="#8f7aa8" opacity=".28"/>`:'')+`<path d="${path}" fill="none" stroke="${big?'#ff8fa3':'#c4b3d2'}" stroke-width="${big?2.5:1.6}" stroke-linejoin="round"/>`+
+   (big?`<circle cx="${x(end)}" cy="${y(v[end])}" r="5" fill="#fff"/>`+t(x(end)+10,y(v[end])+6,price(v[end]),'start','#fff',17)+
+   (hiI<end*.9?t(Math.max(40,Math.min(x(hiI),w-right-50)),y(hi)-10,'High '+price(hi),'middle'):'')+t(0,h-8,day(c.dates[0]))+t(x(end),h-8,day(c.dates[end]),'end'):'')}
+const charts=()=>{for(const s of main.querySelectorAll('svg[data-c]')){const k=s.dataset.c;line(s,k[0]==='@'?D.latest.overview?.charts?.[k.slice(1)]:D.stocks[k]?.chart,k[0]==='@')}};
+const ro=new ResizeObserver(charts);ro.observe(main);
+
+const chips=(key,opts)=>`<div class="row" role="group">${opts.map(([v,l])=>`<button data-set="${key}:${v}" aria-pressed="${ui[key]===v}">${esc(l)}</button>`).join('')}</div>`;
+const fact=(l,v,c='')=>`<div><span class="soft small">${l}</span><b class="${c}">${v}</b></div>`;
+const n4=a=>`<div class="nums">${a.map(([l,v,c])=>`<div><span>${l}</span><div class="${c||''}">${v}</div></div>`).join('')}</div>`;
+
+function alerts(){const held=new Set([...book('paper').open,...book('manual').open].map(p=>p.symbol));
+  return follow().filter(s=>s.doc&&['act','look'].includes(s.doc.level)&&(held.has(s.symbol)||s.dec?.action!=='skip'))}
+function follow(){const paper=book('paper'),real=book('manual'),set=new Set([...rows('decisions'),...rows('trades')].map(d=>d.symbol));
+  return[...set].map(s=>({symbol:s,doc:D.stocks[did(s)],dec:lastDecision(s),paper:paper.open.find(p=>p.symbol===s),real:real.open.find(p=>p.symbol===s)}))}
+
+function today(){const ov=D.latest.overview,m=ui.m,mk=ov?.markets?.[m],L=D.latest[m],btc=D.latest.btc;
+  if(!ov)return`<div class="empty"><h2>No update yet</h2><p>The bot fills this page after its first daily run.</p></div>`;
+  const st=mk?.status,title=m==='crypto'?(st?`Bitcoin is in ${st==='Correction'?'a correction':st==='Confirmed Uptrend'?'a confirmed uptrend':'an uptrend under pressure'}`:'No Bitcoin status today'):
+    st==='Correction'?`${MK[m].n} ${m==='us'?'are':'is'} in a correction`:st==='Confirmed Uptrend'?`${MK[m].n} ${m==='us'?'are':'is'} in a confirmed uptrend`:st?`The ${m==='us'?'US':'Bursa'} uptrend is under pressure`:'No market status today';
+  const age=(Date.now()-new Date((m==='crypto'?btc:L)?.updatedAt||0))/864e5,al=alerts();
+  return`<section class="hero"><div class="row between">${chips('m',[['bursa','Bursa'],['us','US'],['crypto','Bitcoin']])}<span class="soft small">${m==='crypto'?`Updated ${day(btc?.updatedAt)}`:L?`Prices as of close ${day(L.asOf)}`:'No scan yet'}</span></div>
+  ${(m==='crypto'?btc:L)&&age>4?`<p class="warn" style="margin-top:12px">The last update is ${Math.floor(age)} days old. The daily run may have stopped.</p>`:''}${L?.demo||ov.demo?'<p class="warn">Demo data, not real prices.</p>':''}
+  <h2 style="margin-top:22px">${title}</h2><p class="soft" style="margin-top:8px">${esc(mk?.advice||'')}</p>
+  <svg data-c="@${m}" role="img" aria-label="${MK[m].i}, last 90 sessions"></svg>
+  <div class="facts">${fact(MK[m].i+', 1 month',pct(mk?.chg_1m),tone(mk?.chg_1m))}${fact('From its high',pct(mk?.pct_off_high))}${mk?.exposure?fact('Suggested invested',`${Math.round(mk.exposure[0]*100)}–${Math.round(mk.exposure[1]*100)}%`):''}${m==='crypto'?fact('Signal',esc(btc?.signal||'–')):fact('Heavy selling days',mk?.distribution_days??'–')}</div></section>
+  ${al.length?`<section><h3>Needs your attention</h3><ul>${al.map(s=>`<li class="row between"><span><b>${esc(s.symbol)}</b> <span class="tag ${s.doc.level}">${esc(s.doc.headline)}</span><br><span class="soft">${esc(s.doc.notes[0])}</span></span><a href="#stocks">Open My stocks</a></li>`).join('')}</ul></section>`:''}
+  ${m==='crypto'?coin(btc):props(L,m)}
+  <section class="two"><div><h3>World situation</h3><ul>${(ov.world||[]).map(w=>`<li><div class="row between"><span>${esc(w.label)}</span><span>${num(w.last,2)} <span class="soft small">${pct(w.chg_1m)} in 1 month</span></span></div><span class="small ${w.risk?'warn':'soft'}">${esc(w.note)}</span></li>`).join('')||'<li class="soft">No data today.</li>'}</ul></div>
+  <div><h3>Headlines</h3><ul>${(ov.headlines||[]).slice(0,8).map(h=>`<li>${/^https:\/\//.test(h.link)?`<a href="${esc(h.link)}" target="_blank" rel="noopener">${esc(h.title)}</a>`:esc(h.title)}<br><span class="soft small">${esc(h.source)}</span></li>`).join('')||'<li class="soft">No headlines today.</li>'}</ul></div></section>`}
+function coin(b){return b?`<section><div class="item"><div><h3>Bitcoin</h3><p class="soft small">${esc((b.reasons||[]).join(' · '))}</p></div>${n4([['Price',b.currency+' '+price(b.close)],['Buy point',price(b.entry)],['Stop',price(b.stop)],['RSI',num(b.rsi,0)]])}${acts('BTC/MYR')}</div><p class="soft small">${esc(b.source)}</p></section>`:''}
+// Faiezi's choice after the US backtest. Newer scans carry the same warning at the start of `reasons`.
+const usWarn=p=>market(p.symbol)==='us'&&p.action==='BUY SETUP'&&!String(p.reasons||'').startsWith('BACKTEST WARNING')?'<p class="warn small">Backtest warning: these rules made about 0.7% a year in 2017–2026, against 13.8% for an S&amp;P 500 ETF.</p>':'';
+const acts=(s,go)=>`<div class="row"><button class="${go?'main':''}" data-do="buy" data-s="${esc(s)}">Buy</button><button data-do="watch" data-s="${esc(s)}">Watch</button><button data-do="skip" data-s="${esc(s)}">Skip</button></div>`;
+function props(L,m){if(!L)return`<section class="empty">The first ${MK[m].n} scan has not run yet.</section>`;
+  const all=L.proposals||[],un=all.filter(p=>!lastDecision(p.symbol)),show=ui.f==='new'?all.filter(p=>p.isNew):ui.f==='open'?un:ui.f==='shariah'?all.filter(p=>p.shariah==='yes'):all,cap=ui.more?show:show.slice(0,10);
+  const f=[['all',`All ${all.length}`],['new',`New ${all.filter(p=>p.isNew).length}`],['open',`Undecided ${un.length}`]];if(m==='bursa')f.push(['shariah','Shariah']);
+  return`<section><div class="row between"><div><h3>${L.found} stocks pass the screen</h3><p class="soft small">${L.found>all.length?`The best ${all.length} are listed. `:''}Scanned ${num(L.universe)} stocks. RS is strength against the whole market, 1 to 99. CAN SLIM: capital letter passes, small letter fails, dot has no data.</p></div>${chips('f',f)}</div>
+  <div class="list">${cap.map(p=>{const d=lastDecision(p.symbol);return`<article class="item"><div><div class="row"><h3>${esc(p.symbol)}</h3>${p.isNew?'<span class="tag look">New</span>':''}<span class="tag">${esc(p.action)}</span>${d?`<span class="tag">You: ${esc(d.action)}</span>`:''}</div><p>${esc(p.name)}</p>${usWarn(p)}<p class="soft small">${esc(p.reasons)}${m==='bursa'?` · Shariah: ${p.shariah==='yes'?'yes':p.shariah==='no'?'no':'unknown'}`:''}</p></div>
+   ${n4([['Close',price(p.close)],['Buy point',price(p.entry)],['Stop',`${price(p.stop)} <span class="small">(${pct(-p.stop_pct)})</span>`],['Target',price(p.target)],['Score',num(p.score,0)],['RS rating',num(p.rs,0)],['CAN SLIM',esc(p.canslim)],['Suggested size',p.shares?num(p.shares)+' shares':'Too small']])}${acts(p.symbol,p.action==='BUY SETUP')}</article>`}).join('')||'<p class="empty">Nothing here. Choose another filter.</p>'}</div>
+  ${show.length>10?`<button data-set="more:${ui.more?'':'1'}">${ui.more?'Show fewer':`Show all ${show.length}`}</button>`:''}
+  ${L.dropped?.length?`<p class="soft small" style="margin-top:14px">No longer passing since the last scan: ${esc(L.dropped.join(', '))}</p>`:''}</section>`}
+
+const LV={act:0,look:1,ok:2,info:3};
+function stocks(){const all=follow(),held=all.filter(s=>s.paper||s.real),watch=all.filter(s=>!s.paper&&!s.real&&s.dec?.action==='watch'),rest=all.filter(s=>!s.paper&&!s.real&&s.dec?.action!=='watch'&&s.dec);
+  const sort=a=>a.sort((x,y)=>(LV[x.doc?.level]??2)-(LV[y.doc?.level]??2)||x.symbol.localeCompare(y.symbol));
+  const card=s=>{const d=s.doc,cur=MK[market(s.symbol)].cur,pos=[['Real',s.real,'manual'],['Paper',s.paper,'paper']].filter(p=>p[1]);
+    return`<article class="item"><div><div class="row"><h3>${esc(s.symbol)}</h3>${d?`<span class="tag ${d.level}">${esc(d.headline)}</span>`:''}</div><p>${esc(d?.name||s.dec?.name||'')}</p>${d?d.notes.map(n=>`<p class="soft small">${esc(n)}</p>`).join(''):'<p class="soft small">The first update arrives with the next daily run.</p>'}</div>
+    <div>${d?.chart?`<svg class="spark" data-c="${esc(did(s.symbol))}" role="img" aria-label="Last 90 sessions"></svg>`:''}${n4([['Close',d?.close!=null?cur+' '+price(d.close):'–'],['Today',pct(d?.change),tone(d?.change)],['50-day average',price(d?.ma50)],['Trend checks',d?.trendTotal?`${d.trendPassed}/${d.trendTotal}`:'–']])}
+    ${pos.map(([l,p,mode])=>{const pl=d?.close!=null?(d.close-p.avg)*p.qty:null;return`<div style="margin-top:10px">${n4([[l+' holding',num(p.qty,market(s.symbol)==='crypto'?4:0)],['Average cost',price(p.avg)],['Profit or loss',`${signed(pl,cur)} <span class="small">${pct(d?.close!=null?d.close/p.avg-1:null)}</span>`,tone(pl)],['To stop',p.stop?`${price(p.stop)} <span class="small">(${pct(d?.close?p.stop/d.close-1:null)})</span>`:'Not set']])}<div class="row"><button data-do="sell" data-mode="${mode}" data-s="${esc(s.symbol)}">Log a sell</button><button data-do="stop" data-mode="${mode}" data-s="${esc(s.symbol)}">Change stop</button></div></div>`}).join('')}
+    ${!pos.length&&s.dec?`<p class="soft small" style="margin-top:8px">Plan: buy at ${price(s.dec.entry)}, stop ${price(s.dec.stop)}</p>`:''}</div>
+    <div class="row">${pos.length?`<button data-do="buy" data-s="${esc(s.symbol)}">Buy more</button>`:acts(s.symbol)}</div></article>`};
+  const sec=(t,a,e)=>`<section><h3>${t} ${a.length||''}</h3><div class="list">${sort(a).map(card).join('')||`<p class="empty">${e}</p>`}</div></section>`;
+  const upd=all.map(s=>s.doc?.updatedAt).filter(Boolean).sort().pop();
+  return`<section class="hero"><div class="row between"><div><h2>My stocks</h2><p class="soft" style="margin-top:8px">${upd?`Last updated ${day(upd)}. Stocks that need action come first.`:'Every stock you decide on is followed here and updated after each close.'}</p></div><button data-do="watch" data-s="">Add a stock</button></div></section>`+sec('Holding',held,'You hold nothing yet. Choose Buy on a proposal, or add a trade in the Journal.')+sec('Watching',watch,'Choose Watch on a proposal to follow it.')+(rest.length?sec('Skipped or sold',rest,''):'')}
+
+function decisions(){const all=rows('decisions').sort(byTime).reverse(),show=ui.d==='all'?all:all.filter(d=>d.action===ui.d);
+  const since=d=>{const p=live(d.symbol);return d.price&&p?p/d.price-1:null};
+  const avg=a=>{const v=all.filter(d=>d.action===a).map(since).filter(x=>x!=null);return[v.length?v.reduce((s,x)=>s+x,0)/v.length:null,v.length]};
+  return`<section class="hero"><h2>Decisions</h2><p class="soft" style="margin-top:8px">Average price change since you decided. If the skips beat the buys, look at your reasons.</p><div class="facts">${['buy','watch','skip'].map(a=>{const[v,n]=avg(a);return fact(`${a[0].toUpperCase()+a.slice(1)}, ${n}`,pct(v),tone(v))}).join('')}</div></section>
+  <section>${chips('d',[['all','All'],['buy','Buy'],['watch','Watch'],['skip','Skip']])}<div class="list">${show.map(d=>{const v=since(d);return`<article class="item"><div><div class="row"><h3>${esc(d.symbol)}</h3><span class="tag">${esc(d.action)}</span></div><p>${esc(d.name)}</p><p class="soft small">${day(d.at)}</p></div><div><p>${d.reason?esc(d.reason):'<span class="soft">No reason written.</span>'}</p><p class="soft small">Price then ${price(d.price)}, now ${price(live(d.symbol))} <span class="${tone(v)}">${pct(v)}</span>${d.marketStatus?` · Market then: ${esc(d.marketStatus)}`:''}</p></div><div class="row"><button data-do="edit" data-id="${esc(d.id)}">Edit</button><button class="plain" data-do="del" data-c="decisions" data-id="${esc(d.id)}">Delete</button></div></article>`}).join('')||'<p class="empty">No decisions yet. On Today, choose Buy, Watch or Skip on a proposal and write why.</p>'}</div></section>`}
+
+function journal(){const mode=ui.j,b=book(mode),list=rows('trades').filter(t=>t.mode===mode).sort(byTime).reverse(),wins=b.closed.filter(t=>t.r>0).length;
+  const cur=c=>{const o=b.open.filter(p=>MK[market(p.symbol)].cur===c),priced=o.filter(p=>live(p.symbol)!=null);return{open:priced.reduce((s,p)=>s+(live(p.symbol)-p.avg)*p.qty,0),miss:o.length-priced.length,done:Object.values(b.pos).filter(p=>MK[market(p.symbol)].cur===c).reduce((s,p)=>s+p.realised,0)}};
+  const M=cur('MYR'),U=cur('USD');
+  return`<section class="hero"><div class="row between"><h2>Journal</h2><div class="row"><button class="main" data-do="trade" data-s="">Add a trade</button><button data-do="settings">Capital and risk</button></div></div><div style="margin-top:18px">${chips('j',[['paper','Paper trades'],['manual','Real trades']])}</div>
+  <div class="facts">${fact('Open, MYR',signed(M.open,'MYR'),tone(M.open))}${fact('Closed, MYR',signed(M.done,'MYR'),tone(M.done))}${fact('Open, USD',signed(U.open,'USD'),tone(U.open))}${fact('Closed, USD',signed(U.done,'USD'),tone(U.done))}${fact('Winning sells',b.closed.length?`${wins} of ${b.closed.length}`:'–')}${mode==='paper'?fact('Paper cash',`MYR ${num(cash('MYR'),0)}`)+fact('Paper cash',`USD ${num(cash('USD'),0)}`):''}</div>${M.miss+U.miss?`<p class="soft small">${M.miss+U.miss} open holding has no price yet and is left out.</p>`:''}</section>
+  <section><div class="row between"><h3>${list.length} ${mode==='paper'?'paper':'real'} trades</h3>${list.length?'<button data-do="csv">Copy as CSV</button>':''}</div><div class="list">${list.map(t=>{const c=b.closed.find(x=>x.id===t.id);return`<article class="item"><div><div class="row"><h3>${esc(t.symbol)}</h3><span class="tag">${t.side==='buy'?'Buy':'Sell'}</span></div><p class="soft small">${day(t.at)}${t.note?' · '+esc(t.note):''}</p></div>${n4([['Quantity',num(t.qty,market(t.symbol)==='crypto'?6:0)],['Price',price(t.price)],['Fees',num(+t.fees||0,2)],c?['Result',signed(c.r,MK[market(t.symbol)].cur),tone(c.r)]:['Stop',price(t.stop)]])}<button class="plain" data-do="del" data-c="trades" data-id="${esc(t.id)}">Delete</button></article>`}).join('')||`<p class="empty">${mode==='paper'?'No paper trades yet.':'No real trades yet. After you trade at your broker, add it here.'}</p>`}</div></section>`}
+
+const V={today,stocks,decisions,journal};
+const view=()=>V[location.hash.slice(1)]?location.hash.slice(1):'today';
+function render(){for(const a of $('nav').children)a.hash==='#'+view()?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');
+  if(down){main.innerHTML=`<div class="empty">${esc(down)}</div>`;return}
+  if(ready.size<COLS.length)return;
+  const f=document.activeElement?.dataset?.set;main.innerHTML=V[view()]();charts();if(f)main.querySelector(`[data-set="${CSS.escape(f)}"]`)?.focus()}
+let mt;const say=t=>{$('msg').textContent=t;clearTimeout(mt);mt=setTimeout(()=>$('msg').textContent='',5000)};
+
+// ---- dialogs. draft = {kind, id, sym, mode, v:{field:value}} and survives a page update.
+const F=(id,l,v,x='')=>`<label for="${id}">${l}<input id="${id}" value="${esc(v)}" ${x}></label>`;
+const N='type="number" inputmode="decimal" step="any" min="0"';
+function open(d){draft=d;const k=d.kind,s=d.sym||'',p=findProposal(s),b=market(s)==='crypto'&&s?D.latest.btc:null,dec=lastDecision(s),st=D.stocks[did(s)],plan=p||(b?{entry:b.entry,stop:b.stop}:null)||dec||{};
+  const held=s?book(d.mode||'paper').open.find(x=>x.symbol===s):null,mode=`<label for="mode">Type<select id="mode"><option value="paper">Paper, practice money</option><option value="manual">Real, done at my broker</option></select></label>`;
+  const date=F('date','Date',local(),'type="date" required'),sym=s?'':F('sym','Symbol',"",'required placeholder="1155.KL, AAPL or BTC/MYR" autocapitalize="characters" autocomplete="off"');
+  const nums=(px,q,side)=>`<div class="f2">${F('qty','Quantity',q??'',N+' required')}${F('price','Price',px??'',N+' required')}</div>${side==='sell'?'':`<div class="f2">${F('stop','Stop',plan.stop??'',N)}${F('target','Target',p?.target??'',N)}</div>`}<div class="f2">${F('fees','Fees, blank to estimate','',N)}${date}</div>`;
+  const why=(l,v='')=>`<label for="reason">${l}<textarea id="reason">${esc(v)}</textarea></label>`;
+  const T={buy:['Buy '+s,mode+nums(live(s),p?.shares||'')+why('Why are you buying?')],
+    watch:[s?'Watch '+s:'Add a stock',sym+(s?'':F('name','Name, optional',''))+`<div class="f2">${F('entry','Buy point',plan.entry??'',N)}${F('stop','Planned stop',plan.stop??'',N)}</div>`+why('What are you waiting for?')],
+    skip:['Skip '+s,why('Why skip it?')],
+    sell:['Sell '+s,nums(live(s),held?.qty,'sell')+why('Why are you selling?')],
+    stop:['Change stop for '+s,F('stop','New stop',held?.stop??'',N+' required')],
+    trade:['Add a trade',mode+`<div class="f2">${sym}<label for="side">Side<select id="side"><option value="buy">Buy</option><option value="sell">Sell</option></select></label></div>`+nums()+why('Note, optional')],
+    edit:['Edit reason',why('Reason',D.decisions[d.id]?.reason)],
+    del:['Delete this entry?',`<p>${d.col==='trades'?'Your holdings and profit will be recalculated without this trade.':'The stock stops being followed if you have no other decision or trade on it.'}</p>`],
+    settings:['Capital and risk',`<p class="soft small">The next scan uses these to suggest position sizes.</p><div class="f2">${F('cm','Capital, MYR',capital('MYR'),N+' required')}${F('cu','Capital, USD',capital('USD'),N+' required')}</div>${F('risk','Risk per trade, %',D.settings.main?.riskPct??1,N+' max="5" required')}`]};
+  const[t,body]=T[k];dlg.innerHTML=`<h3 id="dt">${esc(t)}</h3>${d.kind!=='settings'&&k!=='del'&&st?.name||p?.name?`<p class="soft">${esc(st?.name||p?.name)}</p>`:''}<form id="frm" novalidate>${body}<div id="chk" class="small" aria-live="polite"></div><div class="row"><button class="main" id="ok">${k==='del'?'Delete':['buy','sell','trade'].includes(k)?'Check and record':'Save'}</button><button type="button" id="no">Cancel</button></div></form>`;
+  for(const[i,v]of Object.entries(d.v||{}))if($(i)&&dlg.contains($(i)))$(i).value=v;
+  if(!dlg.open)dlg.showModal();check()}
+const val=i=>dlg.querySelector('#'+i)?.value.trim()??'',nv=i=>val(i)===''?null:+val(i);
+function trade(){const k=draft.kind;if(!['buy','sell','trade'].includes(k))return null;
+  let s=(draft.sym||val('sym')).toUpperCase();if(s==='BTC')s='BTC/MYR';if(/^\d{4}[A-Z]*$/.test(s))s+='.KL';
+  const m=MK[market(s)],q=nv('qty'),px=nv('price'),fee=nv('fees');
+  return{symbol:s,side:k==='trade'?val('side'):k,qty:q,price:px,stop:nv('stop'),target:nv('target'),fees:fee??Math.round((q||0)*(px||0)*m.fee*100)/100,mode:draft.mode&&k==='sell'?draft.mode:val('mode')||'paper',m}}
+// Same checks as the bot's check_order (tradebot/trading/risk.py).
+function problems(t){const e=[],w=[],v=t.qty*t.price,cap=capital(t.m.cur);
+  if(!t.symbol)e.push('Enter a symbol.');if(!(t.qty>0)||!(t.price>0)){e.push('Enter a quantity and a price above zero.');return[e,w]}
+  if(t.m.lot===100&&t.qty%100)e.push('Bursa trades in lots of 100 shares.');
+  if(t.side==='buy'){if(t.mode==='paper'&&v+t.fees>cash(t.m.cur)+1e-9)e.push(`Not enough paper cash: ${t.m.cur} ${num(cash(t.m.cur),2)} available.`);
+    if(v>cap*.25*1.0001)w.push(`This is ${Math.round(v/cap*100)}% of your capital. The limit in your rules is 25%.`);
+    if(t.stop==null)w.push('No stop set. Minervini and O\'Neil both decide the exit before the entry.');else if(t.stop>=t.price)e.push('The stop must be below the buy price.');else if(1-t.stop/t.price>.08+1e-9)w.push(`The stop is ${((1-t.stop/t.price)*100).toFixed(1)}% away. Your maximum is 8%.`)}
+  else{const h=book(t.mode).pos[t.symbol]?.qty||0;if(t.qty>h+1e-9)e.push(`You hold ${num(h)} in ${t.mode==='paper'?'paper':'real'} trades, so you can't sell ${num(t.qty)}.`)}
+  return[e,w]}
+function check(){if(!draft)return;draft.v=Object.fromEntries([...dlg.querySelectorAll('input,select,textarea')].map(e=>[e.id,e.value]));
+  const t=trade();if(!t||!(t.qty>0&&t.price>0)){$('chk').innerHTML='';return}
+  const[e,w]=problems(t);$('chk').innerHTML=`<p>Value ${t.m.cur} ${num(t.qty*t.price,2)}, fees ${num(t.fees,2)}${t.side==='buy'&&t.stop&&t.stop<t.price?`, loss if stopped ${num((t.price-t.stop)*t.qty,2)}`:''}</p>`+[...e,...w].map(x=>`<p class="warn">${esc(x)}</p>`).join('')}
+const stamp=()=>{const d=val('date'),n=new Date();return!d||d===local(n)?n.toISOString():new Date(d+'T'+n.toTimeString().slice(0,8)).toISOString()};
+const close=()=>{draft=null;dlg.close()};
+async function save(){const d=draft,k=d.kind,t=trade(),bad=m=>{$('chk').innerHTML=`<p class="warn">${esc(m)}</p>`};
+  const put=(c,o)=>db.collection(c).add(o),name=s=>D.stocks[did(s)]?.name||findProposal(s)?.name||lastDecision(s)?.name||(market(s)==='crypto'?'Bitcoin':val('name'))||'';
+  const decide=(s,a,x={})=>{const p=findProposal(s),b=market(s)==='crypto'?D.latest.btc:null,L=p||b||{};return put('decisions',{symbol:s,name:name(s),action:a,reason:val('reason'),at:new Date().toISOString(),price:live(s)??x.price??null,entry:L.entry??null,stop:L.stop??null,score:p?.score??null,marketStatus:D.latest.overview?.markets?.[market(s)]?.status??null,...x})};
+  if(t){const[e]=problems(t);if(e.length)return bad(e[0]);const{m,...o}=t;
+    const ref=await put('trades',{...o,currency:m.cur,name:name(t.symbol),note:val('reason'),at:stamp()});
+    if(k==='buy')await decide(t.symbol,'buy',{tradeId:ref.id,entry:t.price,stop:t.stop,price:t.price}).catch(()=>{throw{partial:1}});
+    return`${t.side==='buy'?'Buy':'Sell'} recorded. No order was sent.`}
+  if(k==='watch'){let s=(d.sym||val('sym')).toUpperCase();if(s==='BTC')s='BTC/MYR';if(/^\d{4}[A-Z]*$/.test(s))s+='.KL';if(!/^[A-Z0-9.\/-]{1,15}$/.test(s))return bad('Enter a symbol such as 1155.KL or AAPL.');
+    const e=nv('entry'),st=nv('stop');if(e&&st&&st>=e)return bad('The stop must be below the buy point.');await decide(s,'watch',{entry:e,stop:st});return'Added to your watchlist.'}
+  if(k==='skip'){await decide(d.sym,'skip');return'Skipped. It is still followed so you can compare later.'}
+  if(k==='edit'){await db.doc('decisions/'+d.id).update({reason:val('reason')});return'Saved.'}
+  if(k==='stop'){const v=nv('stop'),last=rows('trades').filter(x=>x.symbol===d.sym&&x.mode===d.mode&&x.side==='buy').sort(byTime).pop();if(!(v>0))return bad('Enter a stop above zero.');await db.doc('trades/'+last.id).update({stop:v});return'Stop changed. Change it at your broker too if this is a real trade.'}
+  if(k==='del'){await db.doc(d.col+'/'+d.id).delete();return'Deleted.'}
+  if(k==='settings'){const a=nv('cm'),b=nv('cu'),r=nv('risk');if(!(a>0&&b>0&&r>0&&r<=5))return bad('Enter amounts above zero, and a risk of 5% or less.');await db.doc('settings/main').set({capitalMYR:a,capitalUSD:b,riskPct:r});return'Saved. The next scan uses it.'}}
+dlg.addEventListener('input',check);dlg.addEventListener('cancel',()=>draft=null);
+dlg.addEventListener('click',e=>{if(e.target.id==='no')close()});
+dlg.addEventListener('submit',async e=>{e.preventDefault();const b=$('ok');if(b.disabled)return;b.disabled=true;
+  try{const m=await save();if(m){close();say(m)}}catch(x){if(x?.partial){close();say('The trade was recorded, but its decision note was not. Add the reason under Decisions with Watch.')}else $('chk').innerHTML='<p class="warn">Not saved. Check your connection and try again.</p>'}
+  if($('ok'))$('ok').disabled=false});
+main.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.set){const[k,v]=b.dataset.set.split(':');ui[k]=v;if(k==='m'){ui.f='all';ui.more=''}render();return}
+  const k=b.dataset.do;if(k==='csv'){const c=['at','symbol','side','qty','price','fees','stop','target','mode','currency','note'],q=v=>{v=String(v??'');if(/^[=+\-@]/.test(v)&&isNaN(v))v="'"+v;return/[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+    try{await navigator.clipboard.writeText([c.join(','),...rows('trades').filter(t=>t.mode===ui.j).sort(byTime).map(t=>c.map(x=>q(t[x])).join(','))].join('\n'));say('Copied. Paste it into a spreadsheet.')}catch{say('Your browser did not allow copying.')}return}
+  if(k)open({kind:k,sym:b.dataset.s,id:b.dataset.id,col:b.dataset.c,mode:b.dataset.mode})});
+addEventListener('hashchange',()=>{render();scrollTo(0,0)});
+(async()=>{const hot=window.claude?.hot;hot?.snapshot?.(()=>({ui,draft}));let kept=hot?.data;hot?.ready?.(d=>{if(!d)return;kept=d;ui={...ui,...d.ui};if(d.draft&&ready.size===COLS.length&&!draft)open(d.draft);render()});
+  const slow=setTimeout(()=>{if(ready.size<COLS.length&&!down)main.innerHTML='<div class="empty">Your saved data is taking a while to load. It will appear here when it arrives.</div>'},10000);
+  try{db=await window.claude?.use('db')}catch{}
+  if(!db){clearTimeout(slow);down='Your saved data can\'t be opened here. Open this page on claude.ai while signed in to your account.';render();return}
+  for(const c of COLS)db.collection(c).onSnapshot(s=>{D[c]=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));if(!s.metadata.fromCache||s.size)ready.add(c);
+    if(ready.size===COLS.length){clearTimeout(slow);if(kept?.draft&&!draft){ui={...ui,...kept.ui};const d=kept.draft;kept=null;render();open(d);return}}render()},()=>{clearTimeout(slow);down='The connection to your saved data was lost. Reopen the page to reconnect.';render()});
+})();
+}</script></body></html>
