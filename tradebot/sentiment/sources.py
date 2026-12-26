@@ -120,6 +120,12 @@ def google_news(name: str, days: int = 28) -> list[dict] | None:
     return None if items is None else [i for i in items if mentions(i["title"], name)]
 
 
+def search_news(query: str, days: int = 3) -> list[dict] | None:
+    q = quote_plus(f"{query} when:{days}d")
+    return _safe(f"Google News {query[:30]}", f"gnews:{q}", 6 * HOUR,
+                 lambda: _feed(f"https://news.google.com/rss/search?q={q}&hl=en-MY&gl=MY&ceid=MY:en"))
+
+
 def uma_headlines(days: int = 14) -> list[dict] | None:
     """Recent stories on Bursa's unusual market activity (UMA) queries."""
     q = quote_plus(f'Bursa "unusual market activity" OR UMA query when:{days}d')

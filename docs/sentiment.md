@@ -19,6 +19,7 @@ what changed since the report before. It proposes nothing to buy by itself and n
    | Google News RSS | Bursa headlines, and Bursa's unusual market activity (UMA) queries |
    | ApeWisdom | Reddit mentions now and 24 hours ago (US) |
    | SEC RSS | US trading suspensions |
+   | Google News RSS, Yahoo, GPR index | commodities, geopolitics and world themes (below) |
    | alternative.me | Bitcoin Fear & Greed index (credit it wherever shown) |
 
    A source that fails is printed as `NOT CHECKED`. Reddit, StockTwits, TradingView and forum pages are not
@@ -36,6 +37,36 @@ what changed since the report before. It proposes nothing to buy by itself and n
    | UNCLEAR | everything else |
 
 HYPE RISK describes a pattern. It is not evidence that anyone is manipulating the stock.
+
+## Outside forces
+
+`tradebot/sentiment/macro.py` adds what is moving the whole market:
+
+- **Commodities, currency and rates** (Yahoo): each driver is `rising` or `falling` only if its 20-session move is
+  unusual for that driver. A stock whose sector moves with it gets a `tailwind` or `headwind` line.
+- **US to Bursa:** a note after a US chip session of 4% or more either way, unless Bursa has traded since.
+- **Geopolitics:** the daily [Geopolitical Risk index](https://www.matteoiacoviello.com/gpr.htm) (Caldara and
+  Iacoviello, CC BY, refreshed on Mondays) and the latest headlines on four themes.
+
+None of this changes a stock's label, because the links explain the present and hardly predict the next month.
+Weekly correlation with the driver, market move removed, over ten years to December 2026:
+
+| Sector | Driver | First half | Second half | Driver's last month vs sector's next month |
+|---|---|---|---|---|
+| Bursa plantations | Palm oil | 0.27 | 0.32 | 0.22 |
+| Bursa oil and gas | Brent | 0.50 | 0.42 | 0.02 |
+| Bursa technology | US chip stocks | 0.35 | 0.40 | 0.10 |
+| Bursa construction | US chip stocks | 0.30 | 0.12 | 0.00 |
+| Press Metal | Aluminium | 0.19 | 0.36 | 0.07 |
+| US energy | Brent | 0.58 | 0.66 | -0.13 |
+| US gold miners | Gold | 0.73 | 0.84 | 0.05 |
+| US utilities | US 10-year yield | -0.24 | -0.25 | -0.06 |
+
+Bursa banks and the US 10-year yield also showed 0.21 for the next month, but only in the first half. With 15 links tested,
+this and the palm oil figure may be luck. The sectors use hand-picked stocks that still trade today.
+
+Left out because the link was weak or changed sign: gloves, banks and airlines on Bursa, and US airlines and defence.
+Plantations and construction use a named list of companies, because Yahoo's industry groups are too wide.
 
 ## What was tested (Yahoo prices, December 2024 to December 2026)
 

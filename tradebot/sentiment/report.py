@@ -16,7 +16,7 @@ from ..analysis.trend_template import trend_template
 from ..config import MARKETS, SETTINGS
 from ..data.providers import get_provider
 from ..data.universe import load_universe
-from . import sources
+from . import macro, sources
 from .classify import FALLING, HYPE, LASTING, TEMPORARY, UNCLEAR, classify, earnings, headline_counts, price_facts
 
 ORDER = [LASTING, TEMPORARY, HYPE, FALLING, UNCLEAR]
@@ -81,20 +81,25 @@ def analyse(market: str, progress=None) -> dict:
     with ThreadPoolExecutor(max_workers=4) as ex:
         funds = dict(zip(symbols, ex.map(provider.fundamentals, symbols)))
 
+    say("commodities and world news")
+    world = macro.snapshot(newest.date().isoformat())
     rows = []
     for s in symbols:
         p, n = price_facts(frames[s], (shares or {}).get(s)), headline_counts(news.get(s))
         e = earnings(funds[s])
         r = classify(market, p, rs.get(s), tt[s], e, n, (reddit or {}).get(s), s in queried,
                      any(names[s].lower() in h["title"].lower() for h in halted or []))
-        rows.append({"symbol": s, "name": names[s], "shariah": shariah[s], **r, **p, "rs": rs.get(s), "tt": tt[s],
+        rows.append({"symbol": s, "name": names[s], "shariah": shariah[s], **r, **p,
+                     "macro": macro.effect(macro.linked(market, s, funds[s].get("industry")), world["drivers"]), "rs": rs.get(s), "tt": tt[s],
                      "eps_growth": e["growth"], "sector": funds[s].get("sector"),
                      "headlines_week": n and n["week"], "headlines_usual": n and n["usual"],
                      "reddit": (reddit or {}).get(s, {}).get("mentions"),
                      "top_news": [] if not n else (n["red"][:1] + n["good"][:2] + n["short"][:1])})
     rows.sort(key=lambda r: (ORDER.index(r["label"]), -(r["rs"] or 0)))
 
-    checked = {"Yahoo prices": True}
+    checked = {"Yahoo prices": True, "Commodities and rates": len(world["drivers"]) == len(macro.DRIVERS),
+               "Geopolitical risk index": world["gpr"] is not None,
+               "World headlines": all(t["headlines"] is not None for t in world["themes"])}
     if market == "us":
         checked |= {"Alpaca news": bool(news), "Reddit mentions": reddit is not None, "SEC suspensions": halted is not None}
     else:
@@ -103,7 +108,7 @@ def analyse(market: str, progress=None) -> dict:
     return {"market": market, "asOf": newest.date().isoformat(), "createdAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "data": "demo data, not real" if demo else "real, delayed (Yahoo daily closes)",
             "status": status.get("status"), "advice": status.get("advice"), "sources": checked,
-            "reddit_rising": reddit_rising(reddit), "scanned": len(frames), "rows": rows}
+            "reddit_rising": reddit_rising(reddit), "world": world, "scanned": len(frames), "rows": rows}
 
 
 def bitcoin() -> dict:
@@ -148,6 +153,7 @@ def text(rep: dict, top: int = 12) -> str:
     out = [f"{MARKETS[rep['market']].name}: close of {rep['asOf']}, {rep['data']}",
            f"Market: {rep['status']}. {rep['advice'] or ''}",
            "Sources: " + ", ".join(f"{k} {'ok' if v else 'NOT CHECKED'}" for k, v in rep["sources"].items()),
+           *macro.lines(rep["world"]),
            f"{len(rep['rows'])} of {rep['scanned']} stocks looked at"]
     for label in ORDER[:-1]:
         rows = [r for r in rep["rows"] if r["label"] == label]
@@ -158,6 +164,10 @@ def text(rep: dict, top: int = 12) -> str:
             out.append("   why:  " + "; ".join(r["why"]))
             if r["risks"]:
                 out.append("   risk: " + "; ".join(r["risks"]))
+            for side in ("tailwinds", "headwinds"):
+                if r["macro"][side]:
+                    out.append(f"   {side[:-1]}: " + "; ".join(r["macro"][side]))
+    out += macro.theme_lines(rep["world"])
     if rep["reddit_rising"]:
         out.append("\nSuddenly discussed on Reddit (a warning, not a tip): "
                    + ", ".join(f"{m['symbol']} {m['before']} -> {m['mentions']}" for m in rep["reddit_rising"]))

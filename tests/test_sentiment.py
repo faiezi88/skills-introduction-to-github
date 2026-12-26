@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from helpers import frame, uptrend
-from tradebot.sentiment import report, sources
+from tradebot.sentiment import macro, report, sources
 from tradebot.sentiment.classify import (FALLING, HYPE, LASTING, RED_FLAG, TEMPORARY, UNCLEAR, classify, earnings,
                                          headline_counts, price_facts)
 
@@ -136,3 +136,52 @@ def test_takeover_talk_is_temporary_not_hype():
     p = {**CALM, "close": 0.35, "r5": 0.35, "vol": 3.5}
     r = classify("bursa", p, 81, 5, {"growth": -0.07, "loss": False, "year_fell": False}, news("Acme hits high on takeover speculation"))
     assert r["label"] == TEMPORARY and any("deal" in x for x in r["risks"])
+
+
+def test_driver_direction_is_judged_against_its_own_normal_moves():
+    rng = np.random.default_rng(3)
+    calm = frame(100 * np.exp(np.cumsum(rng.normal(0, 0.002, 200))))["Close"]
+    calm.iloc[-1] = calm.iloc[-21] * 1.05
+    wild = frame(100 * np.exp(np.cumsum(rng.normal(0, 0.05, 200))))["Close"]
+    wild.iloc[-1] = wild.iloc[-21] * 1.05
+    day = calm.index[-1]
+    assert macro.state(calm, day)["trend"] == "rising" and macro.state(wild, day)["trend"] == "flat"
+    assert macro.state(calm.iloc[:50], day) is None
+    assert macro.state(calm, day + timedelta(days=30)) is None   # old saved prices are not today's
+
+
+def test_links_give_tailwinds_and_headwinds():
+    now = {"Palm oil": {"trend": "rising", "r20": 0.08}, "Brent oil": {"trend": "falling", "r20": -0.1},
+           "US 10-year yield": {"trend": "rising", "r20": 0.05, "before": 4.85, "last": 5.03}, "Gold": {"trend": "flat", "r20": 0.0}}
+    side = lambda m, s, i: macro.effect(macro.linked(m, s, i), now)
+    assert side("bursa", "5285.KL", "Packaged Foods")["tailwinds"]
+    assert side("bursa", "5199.KL", "Oil & Gas E&P")["headwinds"]
+    assert "4.85% to 5.03%" in side("us", "NEE", "Utilities - Regulated Electric")["headwinds"][0]
+    assert not side("bursa", "7084.KL", "Farm Products")["tailwinds"]                       # eggs, not palm oil
+    assert not side("us", "VST", "Utilities - Independent Power Producers")["headwinds"]
+    assert side("us", "NEM", "Gold") == side("us", "KO", None) == {"tailwinds": [], "headwinds": []}
+
+
+def test_overnight_note_only_after_a_big_us_chip_move():
+    day = lambda x: macro.overnight({"US chip stocks": {"day": x, "asOf": "2026-12-24"}}, "2026-12-24")
+    assert day(-0.01) is None and "open lower" in day(-0.05) and "open higher" in day(0.05)
+    assert macro.overnight({"US chip stocks": {"day": -0.05, "asOf": "2026-12-24"}}, "2026-12-25") is None
+
+
+def test_geopolitical_level_and_missing_index():
+    import pandas as pd
+    s = pd.Series(100.0 + np.arange(4000) % 20, index=pd.date_range("2016-01-01", periods=4000))
+    day = s.index[-1]
+    s.iloc[-7:] = 300
+    assert macro.gpr_state(s, day)["level"] == "very high" and macro.gpr_state(s, day + timedelta(days=30)) is None
+    assert macro.gpr_state(None) is None
+    assert "NOT CHECKED" in macro.lines({"drivers": {}, "gpr": None, "overnight": None})[0]
+
+
+def test_one_failing_price_does_not_stop_the_report(monkeypatch):
+    class Down:
+        def history(self, symbol):
+            raise RuntimeError("Yahoo refused")
+    monkeypatch.setattr(macro, "get_provider", lambda m: Down())
+    snap = macro.snapshot("2026-12-24")
+    assert snap["drivers"] == {} and "NOT CHECKED: Brent oil" in macro.lines(snap)[0]

@@ -277,10 +277,11 @@ def cmd_shariah(a):
 
 
 def cmd_sentiment(a):
-    from .sentiment import report
+    from .sentiment import macro, report
 
     if a.study:
         print(report.surge_study(a.market).round(3).to_string(index=False))
+        print("\nSectors and their outside drivers:\n" + macro.links_study().to_string(index=False))
         if a.market == "bursa":
             print("\nPinned price pattern, collapses before December 2026 only:", report.pinned_study("2026-11-30"))
         return
