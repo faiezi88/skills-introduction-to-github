@@ -16,8 +16,8 @@
   python -m tradebot backtest --start 2016-01-01   # would the Bursa rules have made money?
   python -m tradebot papertest --state DIR   # current and improved Bursa rules, side by side
   python -m tradebot daily bursa --state state --out out   # daily update for the tracker app
-  python -m tradebot alert --out out --topic-file FILE     # send that run's alerts to the phone
-  python -m tradebot check us --state state --sent FILE --topic-file FILE   # price check during trading
+  python -m tradebot alert --out out --chat-file FILE     # send that run's alerts to the phone
+  python -m tradebot check us --state state --sent FILE --chat-file FILE   # price check during trading
   python -m tradebot universe --update      # refresh Bursa + S&P 1500 lists
 """
 
@@ -312,14 +312,16 @@ def cmd_daily(a):
 
 
 def cmd_alert(a):
-    from .alerts import AlertNotSent, send, send_run
+    from .alerts import AlertNotSent, find_chat, send, send_run
 
     try:
         if a.test:
-            send("Trading bot test", "Phone alerts work. This is a test, not a trade signal.", a.topic_file)
+            send("Trading bot test", "Phone alerts work. This is a test, not a trade signal.", a.chat_file)
             print("Test message sent.")
+        elif a.find_chat:
+            print(f"Saved the chat with {find_chat(a.chat_file)}.")
         else:
-            print(send_run(a.out, a.topic_file))
+            print(send_run(a.out, a.chat_file))
     except (AlertNotSent, OSError) as e:
         sys.exit(f"Alert NOT sent: {e}")
 
@@ -330,7 +332,7 @@ def cmd_check(a):
     from .intraday import run
 
     try:
-        print(run(a.market, load_state(a.state), a.sent, a.topic_file))
+        print(run(a.market, load_state(a.state), a.sent, a.chat_file))
     except AlertNotSent as e:
         sys.exit(f"Alert NOT sent: {e}")
 
@@ -430,17 +432,18 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--state", required=True, help="folder with the app's exported collections")
     s.add_argument("--out", required=True, help="folder for the documents and manifest.json")
     s.set_defaults(fn=cmd_daily)
-    s = sub.add_parser("alert", help="send a daily run's alerts to the phone through ntfy.sh")
-    s.add_argument("--topic-file", required=True, help="private file holding the ntfy topic; never commit it")
+    s = sub.add_parser("alert", help="send a daily run's alerts to the phone through Telegram")
+    s.add_argument("--chat-file", required=True, help="private file holding the Telegram chat number; never commit it")
     g = s.add_mutually_exclusive_group(required=True)
     g.add_argument("--out", help="the --out folder of the daily run")
     g.add_argument("--test", action="store_true", help="send a test message instead")
+    g.add_argument("--find-chat", action="store_true", help="first set-up: save the chat of whoever wrote to the bot")
     s.set_defaults(fn=cmd_alert)
     s = sub.add_parser("check", help="price check of followed stocks and buy setups while the market is open")
     s.add_argument("market", choices=["bursa", "us"])
     s.add_argument("--state", required=True, help="folder with the app's exported collections")
     s.add_argument("--sent", required=True, help="private file that remembers today's alerts; never commit it")
-    s.add_argument("--topic-file", help="private file holding the ntfy topic; leave out to only show the result")
+    s.add_argument("--chat-file", help="private file holding the Telegram chat number; leave out to only show the result")
     s.set_defaults(fn=cmd_check)
     s = sub.add_parser("shariah", help="import the SC Shariah-compliant list (PDF)")
     s.add_argument("pdf")
