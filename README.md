@@ -219,6 +219,9 @@ gets the cash. "Usual range" is the 10th to 90th percentile.
 less than the average liquid S&P 1500 stock over the next month (-0.4 points, within the range of luck). Costs take
 about 3 points a year on a small account, but even without them the rules are far behind the index.
 An earlier version of this table showed +0.7% for the current rules. That was the median of only 12 runs, too few.
+The table was made just before prices were rounded to 6 digits and fills given a small tolerance. A rerun with both gave
+-1.4% for the current rules and +1.9% for random stocks. No version moved by more than 0.9 points, within the range of luck.
+The version with SEC earnings was not rerun.
 
 US buy setups therefore carry a backtest warning in the scan, the dashboard and each proposal's reasons.
 
