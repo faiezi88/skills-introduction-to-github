@@ -26,8 +26,9 @@ from .analysis.trend_template import trend_template
 from .analysis.vcp import detect_vcp
 from .config import MARKETS, SETTINGS
 from .data.providers import get_provider
-from .data.universe import load_universe
+from .data.universe import load_universe, sector_of
 from .strategy.proposals import bitcoin_signal, market_overview, scan
+from .trading.limits import Limits, account_state, closes
 from .trading.paper import positions_from
 from .trading.risk import market_of
 
@@ -38,6 +39,7 @@ TOP_PROPOSALS = 40          # the app shows the best N; the full count is stored
 CHART_BARS = 90
 BREAKOUT_VOLUME = 1.4       # O'Neil: volume at least 40% above average on a breakout
 BTC = SETTINGS.crypto_symbol
+HOME = "Asia/Kuala_Lumpur"  # trades are dated by the Malaysian day
 
 
 # ---------------------------------------------------------------- state from the app
@@ -83,6 +85,9 @@ def apply_settings(state: dict) -> None:
             SETTINGS.capital[cur] = float(s[key])
     if s.get("riskPct"):
         SETTINGS.risk_per_trade = float(s["riskPct"]) / 100
+    for name, key in (("max_open_risk", "openRiskPct"), ("max_sector_pct", "sectorPct"), ("pause_drawdown", "pausePct")):
+        if s.get(key) is not None:   # 0 switches a limit off
+            setattr(SETTINGS, name, float(s[key]) / 100)
 
 
 # ---------------------------------------------------------------- one stock's situation
@@ -258,12 +263,33 @@ def _stock_docs(follow: dict, frames: dict, rs: dict, names: dict, now: str, sou
     return docs
 
 
+def risk_doc(state: dict, prices, now: datetime) -> dict:
+    """What the app can't work out by itself: each account's peak and pause, and the sectors of your stocks."""
+    lim, trades = Limits.from_settings(), trades_frame(state)
+    trades["ts"] = [pd.Timestamp(t).tz_convert(HOME).tz_localize(None).isoformat() if pd.Timestamp(t).tzinfo
+                    else t for t in trades["at"]]
+    today = pd.Timestamp(now).tz_convert(HOME).tz_localize(None)
+    accounts = {}
+    for mode in ("paper", "manual"):
+        accounts[mode] = {}
+        for cur, capital in SETTINGS.capital.items():
+            a = account_state(trades[trades["mode"] == mode], cur, capital, prices, lim, sector_of, today)
+            accounts[mode][cur] = {"equity": a.equity, "peak": a.peak, "drawdown": a.drawdown,
+                                   "pausedUntil": a.paused_until.date().isoformat() if a.paused_until is not None else None}
+    followed = {s: sector_of(s) for s in tracked(state)}
+    return {"updatedAt": now.isoformat(timespec="seconds"), "accounts": accounts,
+            "sectors": {s: x for s, x in followed.items() if x},
+            "limits": {"openRisk": lim.open_risk, "sector": lim.sector, "drawdown": lim.drawdown,
+                       "pauseDays": lim.pause_days, "maxStop": SETTINGS.max_stop_pct}}
+
+
 def build_update(market: str, state: dict, now: datetime | None = None) -> dict[str, dict]:
     """{document path: document} for one market's run."""
     from .news.headlines import fetch_headlines
 
     apply_settings(state)
-    now = (now or datetime.now(timezone.utc)).isoformat(timespec="seconds")
+    at = now or datetime.now(timezone.utc)
+    now = at.isoformat(timespec="seconds")
     source = "Demo data, not real prices" if SETTINGS.demo else "Yahoo Finance daily closes (real, delayed)"
     follow = tracked(state)
 
@@ -282,6 +308,8 @@ def build_update(market: str, state: dict, now: datetime | None = None) -> dict[
             frames[s] = provider.history(s)
 
     rows = props.head(TOP_PROPOSALS).to_dict("records")
+    for r in rows:
+        r["sector"] = sector_of(r["symbol"])
     before = state["latest"].get(market, {}).get("data", {})
     same_session = before.get("asOf") == as_of
     if same_session:   # a re-run, or a holiday: keep the previous comparison
@@ -321,6 +349,14 @@ def build_update(market: str, state: dict, now: datetime | None = None) -> dict[
         k = float(btc_df["Close"].iloc[-1]) / btc["close"]
         btc.update({f: btc[f] * k for f in ("close", "entry", "stop")})
     docs["latest/btc"] = {**btc, "symbol": BTC, "currency": cur, "source": btc_source, "updatedAt": now}
+
+    def prices(s):
+        df = btc_df if market_of(s) == "crypto" else frames.get(s)
+        if df is None:
+            return closes(s)
+        return df["Close"] if len(df) else None
+
+    docs["latest/risk"] = risk_doc(state, prices, at)
 
     for path, d in _stock_docs(mine, frames, rs, names, now, source).items():
         docs[f"stocks/{path}"] = d

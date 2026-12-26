@@ -6,8 +6,8 @@ must stay in `.cache/` (git-ignored) and must never be committed.** Nothing here
 
 | Collection | Written by | Holds |
 |---|---|---|
-| `trades`, `decisions`, `settings` | you, in the app | journal, Buy/Watch/Skip with reasons, capital and risk |
-| `latest` | bot | `overview`, `bursa`, `us`, `btc`: the newest scan |
+| `trades`, `decisions`, `settings` | you, in the app | journal, Buy/Watch/Skip with reasons, capital, risk per trade and portfolio limits |
+| `latest` | bot | `overview`, `bursa`, `us`, `btc`: the newest scan; `risk`: each account's peak and pause, sectors, limits |
 | `stocks` | bot | one document per stock you decided on or traded |
 | `days` | bot | one short record of proposals per market and session |
 
@@ -23,6 +23,12 @@ must stay in `.cache/` (git-ignored) and must never be committed.** Nothing here
 5. Only after step 4 succeeded: `python -m tradebot alert --out .cache/tracker/out --chat-file FILE`,
    where FILE is the private chat file. It sends at most one phone message, and none when nothing changed.
    If it prints `Alert NOT sent`, put the run's `PHONE ALERT` lines in the daily message instead.
+
+## Portfolio limits
+
+The Journal shows total risk, sectors and the fall from the peak for each account, and buys over a limit get a
+warning with the largest size that fits. They only warn. Total risk and sectors follow your trades at once; the peak
+and the 30-day pause are worked out by the daily run (`latest/risk`). Change the limits under "Capital and risk".
 
 ## Check during trading hours (MARKET is `bursa` or `us`)
 
