@@ -2,15 +2,16 @@
 
 `find_alerts` compares the documents of a daily run with the ones stored before it, so each event is
 sent once: a stock reached its buy point or stop, or a market changed direction. It uses closing
-prices from the free, delayed feeds, not live ones. `send` delivers one message through ntfy.sh.
+prices from the free, delayed feeds, not live ones. `send` delivers one message through a Telegram bot.
 
-Anyone who knows the ntfy topic can read the messages, so treat it like a password: it is read from
-a file outside this public repository and never printed.
+Whoever has the bot token can write as the bot, so it is read from the environment variable
+TELEGRAM_BOT_TOKEN, never committed to this public repository and never printed.
 """
 
 from __future__ import annotations
 
 import json
+import os
 import time
 from pathlib import Path
 
@@ -18,7 +19,8 @@ from .config import MARKETS
 from .daily import BREAKOUT_VOLUME, tracked
 from .trading.risk import market_of
 
-NTFY_URL = "https://ntfy.sh/"
+TELEGRAM_URL = "https://api.telegram.org"
+MAX_TEXT = 3900       # Telegram allows 4096 characters, and the tracker link still has to fit
 TRACKER_URL = "https://claude.ai/artifact/PAr1d7sg7cDxmRwKAgetJr"
 MAX_CHASE = 0.05      # O'Neil: don't buy more than 5% above the buy point
 RESET_GAP = 0.03      # move this far back before the same level can alert again
@@ -105,7 +107,7 @@ def _new_setups(latest: dict) -> list[dict]:
 
 
 def find_alerts(docs: dict[str, dict], state: dict, market: str) -> dict:
-    """{"demo", "title", "priority", "message", "alerts"} for one run. Also marks the stock
+    """{"demo", "title", "message", "alerts"} for one run. Also marks the stock
     documents with the levels already reported, so the next run stays quiet about them."""
     follow = tracked(state)
     markets = docs["latest/overview"]["markets"]
@@ -125,46 +127,77 @@ def find_alerts(docs: dict[str, dict], state: dict, market: str) -> dict:
     if alerts:
         lines.append(f"{MARKETS[market].name} close of {latest['asOf']}, real but delayed prices. "
                      "No order was placed; you decide.")
-    return {"demo": bool(latest.get("demo")), "title": title, "priority": 5 if "stop" in kinds else 4,
-            "message": "\n".join(lines), "alerts": alerts}
+    return {"demo": bool(latest.get("demo")), "title": title, "message": "\n".join(lines), "alerts": alerts}
 
 
 class AlertNotSent(RuntimeError):
     pass
 
 
-def send(title: str, message: str, topic_file: Path, priority: int = 4, tries: int = 3, wait: float = 3) -> None:
-    """Send one notification. Raises AlertNotSent, without the topic in the text, if it fails."""
+def _telegram(method: str, body: dict, tries: int = 3, wait: float = 3) -> dict | list:
+    """Call the Telegram bot API. The token is part of the address, so no address may reach an error text."""
     import requests
 
-    topic = Path(topic_file).read_text().strip()
-    if not topic:
-        raise AlertNotSent("the topic file is empty")
-    # The topic goes in the body, not the address, so it can't leak through logs or error texts.
-    body = {"topic": topic, "title": title, "message": message, "priority": priority, "click": TRACKER_URL}
+    token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+    if not token:
+        raise AlertNotSent("TELEGRAM_BOT_TOKEN is not set")
     problem = ""
     for attempt in range(tries):
         if attempt:
             time.sleep(wait * attempt)
         try:
-            r = requests.post(NTFY_URL, json=body, timeout=20)
+            r = requests.post(f"{TELEGRAM_URL}/bot{token}/{method}", json=body, timeout=20)
         except requests.RequestException as e:
             problem = type(e).__name__
             continue
-        if r.ok:
-            return
-        problem = f"HTTP {r.status_code}"
+        try:
+            answer = r.json()
+        except ValueError:
+            answer = {}
+        if r.ok and answer.get("ok"):
+            return answer["result"]
+        problem = f"HTTP {r.status_code} {answer.get('description', '')}".strip()
         if r.status_code < 500 and r.status_code != 429:
             break
-    raise AlertNotSent(f"ntfy.sh did not accept the message ({problem})")
+    # from None: the original error would carry the address, and so the token, into a traceback
+    raise AlertNotSent(f"Telegram did not accept the request ({problem})") from None
 
 
-def send_run(out: Path, topic_file: Path) -> str:
+def send(title: str, message: str, chat_file: Path, tries: int = 3, wait: float = 3) -> None:
+    """Send one message to the chat saved in chat_file. Raises AlertNotSent if it fails."""
+    chat = Path(chat_file).read_text().strip()
+    if not chat:
+        raise AlertNotSent("the chat file is empty")
+    text = f"{title}\n\n{message}"
+    if len(text) > MAX_TEXT:
+        text = text[:MAX_TEXT].rsplit("\n", 1)[0] + "\nMore in the tracker."
+    _telegram("sendMessage", {"chat_id": chat, "text": f"{text}\n\n{TRACKER_URL}",
+                              "link_preview_options": {"is_disabled": True}}, tries, wait)
+
+
+def find_chat(chat_file: Path) -> str:
+    """Save the chat of the one person who wrote to the bot in the last 24 hours."""
+    people = {}
+    for u in _telegram("getUpdates", {"allowed_updates": ["message"]}):
+        chat = u.get("message", {}).get("chat", {})
+        if chat.get("type") == "private":
+            people[str(chat["id"])] = chat.get("first_name", "?")
+    if not people:
+        raise AlertNotSent("nobody has written to the bot in the last 24 hours; send it any message first")
+    if len(people) > 1:
+        raise AlertNotSent(f"more than one person wrote to the bot ({', '.join(people.values())}); nothing was saved")
+    (chat, name), = people.items()
+    Path(chat_file).parent.mkdir(parents=True, exist_ok=True)
+    Path(chat_file).write_text(chat)
+    return name
+
+
+def send_run(out: Path, chat_file: Path) -> str:
     """Send the alerts of the daily run in `out`, if it has any. Returns one line on what happened."""
     a = json.loads((Path(out) / "alerts.json").read_text())
     if not a["alerts"]:
         return "No alerts today, so nothing was sent."
     if a["demo"]:
         return "Demo data: alerts are never sent."
-    send(a["title"], a["message"], topic_file, a["priority"])
+    send(a["title"], a["message"], chat_file)
     return f"Sent {len(a['alerts'])} alert(s) to the phone."

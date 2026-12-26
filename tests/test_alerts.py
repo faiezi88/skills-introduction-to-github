@@ -38,7 +38,7 @@ def test_stop_alerts_once_and_again_only_after_recovering():
     trades = {"t": _buy()}
     day1 = _docs("AAPL", 92)
     r = alerts.find_alerts(day1, _state(trades=trades), "us")
-    assert r["title"] == "Stop reached" and r["priority"] == 5 and "stop of 93.00" in r["message"]
+    assert r["title"] == "Stop reached" and "stop of 93.00" in r["message"]
     day2 = _docs("AAPL", 91)
     assert _texts(day2, _after(day1, trades=trades)) == []
     day3 = _docs("AAPL", 94)                                   # only 1% back above: still the same event
@@ -116,22 +116,83 @@ def test_many_setups_become_one_line():
 
 
 class _Reply:
-    def __init__(self, code):
+    def __init__(self, code, result=None, description=""):
         self.status_code, self.ok = code, code < 400
+        self._body = {"ok": self.ok, "result": result, "description": description}
+
+    def json(self):
+        return self._body
 
 
-def test_send_keeps_the_topic_out_of_address_and_errors(tmp_path, monkeypatch):
+@pytest.fixture
+def telegram(monkeypatch):
+    """Replies to hand out in order, and the calls that were made."""
     import requests
 
-    topic, calls = tmp_path / "t", []
-    topic.write_text("secret-topic\n")
-    replies = iter([_Reply(503), _Reply(200), _Reply(403)])
-    monkeypatch.setattr(requests, "post", lambda url, **k: calls.append((url, k["json"])) or next(replies))
-    alerts.send("a", "b", topic, wait=0)                       # retried after the 503
-    assert len(calls) == 2 and "secret" not in calls[0][0] and calls[0][1]["topic"] == "secret-topic"
+    replies, calls = [], []
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "123:SECRET")
+
+    def post(url, json, timeout):
+        calls.append((url, json))
+        r = replies.pop(0)
+        if isinstance(r, Exception):
+            raise r
+        return r
+    monkeypatch.setattr(requests, "post", post)
+    return replies, calls
+
+
+def test_send_retries_and_never_shows_the_token(tmp_path, telegram):
+    import traceback
+
+    import requests
+
+    replies, calls = telegram
+    chat = tmp_path / "chat"
+    chat.write_text("42\n")
+    replies += [_Reply(503), _Reply(200, {})]
+    alerts.send("Title", "Body", chat, wait=0)
+    assert len(calls) == 2 and calls[1][1]["chat_id"] == "42" and calls[1][1]["text"].startswith("Title\n\nBody")
+
+    replies += [_Reply(403, description="Forbidden: bot was blocked by the user")]
+    with pytest.raises(alerts.AlertNotSent, match="blocked by the user"):      # a refusal is not retried
+        alerts.send("a", "b", chat, wait=0)
+    replies += [requests.ConnectionError("https://api.telegram.org/bot123:SECRET/sendMessage")] * 3
     with pytest.raises(alerts.AlertNotSent) as e:
-        alerts.send("a", "b", topic, wait=0)
-    assert "secret" not in str(e.value) and len(calls) == 3    # a refusal is not retried
+        alerts.send("a", "b", chat, wait=0)
+    assert "SECRET" not in "".join(traceback.format_exception(e.value))
+
+
+def test_long_messages_are_cut_at_a_line(tmp_path, telegram):
+    replies, calls = telegram
+    (tmp_path / "chat").write_text("42")
+    replies.append(_Reply(200, {}))
+    alerts.send("Title", "\n".join(["x" * 99] * 80), tmp_path / "chat")
+    text = calls[0][1]["text"]
+    assert len(text) <= 4096 and "More in the tracker." in text and text.endswith(alerts.TRACKER_URL)
+
+
+def test_missing_token_is_said_plainly(tmp_path, monkeypatch):
+    monkeypatch.delenv("TELEGRAM_BOT_TOKEN", raising=False)
+    (tmp_path / "chat").write_text("42")
+    with pytest.raises(alerts.AlertNotSent, match="is not set"):
+        alerts.send("a", "b", tmp_path / "chat")
+
+
+def _wrote(chat, name, kind="private"):
+    return {"message": {"chat": {"id": chat, "type": kind, "first_name": name}}}
+
+
+def test_find_chat_saves_only_an_unmistakable_chat(tmp_path, telegram):
+    replies, _ = telegram
+    f = tmp_path / "chat"
+    replies += [_Reply(200, []), _Reply(200, [_wrote(1, "A"), _wrote(2, "B")]),
+                _Reply(200, [_wrote(1, "A"), _wrote(1, "A"), _wrote(9, "G", "group")])]
+    for expected in ("nobody", "more than one"):
+        with pytest.raises(alerts.AlertNotSent, match=expected):
+            alerts.find_chat(f)
+        assert not f.exists()
+    assert alerts.find_chat(f) == "A" and f.read_text() == "1"
 
 
 def test_quiet_and_demo_runs_send_nothing(tmp_path, monkeypatch):
