@@ -38,7 +38,9 @@ def bursa_cost(value: float) -> float:
 
 
 def tick(price: float, market: str) -> float:
-    return round(round_tick(price + 1e-6, market, up=True) - round_tick(price, market, up=False), 4) or 0.005
+    """One price step at this price. Yahoo's 3.1099991 means 3.11, so round first: unrounded, it counted as two steps."""
+    price = round(price, 4)
+    return round(round_tick(price + 1e-4, market, up=True) - round_tick(price, market, up=False), 4)
 
 
 def run(market: str, hist: dict[str, pd.DataFrame], proposals: pd.DataFrame, statuses: dict,
