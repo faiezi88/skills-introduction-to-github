@@ -90,12 +90,14 @@ Logging a real trade only warns. Selling is never limited. MYR (Bursa and Bitcoi
 After a pause, the peak is measured again from the account's value on that day. Past values use dividend-adjusted
 closes, so the peak can be slightly low. Sectors: `data/universe/sectors.csv` (Yahoo, and GICS from Wikipedia).
 
-**Backtest** (Bursa only)
+**Backtest**
 ```bash
-python -m tradebot backtest --start 2016-01-01 --capital 10000 --csv trades.csv
+python -m tradebot backtest --start 2016-01-01 --capital 10000 --csv trades.csv   # Bursa
+python -m tradebot backtest us --capital 5000 --csv us-trades.csv                 # US, from 2017
 ```
+The US test needs the Alpaca key and takes about 20 minutes the first time. The rest of this section is about Bursa.
 Replays the live screener for each past day and trades its BUY SETUPs with Moomoo MY fees and one price
-step of slippage. Add `--limits` to apply the portfolio limits. See "Backtest result" below.
+step of slippage. Add `--limits` to apply the portfolio limits (US too). See the backtest results below.
 
 **Paper test** (Bursa: current rules beside improved rules, RM10,000 each, no real orders)
 ```bash
@@ -195,6 +197,41 @@ consistent either, so don't expect more profit. Results depend heavily on which 
 shuffled more (up to 2 points), the current rules without limits returned -1.1% a year in 2016-2026. The pause does not cap losses at 10%: buying resumes after 30 days and several smaller falls
 can add up to about 30%. Today's sectors were used for past years. Not tested on US stocks or Bitcoin.
 
+## Backtest result (US, January 2017 to 24 December 2026)
+
+After Moomoo MY fees and 0.05% slippage per order, starting with USD5,000. Each version ran 60 to 100 times with
+random changes to the ranking (normal, 3 points), because a single run depends a lot on which of ~180 daily setups
+gets the cash. "Usual range" is the 10th to 90th percentile.
+
+| | Return a year (median) | Usual range | Worst fall (median) |
+|---|---|---|---|
+| Current rules | -1.5% | -4.6% to +1.8% | -38% |
+| Current rules, ranking also uses SEC earnings filed by then | -1.1% | -4.4% to +1.5% | -41% |
+| Sell under the 50-day average instead of at +20% | -3.6% | -6.7% to -0.3% | -44% |
+| ...and also buy in a Correction | -6.7% | -10.6% to -2.0% | -61% |
+| VCP setups only | -2.0% | -4.3% to +2.1% | -40% |
+| Current rules, USD25,000 / USD100,000 | +0.5% / +0.6% | -1.4% to +3.8% / -1.9% to +4.2% | -33% / -32% |
+| Current rules, no fees or slippage | +1.7% | -1.8% to +4.0% | -32% |
+| Random liquid stocks, same entries and exits | +1.7% | -1.5% to +4.9% | -26% |
+| S&P 500 ETF (SPY), dividends taxed at 30% | +13.8% | | -34% |
+
+**The rules lost badly to holding the index, and did not beat random liquid stocks.** The proposed stocks rose slightly
+less than the average liquid S&P 1500 stock over the next month (-0.4 points, within the range of luck). Costs take
+about 3 points a year on a small account, but even without them the rules are far behind the index.
+An earlier version of this table showed +0.7% for the current rules. That was the median of only 12 runs, too few.
+The table was made just before prices were rounded to 6 digits and fills given a small tolerance. A rerun with both gave
+-1.4% for the current rules and +1.9% for random stocks. No version moved by more than 0.9 points, within the range of luck.
+The version with SEC earnings was not rerun.
+
+US buy setups therefore carry a backtest warning in the scan, the dashboard and each proposal's reasons.
+
+How it was tested:
+- Prices are Alpaca's, from all US exchanges. `data/universe/us_history.csv` holds the S&P 1500 members at the start of
+  each quarter, taken from old versions of Wikipedia's lists, so delisted companies are included.
+- `us_price_fixes.csv` lists 58 splits and spin-offs that Alpaca misses or adjusts the wrong way. Smaller ones may remain.
+- Small caps join in October 2018, when Wikipedia's S&P 600 list begins, and that list was partly out of date until 2021.
+- Not included: currency conversion, tax on dividends in the bot's own trades, institutional ownership (I).
+
 ## Known limitations
 - Scans use completed trading days only; today's bar is ignored until after the close.
 - Yahoo often blocks profile data, so CAN SLIM "I" (institutional ownership) may show no data.
@@ -227,7 +264,7 @@ decision once and never recalculates it. Keep `DIR` outside this public reposito
 ## Roadmap
 - **Phase 2**: AI "world situation" summary of headlines (Claude API, optional), sell-rule monitor.
   Phone alerts for buy points, stops and market direction are built: see `tracker/README.md`.
-- **Phase 3**: Bursa backtest done; improve the rules on older data and confirm on unseen years.
+- **Phase 3**: Bursa and US backtests done; improve the rules on older data and confirm on unseen years.
 - **Phase 4** (optional): broker connections: Alpaca paper (US), Luno (BTC), with kill switch & loss limits.
 
 Run tests: `pytest -q`

@@ -83,6 +83,14 @@ def test_scan_demo_runs():
     assert m["universe"] > 0 and {"symbol", "action", "entry", "stop", "shariah"} <= set(df.columns)
 
 
+def test_only_us_buy_setups_carry_the_backtest_warning():
+    up, corr = {"status": "Confirmed Uptrend"}, {"status": "Correction"}
+    us = build_proposal("us", "T", "T", "?", vcp_stock(), 95, up, {})
+    assert us.action == "BUY SETUP" and us.reasons[0].startswith("BACKTEST WARNING")
+    assert "BACKTEST" not in str(build_proposal("us", "T", "T", "?", vcp_stock(), 95, corr, {}).reasons)
+    assert "BACKTEST" not in str(build_proposal("bursa", "T", "T", "?", vcp_stock(), 95, up, {}).reasons)
+
+
 def test_paper_fees_match_the_backtest():
     from tradebot.backtest.engine import bursa_cost
     from tradebot.trading.fees import order_fee
