@@ -75,12 +75,27 @@ python -m tradebot portfolio
 python -m tradebot history --csv journal.csv
 ```
 
+**Portfolio limits**
+```bash
+python -m tradebot risk        # how close each account is to its limits
+```
+| Limit | Default | Setting in `.env` (0 = off) |
+|---|---|---|
+| Total loss if every stop is hit | 6% of the account | `TRADEBOT_MAX_OPEN_RISK` |
+| One sector | 25% of the account | `TRADEBOT_MAX_SECTOR_PCT` |
+| Pause new buys after a fall from the peak | 10%, for 30 days | `TRADEBOT_PAUSE_DRAWDOWN`, `TRADEBOT_PAUSE_DAYS` |
+
+A paper buy that breaks a limit is refused, with the largest buy that fits, unless you add `--ignore-limits`.
+Logging a real trade only warns. Selling is never limited. MYR (Bursa and Bitcoin) and USD are separate accounts.
+After a pause, the peak is measured again from the account's value on that day. Past values use dividend-adjusted
+closes, so the peak can be slightly low. Sectors: `data/universe/sectors.csv` (Yahoo, and GICS from Wikipedia).
+
 **Backtest** (Bursa only)
 ```bash
 python -m tradebot backtest --start 2016-01-01 --capital 10000 --csv trades.csv
 ```
 Replays the live screener for each past day and trades its BUY SETUPs with Moomoo MY fees and one price
-step of slippage. See "Backtest result" below.
+step of slippage. Add `--limits` to apply the portfolio limits. See "Backtest result" below.
 
 **Paper test** (Bursa: current rules beside improved rules, RM10,000 each, no real orders)
 ```bash
@@ -119,7 +134,7 @@ tradebot/
   strategy/proposals.py  the proposal maker
   backtest/              replays the proposal maker on past prices
   daily.py               daily update for the tracker app
-  trading/               risk checks, paper account + journal
+  trading/               risk checks, portfolio limits, paper account + journal
   news/headlines.py      free RSS headlines
   cli.py                 command line
 app/dashboard.py         Streamlit UI
@@ -152,6 +167,21 @@ had not been looked at before. Return a year with RM10,000, median of 12 runs wi
 | ...and also buy in a Correction (`--ignore-market`) | +10.8% | +23.3% (mostly 2020-21) |
 
 The KLCI rose 5.9% a year in 2005-2015 before dividends. No variant is proven better. Paper trade before relying on one.
+
+**Portfolio limits (6% open risk, 25% a sector, pause at -10%).** Bursa prices, RM10,000, after fees and slippage,
+median of 40 runs with random tie-breaking:
+
+| | Return a year, without / with | Worst fall, without / with |
+|---|---|---|
+| Current rules, 2005-2015 | +6.1% / +6.3% | -32% / -29% |
+| Current rules, 2016-2026 | +2.2% / +0.7% | -33% / -30% |
+| Improved rules, 2005-2015 | +6.3% / +12.3% | -36% / -26% |
+| Improved rules, 2016-2026 | +9.3% / +9.1% | -32% / -29% |
+
+The worst fall was usually a little smaller. No single limit did that consistently, and the change in return is not
+consistent either, so don't expect more profit. Results depend heavily on which stock is bought first: with the ranking
+shuffled more (up to 2 points), the current rules without limits returned -1.1% a year in 2016-2026. The pause does not cap losses at 10%: buying resumes after 30 days and several smaller falls
+can add up to about 30%. Today's sectors were used for past years. Not tested on US stocks or Bitcoin.
 
 ## Known limitations
 - Scans use completed trading days only; today's bar is ignored until after the close.

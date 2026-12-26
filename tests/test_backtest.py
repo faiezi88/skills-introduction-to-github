@@ -129,3 +129,56 @@ def test_max_step_skips_stocks_with_costly_price_steps():
     rows = [(0.98, 0.99, 0.97, 0.98), (0.99, 1.02, 0.98, 1.01), (1.0, 1.01, 0.99, 1.0)]  # RM1.00: one step is 1%
     assert trade(rows, Rules(max_step=0.007))["trades"].empty
     assert len(trade(rows, Rules(max_step=0.011))["trades"]) == 1
+
+
+# ---------------------------------------------------------------- portfolio limits
+def two_stocks(limits, sectors, rows=None, units=100_000):
+    rows = rows or [(0.98, 0.99, 0.97, 0.98), (0.99, 1.02, 0.98, 1.01), (1.0, 1.01, 0.99, 1.0)]
+    df = bars(rows)
+    base = {"day": df.index[0], "status": UP["status"], "vcp": True, "entry": 1.0, "stop": 0.93, "target": 1.2,
+            "setup": True, "k": 1.0}
+    p = pd.DataFrame([{**base, "symbol": s, "score": n} for n, s in enumerate(("A", "B"))])
+    return run("bursa", {"A": df, "B": df}, p, {d: UP for d in df.index}, df.index, units, Rules(costs=False),
+               limits=limits, sectors=sectors)["trades"]
+
+
+def test_limits_cap_sector_and_total_risk_in_the_backtest():
+    from tradebot.trading.limits import Limits
+
+    off = dict(open_risk=0, sector=0, drawdown=0)
+    assert len(two_stocks(None, {})) == 2
+    same, apart = {"A": "Tech", "B": "Tech"}, {"A": "Tech", "B": "Energy"}
+    one_each = Limits(**off | {"sector": 0.20})        # each position is about 14% of the account
+    assert len(two_stocks(one_each, same)) == 1 and len(two_stocks(one_each, apart)) == 2
+    assert len(two_stocks(Limits(**off | {"open_risk": 0.015}), apart)) == 1   # each risks about 1%
+
+
+def test_an_unfilled_order_still_uses_the_days_room():
+    """Whether today's orders fill is not known when they are placed."""
+    from tradebot.trading.limits import Limits
+
+    flat, hit = bars([(0.98, 0.99, 0.97, 0.98)] * 3), bars([(0.98, 0.99, 0.97, 0.98), (0.99, 1.02, 0.98, 1.01)] * 2)
+    base = {"day": flat.index[0], "status": UP["status"], "vcp": True, "entry": 1.0, "stop": 0.93, "target": 1.2,
+            "setup": True, "k": 1.0}
+    p = pd.DataFrame([base | {"symbol": "A", "score": 9}, base | {"symbol": "B", "score": 1}])
+    r = run("bursa", {"A": flat, "B": hit}, p, {d: UP for d in flat.index}, flat.index, 100_000, Rules(costs=False),
+            limits=Limits(open_risk=0, sector=0.20, drawdown=0), sectors={"A": "Tech", "B": "Tech"})
+    assert r["trades"].empty
+
+
+def test_drawdown_pause_stops_new_buys_in_the_backtest():
+    from tradebot.trading.limits import Limits
+
+    flat, fill = (0.98, 0.99, 0.97, 0.98), (0.99, 1.02, 0.98, 1.01)
+    rows = [flat, fill, (0.94, 0.95, 0.90, 0.92), flat, fill, (1.0, 1.01, 0.99, 1.0)]   # bought, stopped out, new signal
+    df = bars(rows)
+    base = {"symbol": "A", "score": 1, "status": UP["status"], "vcp": True, "entry": 1.0, "stop": 0.93, "target": 1.2,
+            "setup": True, "k": 1.0}
+    p = pd.DataFrame([base | {"day": df.index[0]}, base | {"day": df.index[3]}])
+
+    def count(drawdown):
+        lim = Limits(open_risk=0, sector=0, drawdown=drawdown, pause_days=30)
+        return len(run("bursa", {"A": df}, p, {d: UP for d in df.index}, df.index, 100_000, Rules(costs=False),
+                       limits=lim, sectors={})["trades"])
+
+    assert count(0) == 2 and count(0.005) == 1
