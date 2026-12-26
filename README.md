@@ -147,28 +147,35 @@ tests/                   pytest suite (runs offline)
 
 ## Backtest result (Bursa, January 2016 to 24 December 2026)
 
-| | Return a year | Worst fall |
+Middle of 80 runs. Each run skips a random 10% of the signals, because one missed trade changes every later one and a
+single run can be lucky. "Most runs" is the middle 80%: it shows how much luck in picking trades matters on these past
+prices, not the chance of a future result. The random-stock runs also shuffle which stock is bought first.
+
+| | Return a year | Most runs | Worst fall (middle run) |
+|---|---|---|---|
+| Bot rules, RM10,000 | +1.7% | -1.3% to +4.3% | -35% |
+| Bot rules, RM100,000 | +4.4% | +1.7% to +6.7% | -33% |
+| Random liquid stocks, same entries and exits, RM10,000 | -5.1% | -8.2% to -3.0% | -52% |
+| Random liquid stocks, same entries and exits, RM100,000 | -1.6% | -3.5% to +0.5% | -36% |
+| KLCI ETF (0820EA) with dividends | +1.8% | | -29% |
+
+With RM10,000 the bot made about the same as the ETF, with a deeper fall: 46% of runs beat it. The selection rules
+beat random picks, but the average trade made only about +0.2% with RM10,000, and fees and slippage take most of the gain.
+Not tested: earnings (C and A in CAN SLIM), because free sources have no point-in-time history. Delisted stocks are
+missing, which flatters the result. An earlier version of this page gave +2.8% a year from one run, with a slippage error.
+
+**Improvements tried.** 31 variants were compared on 2016-2026, then the most promising were checked on 2005-2015. Both
+periods have now been looked at, so neither is an unseen test. RM10,000, middle of 80 runs (most runs), run as above:
+
+| | 2005-2015 | 2016-2026 |
 |---|---|---|
-| Bot rules, RM10,000 | +2.8% | -35% |
-| Bot rules, RM100,000 | +3.8% | -38% |
-| Random liquid stocks, same entries and exits, RM100,000 (average of 20 runs) | -1.8% | -36% |
-| KLCI ETF (0820EA) with dividends | +1.8% | -29% |
+| Current rules | +7.5% (+5.2 to +10.5) | +1.7% (-1.3 to +4.3) |
+| Skip stocks whose price step is over 0.7% (`--max-step 0.7`) | +7.9% (+6.0 to +10.6) | +4.8% (+2.2 to +6.4) |
+| ...and sell under the 50-day average (`--exit ma50`) | +6.4% (+5.2 to +8.7) | +6.3% (+4.1 to +9.7) |
+| ...and also buy in a Correction (`--ignore-market`) | +9.8% (+7.1 to +13.3) | +21.3% (+13.9 to +26.4), mostly 2020-21, worst fall -52% |
 
-The selection rules beat random picks, but the average trade (about +0.7%) is too small to tell apart from luck,
-and fees and slippage take most of the gain. Not tested: earnings (C and A in CAN SLIM), because free
-sources have no point-in-time history. Delisted stocks are missing, which flatters the result.
-
-**Improvements tried.** 31 variants were compared on 2016-2026, then three were checked once on 2005-2015, which
-had not been looked at before. Return a year with RM10,000, median of 12 runs with random tie-breaking:
-
-| | 2005-2015 (unseen) | 2016-2026 |
-|---|---|---|
-| Current rules | +8.5% | +0.3% |
-| Skip stocks whose price step is over 0.7% (`--max-step 0.7`) | +7.1% | +4.9% |
-| ...and sell under the 50-day average (`--exit ma50`) | +7.9% | +8.0% |
-| ...and also buy in a Correction (`--ignore-market`) | +10.8% | +23.3% (mostly 2020-21) |
-
-The KLCI rose 5.9% a year in 2005-2015 before dividends. No variant is proven better. Paper trade before relying on one.
+Skipping stocks more than 25% above their 50-day average moved the current rules to +9.7% and +2.9%, and the improved
+rules (the third row) to +6.1% and +6.9%. The KLCI rose 5.9% a year in 2005-2015 before dividends. No variant is proven better. Paper trade before relying on one.
 
 **Portfolio limits (6% open risk, 25% a sector, pause at -10%).** Bursa prices, RM10,000, after fees and slippage,
 median of 40 runs with random tie-breaking:
@@ -187,22 +194,26 @@ can add up to about 30%. Today's sectors were used for past years. Not tested on
 
 ## Backtest result (US, January 2017 to 24 December 2026)
 
-After Moomoo MY fees and 0.05% slippage per order, starting with USD5,000. Median of 12 runs with small random
-changes to the ranking, because a single run depends a lot on which of ~180 daily setups gets the cash.
+After Moomoo MY fees and 0.05% slippage per order, starting with USD5,000. Each version ran 60 to 100 times with
+random changes to the ranking (normal, 3 points), because a single run depends a lot on which of ~180 daily setups
+gets the cash. "Usual range" is the 10th to 90th percentile.
 
-| | Return a year | Range of the 12 runs | Worst fall (median) |
+| | Return a year (median) | Usual range | Worst fall (median) |
 |---|---|---|---|
-| Current rules | +0.7% | -4.7% to +4.1% | -33% |
-| Current rules, ranking also uses SEC earnings filed by then | -0.3% | -5.9% to +4.7% | -41% |
-| Sell under the 50-day average instead of at +20% | -2.4% | -6.1% to +0.3% | -44% |
-| ...and also buy in a Correction | -6.2% | -12.1% to -2.1% | -60% |
-| VCP setups only | -1.6% | -5.3% to +2.8% | -37% |
-| Random liquid stocks, same entries and exits | +4.2% | -0.8% to +7.8% | -27% |
+| Current rules | -1.5% | -4.6% to +1.8% | -38% |
+| Current rules, ranking also uses SEC earnings filed by then | -1.1% | -4.4% to +1.5% | -41% |
+| Sell under the 50-day average instead of at +20% | -3.6% | -6.7% to -0.3% | -44% |
+| ...and also buy in a Correction | -6.7% | -10.6% to -2.0% | -61% |
+| VCP setups only | -2.0% | -4.3% to +2.1% | -40% |
+| Current rules, USD25,000 / USD100,000 | +0.5% / +0.6% | -1.4% to +3.8% / -1.9% to +4.2% | -33% / -32% |
+| Current rules, no fees or slippage | +1.7% | -1.8% to +4.0% | -32% |
+| Random liquid stocks, same entries and exits | +1.7% | -1.5% to +4.9% | -26% |
 | S&P 500 ETF (SPY), dividends taxed at 30% | +13.8% | | -34% |
 
-**The rules did not beat holding the index, or even random liquid stocks.** The proposed stocks rose slightly less
-than the average liquid S&P 1500 stock over the next month (-0.4 points, within the range of luck). Fees are not the
-main cause: without any costs the rules still made only 3.0% a year.
+**The rules lost badly to holding the index, and did not beat random liquid stocks.** The proposed stocks rose slightly
+less than the average liquid S&P 1500 stock over the next month (-0.4 points, within the range of luck). Costs take
+about 3 points a year on a small account, but even without them the rules are far behind the index.
+An earlier version of this table showed +0.7% for the current rules. That was the median of only 12 runs, too few.
 
 US buy setups therefore carry a backtest warning in the scan, the dashboard and each proposal's reasons.
 

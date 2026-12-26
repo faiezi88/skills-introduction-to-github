@@ -189,3 +189,11 @@ def test_drawdown_pause_stops_new_buys_in_the_backtest():
                                         (9.9999999, 0.02), (12.02, 0.02), (150.0, 0.1), (0.507, 0.005)])
 def test_slippage_is_one_price_step_despite_rounding_noise(price, want):
     assert tick(price, "bursa") == pytest.approx(want)
+
+
+def test_touching_a_level_exactly_counts_despite_rounding_noise():
+    flat, buy = (0.98, 0.99, 0.97, 0.98), (0.99, 0.9999999, 0.98, 0.99)  # the high is the entry, 1.00
+    stop = trade([flat, buy, (0.98, 0.99, 0.9300001, 0.95), flat])["trades"].iloc[0]
+    assert (stop["reason"], stop["exit"]) == ("stop", 0.93)
+    target = trade([flat, buy, (1.1, 1.1999999, 1.1, 1.15), flat])["trades"].iloc[0]
+    assert (target["reason"], target["exit"]) == ("target", 1.2)
