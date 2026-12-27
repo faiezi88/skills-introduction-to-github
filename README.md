@@ -244,7 +244,7 @@ lot on which of ~180 daily setups gets the cash. "Usual range" is the 10th to 90
 | | Return a year (median) | Usual range | Worst fall (median) |
 |---|---|---|---|
 | Current rules | -2.9% | -5.4% to +0.2% | -43% |
-| Current rules, ranking also uses SEC earnings filed by then (run before stamp duty was added) | -1.1% | -4.4% to +1.5% | -41% |
+| Current rules, ranking also uses SEC earnings filed by then | -3.1% | -6.7% to -0.4% | -48% |
 | Sell under the 50-day average instead of at +20% | -6.0% | -8.5% to -2.2% | -53% |
 | ...and also buy in a Correction | -8.4% | -12.4% to -4.5% | -66% |
 | VCP setups only | -3.3% | -5.9% to +0.8% | -45% |
@@ -256,8 +256,8 @@ lot on which of ~180 daily setups gets the cash. "Usual range" is the 10th to 90
 **The rules lost badly to holding the index, and did not beat random liquid stocks.** The proposed stocks rose slightly
 less than the average liquid S&P 1500 stock over the next month (-0.4 points, within the range of luck). Costs take
 about 4 points a year on a small account, but even without them the rules are far behind the index.
-Earlier versions of this table showed -1.5% for the current rules, because they left out Malaysian stamp duty
-(about 1.1 points a year at USD5,000), and before that +0.7%, the median of only 12 runs.
+Earlier versions of this table showed -1.5% for the current rules, mostly because they left out Malaysian stamp duty
+(about 1.1 points a year at USD5,000; the rest is ten price fixes and luck), and before that +0.7%, the median of only 12 runs.
 
 US buy setups therefore carry a backtest warning in the scan, the dashboard and each proposal's reasons.
 
