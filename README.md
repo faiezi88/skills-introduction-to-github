@@ -218,10 +218,9 @@ the limits make fewer trades. The rules still lost money over the whole period, 
 +0.8% for 2022-2026 is one period and not evidence of a profit. All runs reuse one price history.
 
 A separate check with its own price download and 71 runs, on the same test engine, gave -2.9% / -1.9% and -44% / -40% for
-2017-2026. Left out: the cost of changing ringgit to dollars, and five splits or spin-offs that are wrong in the price data (PNR,
-XPO, SNEX, SAFE, UNIT).
+2017-2026. Left out: the cost of changing ringgit to dollars. Ten splits and spin-offs were still wrong in the prices used here.
 
-The -1.5% a year in the US backtest section was measured without the stamp duty, so it is not comparable with this table.
+The US backtest section gives -2.9% for the same rules without limits: it varies the runs another way and has those splits fixed.
 
 **The same limits on Bitcoin.** Yahoo `BTC-USD` in ringgit to 25 December 2026, 0.70% cost per order, Bitcoin alone in a RM10,000
 account. A buy over a limit is cut to the size that fits:
@@ -238,36 +237,34 @@ Not tested: Bitcoin and Bursa stocks sharing one ringgit account.
 
 ## Backtest result (US, January 2017 to 24 December 2026)
 
-After Moomoo MY fees and 0.05% slippage per order, starting with USD5,000. Each version ran 60 to 100 times with
-random changes to the ranking (normal, 3 points), because a single run depends a lot on which of ~180 daily setups
-gets the cash. "Usual range" is the 10th to 90th percentile.
+After Moomoo MY fees, Malaysian stamp duty (at RM4.2 per dollar) and 0.05% slippage per order, starting with USD5,000.
+Each version ran 60 to 100 times with random changes to the ranking (normal, 3 points), because a single run depends a
+lot on which of ~180 daily setups gets the cash. "Usual range" is the 10th to 90th percentile.
 
 | | Return a year (median) | Usual range | Worst fall (median) |
 |---|---|---|---|
-| Current rules | -1.5% | -4.6% to +1.8% | -38% |
-| Current rules, ranking also uses SEC earnings filed by then | -1.1% | -4.4% to +1.5% | -41% |
-| Sell under the 50-day average instead of at +20% | -3.6% | -6.7% to -0.3% | -44% |
-| ...and also buy in a Correction | -6.7% | -10.6% to -2.0% | -61% |
-| VCP setups only | -2.0% | -4.3% to +2.1% | -40% |
-| Current rules, USD25,000 / USD100,000 | +0.5% / +0.6% | -1.4% to +3.8% / -1.9% to +4.2% | -33% / -32% |
-| Current rules, no fees or slippage | +1.7% | -1.8% to +4.0% | -32% |
-| Random liquid stocks, same entries and exits | +1.7% | -1.5% to +4.9% | -26% |
+| Current rules | -2.9% | -5.4% to +0.2% | -43% |
+| Current rules, ranking also uses SEC earnings filed by then | -3.1% | -6.7% to -0.4% | -48% |
+| Sell under the 50-day average instead of at +20% | -6.0% | -8.5% to -2.2% | -53% |
+| ...and also buy in a Correction | -8.4% | -12.4% to -4.5% | -66% |
+| VCP setups only | -3.3% | -5.9% to +0.8% | -45% |
+| Current rules, USD25,000 / USD100,000 | -0.3% / -0.2% | -3.4% to +2.8% / -4.1% to +3.5% | -35% / -35% |
+| Current rules, no fees or slippage | +1.0% | -1.3% to +4.1% | -32% |
+| Random liquid stocks, same entries and exits | +1.1% | -2.4% to +4.5% | -29% |
 | S&P 500 ETF (SPY), dividends taxed at 30% | +13.8% | | -34% |
 
 **The rules lost badly to holding the index, and did not beat random liquid stocks.** The proposed stocks rose slightly
 less than the average liquid S&P 1500 stock over the next month (-0.4 points, within the range of luck). Costs take
-about 3 points a year on a small account, but even without them the rules are far behind the index.
-An earlier version of this table showed +0.7% for the current rules. That was the median of only 12 runs, too few.
-The table was made just before prices were rounded to 6 digits and fills given a small tolerance. A rerun with both gave
--1.4% for the current rules and +1.9% for random stocks. No version moved by more than 0.9 points, within the range of luck.
-The version with SEC earnings was not rerun.
+about 4 points a year on a small account, but even without them the rules are far behind the index.
+Earlier versions of this table showed -1.5% for the current rules, mostly because they left out Malaysian stamp duty
+(about 1.1 points a year at USD5,000; the rest is ten price fixes and luck), and before that +0.7%, the median of only 12 runs.
 
 US buy setups therefore carry a backtest warning in the scan, the dashboard and each proposal's reasons.
 
 How it was tested:
 - Prices are Alpaca's, from all US exchanges. `data/universe/us_history.csv` holds the S&P 1500 members at the start of
   each quarter, taken from old versions of Wikipedia's lists, so delisted companies are included.
-- `us_price_fixes.csv` lists 58 splits and spin-offs that Alpaca misses or adjusts the wrong way. Smaller ones may remain.
+- `us_price_fixes.csv` lists 68 splits and spin-offs that Alpaca misses or adjusts the wrong way. Smaller ones may remain.
 - Small caps join in October 2018, when Wikipedia's S&P 600 list begins, and that list was partly out of date until 2021.
 - Not included: currency conversion, tax on dividends in the bot's own trades, institutional ownership (I).
 
@@ -290,6 +287,7 @@ corrections to the method. Median of 100 runs with random tie-breaking, after fe
 mostly in 2020, and without its ten best stocks both versions lost money (a check on 12 runs). Skipping a random 10% of
 signals gave the same verdicts. The current-rules figures differ from the sections above because orders here use only the
 cash and holdings of the previous close, and only the order of equal scores is random, not the scores themselves.
+The US column was made before stamp duty was added to the US fees.
 
 ## Known limitations
 - Scans use completed trading days only; today's bar is ignored until after the close.

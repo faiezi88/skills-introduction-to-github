@@ -182,7 +182,7 @@ def test_risk_command_shows_each_account(tmp_path, monkeypatch, capsys):
     capsys.readouterr()
     cli.main(["risk"])
     out = capsys.readouterr().out
-    assert "USD" in out and "open risk 1.0% of 6%" in out and "Tech" in out
+    assert "USD" in out and "open risk 1.1% of 6%" in out and "Tech" in out
     cli.main(["buy", "MSFT", "10", "--price", "100", "--stop", "95", "-y", "--ignore-limits"])
     assert "recorded trade #2" in capsys.readouterr().out
 
