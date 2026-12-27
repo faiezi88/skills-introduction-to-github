@@ -218,10 +218,9 @@ the limits make fewer trades. The rules still lost money over the whole period, 
 +0.8% for 2022-2026 is one period and not evidence of a profit. All runs reuse one price history.
 
 A separate check with its own price download and 71 runs, on the same test engine, gave -2.9% / -1.9% and -44% / -40% for
-2017-2026. Left out: the cost of changing ringgit to dollars, and five splits or spin-offs that are wrong in the price data (PNR,
-XPO, SNEX, SAFE, UNIT).
+2017-2026. Left out: the cost of changing ringgit to dollars. Ten splits and spin-offs were still wrong in the prices used here.
 
-The -1.5% a year in the US backtest section was measured without the stamp duty, so it is not comparable with this table.
+The US backtest section gives -2.9% for the same rules without limits: it varies the runs another way and has those splits fixed.
 
 **The same limits on Bitcoin.** Yahoo `BTC-USD` in ringgit to 25 December 2026, 0.70% cost per order, Bitcoin alone in a RM10,000
 account. A buy over a limit is cut to the size that fits:
@@ -245,7 +244,7 @@ lot on which of ~180 daily setups gets the cash. "Usual range" is the 10th to 90
 | | Return a year (median) | Usual range | Worst fall (median) |
 |---|---|---|---|
 | Current rules | -2.9% | -5.4% to +0.2% | -43% |
-| Current rules, ranking also uses SEC earnings filed by then | EARN |
+| Current rules, ranking also uses SEC earnings filed by then (run before stamp duty was added) | -1.1% | -4.4% to +1.5% | -41% |
 | Sell under the 50-day average instead of at +20% | -6.0% | -8.5% to -2.2% | -53% |
 | ...and also buy in a Correction | -8.4% | -12.4% to -4.5% | -66% |
 | VCP setups only | -3.3% | -5.9% to +0.8% | -45% |
