@@ -88,6 +88,8 @@ class Settings:
     risk_per_trade: float = _f("TRADEBOT_RISK_PER_TRADE", 0.01)
     max_position_pct: float = _f("TRADEBOT_MAX_POSITION_PCT", 0.25)
     max_stop_pct: float = _f("TRADEBOT_MAX_STOP_PCT", 0.08)
+    # A stock further than this above its 50-day average is labelled EXTENDED instead of BUY SETUP. 0 switches it off.
+    max_above_ma50: float = _f("TRADEBOT_MAX_ABOVE_MA50", 0.25)
     # Portfolio limits, as shares of each currency account. 0 switches one off.
     max_open_risk: float = _f("TRADEBOT_MAX_OPEN_RISK", 0.06)
     max_sector_pct: float = _f("TRADEBOT_MAX_SECTOR_PCT", 0.25)

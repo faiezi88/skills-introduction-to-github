@@ -17,6 +17,7 @@ from pathlib import Path
 
 from .config import MARKETS, SETTINGS
 from .daily import BREAKOUT_VOLUME, at_or_above, at_or_below, stored_splits, tracked
+from .strategy.proposals import too_far_above
 from .trading.risk import market_of
 
 TELEGRAM_URL = "https://api.telegram.org"
@@ -134,6 +135,8 @@ def _stock_alerts(doc: dict, followed: dict, before: dict, market_status: str | 
                 volume = doc.get("volRatio")
                 if close > entry * (1 + MAX_CHASE):
                     advice = f"Already {close / entry - 1:.0%} above it, so the rule is not to chase."
+                elif market_of(doc["symbol"]) != "crypto" and too_far_above(close, doc.get("ma50")):
+                    advice = f"It is {too_far_above(close, doc['ma50'])}, so the rule is not to chase."
                 elif market_status == "Correction":
                     advice = "This market is in a correction, so the rules say wait."
                 elif volume is not None and volume >= BREAKOUT_VOLUME:

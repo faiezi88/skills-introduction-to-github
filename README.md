@@ -25,7 +25,9 @@ and Phase 1 trades only with paper money (or logs real trades you made at your o
 4. **Proposal**: action (BUY SETUP / WATCH / EXTENDED), style (Swing VCP / Position CAN SLIM),
    entry (pivot), stop (below last contraction, **max 8%**), +20% target and **position size**
    from your risk per trade (Bursa rounded to 100-share lots). Size is scaled down when the
-   market is weak.
+   market is weak. A stock more than 25% above its 50-day average is labelled EXTENDED, unless its market is in a
+   Correction (then every stock is WATCH). Alerts say not to chase it (`TRADEBOT_MAX_ABOVE_MA50`, 0 = off).
+   It is only a label: the backtest and paper test still trade these stocks.
 5. **Shariah remark**: `yes / no / ?` per Bursa stock. It's a remark only; filtering is optional.
 6. **Paper trading + journal**: preview → risk checks → confirm → SQLite journal.
    Real trades you place at your broker can be **logged** separately.
@@ -96,7 +98,7 @@ python -m tradebot backtest --start 2016-01-01 --capital 10000 --csv trades.csv 
 python -m tradebot backtest us --capital 5000 --csv us-trades.csv                 # US, from 2017
 ```
 The US test needs the Alpaca key and takes about 20 minutes the first time. The rest of this section is about Bursa.
-Replays the live screener for each past day and trades its BUY SETUPs with Moomoo MY fees and one price
+Replays the live screener for each past day and trades its buy setups (EXTENDED ones too) with Moomoo MY fees and one price
 step of slippage. Add `--limits` to apply the portfolio limits (US too). See the backtest results below.
 
 **Paper test** (Bursa: current rules beside improved rules, RM10,000 each, no real orders)
@@ -179,23 +181,60 @@ periods have now been looked at, so neither is an unseen test. RM10,000, middle 
 | ...and sell under the 50-day average (`--exit ma50`) | +6.4% (+5.2 to +8.7) | +6.3% (+4.1 to +9.7) |
 | ...and also buy in a Correction (`--ignore-market`) | +9.8% (+7.1 to +13.3) | +21.3% (+13.9 to +26.4), mostly 2020-21, worst fall -52% |
 
-Skipping stocks more than 25% above their 50-day average moved the current rules to +9.7% and +2.9%, and the improved
+Skipping stocks more than 25% above their 50-day average (now labelled EXTENDED in the scan) moved the current rules to +9.7% and +2.9%, and the improved
 rules (the third row) to +6.1% and +6.9%. The KLCI rose 5.9% a year in 2005-2015 before dividends. No variant is proven better. Paper trade before relying on one.
 
-**Portfolio limits (6% open risk, 25% a sector, pause at -10%).** Bursa prices, RM10,000, after fees and slippage,
-median of 40 runs with random tie-breaking:
+**Portfolio limits (6% open risk, 25% a sector, pause at -10%).** Bursa prices, RM10,000, after fees and slippage.
+Median of 80 runs; each run skips a random 10% of the signals, the same ones with and without the limits:
 
-| | Return a year, without / with | Worst fall, without / with |
+| | Return a year, without / with | Worst fall, without / with | Worst fall was smaller in |
+|---|---|---|---|
+| Current rules, 2005-2015 | +7.9% / +8.5% | -32% / -27% | 70% of runs |
+| Current rules, 2016-2026 | +1.3% / +0.4% | -36% / -29% | 78% of runs |
+| Improved rules, 2005-2015 | +7.2% / +7.9% | -37% / -32% | 81% of runs |
+| Improved rules, 2016-2026 | +6.2% / +8.3% | -32% / -30% | 71% of runs |
+
+The limits usually made the worst fall a few points smaller, but it was still around 30%. The pause does not cap losses at
+10%: buying resumes after 30 days, and several smaller falls can add up. The limits did not reliably change the return, and the
+direction depends on the rules. The current rules in 2016-2026 earned less with the limits in about two of three runs,
+typically 0.7 to 1.4 points a year (repeated on a second price download). The improved rules typically gained about 1.9 points in
+the same years. No single limit is proven.
+
+All runs reuse one price history, so the shares measure luck in which stocks were bought, not odds for the future. Delisted
+stocks are missing, and today's sectors were used for past years.
+
+**The same limits on US stocks.** Real Alpaca prices, delisted stocks included, USD5,000, current rules. Median of 100 runs made
+the same way. Costs are Moomoo MY's fees, 0.05% slippage and Malaysian stamp duty (RM1 per RM1,000 on each order, at RM4.2 a dollar):
+
+| | Return a year, without / with | Worst fall, without / with | Return was higher in | Worst fall was smaller in |
+|---|---|---|---|---|
+| 2017-2026 | -3.2% / -1.7% | -44% / -40% | 67% of runs | 65% of runs |
+| 2017-2021 | -2.3% / -1.6% | -33% / -30% | 56% of runs | 67% of runs |
+| 2022-2026 | -2.8% / +0.8% | -27% / -21% | 75% of runs | 87% of runs |
+
+The limits made the worst fall smaller in about two of three runs or more. The return was often better too, but not reliably: for
+2017-2026 the middle 80% of runs changed by between -2.5 and +5.5 points a year. The gain is probably partly lower fees, because
+the limits make fewer trades. The rules still lost money over the whole period, while an S&P 500 fund made about 13.8% a year. The
++0.8% for 2022-2026 is one period and not evidence of a profit. All runs reuse one price history.
+
+A separate check with its own price download and 71 runs, on the same test engine, gave -2.9% / -1.9% and -44% / -40% for
+2017-2026. Left out: the cost of changing ringgit to dollars, and five splits or spin-offs that are wrong in the price data (PNR,
+XPO, SNEX, SAFE, UNIT).
+
+The -1.5% a year in the US backtest section was measured without the stamp duty, so it is not comparable with this table.
+
+**The same limits on Bitcoin.** Yahoo `BTC-USD` in ringgit to 25 December 2026, 0.70% cost per order, Bitcoin alone in a RM10,000
+account. A buy over a limit is cut to the size that fits:
+
+| | From May 2015, return a year / worst fall | From January 2018 |
 |---|---|---|
-| Current rules, 2005-2015 | +6.1% / +6.3% | -32% / -29% |
-| Current rules, 2016-2026 | +2.2% / +0.7% | -33% / -30% |
-| Improved rules, 2005-2015 | +6.3% / +12.3% | -36% / -26% |
-| Improved rules, 2016-2026 | +9.3% / +9.1% | -32% / -29% |
+| All cash in each buy, no limits | +49.7% / -67% | +12.9% / -52% |
+| All cash wanted, limits on (at most 25% a buy) | +26.8% / -63% | +5.4% / -32% |
+| Bot's own size (1% risk, at most 25%), limits on or off | +17.5% / -59% | +4.0% / -27% |
 
-The worst fall was usually a little smaller. No single limit did that consistently, and the change in return is not
-consistent either, so don't expect more profit. Results depend heavily on which stock is bought first: with the ranking
-shuffled more (up to 2 points), the current rules without limits returned -1.1% a year in 2016-2026. The pause does not cap losses at 10%: buying resumes after 30 days and several smaller falls
-can add up to about 30%. Today's sectors were used for past years. Not tested on US stocks or Bitcoin.
+The 25% limit does nearly all of this, by putting less money in. The limits check new buys only and never trim a winner: Bitcoin
+still grew to 96% of the account in December 2017 in the second row, and to 89% at the bot's own size. This rests on one price history and only about 12 buys.
+Not tested: Bitcoin and Bursa stocks sharing one ringgit account.
 
 ## Backtest result (US, January 2017 to 24 December 2026)
 

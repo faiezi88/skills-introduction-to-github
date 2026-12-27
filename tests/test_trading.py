@@ -1,6 +1,7 @@
 import numpy as np
 import pytest
 
+from tradebot.config import SETTINGS
 from tradebot.strategy.proposals import build_proposal, size_position
 from tradebot.trading.paper import OrderRejected, PaperAccount
 from tradebot.trading.risk import check_order, market_of
@@ -74,6 +75,24 @@ def test_build_proposal_for_vcp():
     assert p.stop < p.entry and p.stop_pct <= 0.08 + 1e-9
     corr = {"status": "Correction", "exposure": (0.0, 0.2)}
     assert build_proposal("us", "TEST", "Test", "?", vcp_stock(), 95, corr, {}).action.startswith("WATCH")
+
+
+def test_a_stock_far_above_its_50_day_average_is_labelled_extended(monkeypatch):
+    up, corr = {"status": "Confirmed Uptrend", "exposure": (0.8, 1.0)}, {"status": "Correction", "exposure": (0.0, 0.2)}
+    df = vcp_stock()
+    above = float(df["Close"].iloc[-1] / df["Close"].tail(50).mean() - 1)
+    make = lambda status: build_proposal("us", "T", "T", "?", df, 95, status, {})
+    normal = make(up)
+    assert normal.action == "BUY SETUP" and normal.shares > 0
+    monkeypatch.setattr(SETTINGS, "max_above_ma50", above - 0.001)
+    p = make(up)
+    assert p.action.startswith("EXTENDED") and "above its 50-day average" in str(p.reasons)
+    assert (p.entry, p.stop, p.score, p.vcp, p.shares) == (normal.entry, normal.stop, normal.score, normal.vcp, normal.shares)
+    assert make(corr).action.startswith("WATCH")
+    monkeypatch.setattr(SETTINGS, "max_above_ma50", above + 0.001)
+    assert make(up).action == "BUY SETUP"
+    monkeypatch.setattr(SETTINGS, "max_above_ma50", 0)
+    assert make(up).action == "BUY SETUP"
 
 
 def test_scan_demo_runs():

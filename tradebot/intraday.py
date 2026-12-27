@@ -16,6 +16,7 @@ from .alerts import (MAX_CHASE, MAX_SETUPS, URGENT, AlertNotSent, _price, label,
                      send)
 from .config import MARKETS, SETTINGS, TIMEZONES
 from .daily import at_or_above, at_or_below, broke_out, doc_id, luno_last, stored_splits, tracked
+from .strategy.proposals import too_far_above
 from .trading.risk import market_of
 from .trading.splits import merge
 
@@ -88,6 +89,8 @@ def find(market: str, state: dict, frames: dict[str, pd.DataFrame], btc: float |
         if key and not held and decision.get("action") in ("buy", "watch") and at_or_above(last, entry) and key not in seen:
             if last > entry * (1 + MAX_CHASE):
                 advice = f"Already {last / entry - 1:.0%} above it, so the rule is not to chase."
+            elif s in frames and too_far_above(last, float(frames[s]["Close"].tail(50).mean())):
+                advice = f"It is {too_far_above(last, float(frames[s]['Close'].tail(50).mean()))}, so the rule is not to chase."
             elif overview.get(m, {}).get("status") == "Correction":
                 advice = "This market is in a correction, so the rules say wait."
             else:
