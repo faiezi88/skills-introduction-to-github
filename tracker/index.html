@@ -44,12 +44,16 @@ label{display:grid;gap:4px;font-size:14px;color:var(--soft)}
 input,select,textarea{width:100%;min-height:44px;font-size:16px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:9px 11px}
 textarea{min-height:76px;resize:vertical}
 .warn{color:var(--rose)}
+.g{max-width:76ch}.g>p,.g>.facts,.g>.scroll{margin-top:12px}.g li b{font-weight:600}.g .tag{margin-left:8px}
+.jump{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:18px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:560px;font-size:15px}th,td{text-align:left;vertical-align:top;padding:9px 14px 9px 0;border-top:1px solid var(--line)}th{font-weight:500;color:var(--soft);border-top:0}
 .bars{display:grid;gap:12px;margin-top:12px}.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:5px}.bar i{display:block;height:100%;background:var(--soft)}.over .bar i{background:var(--rose)}
 footer{padding-block:24px 60px;color:var(--soft);font-size:14px;border-top:1px solid var(--line)}
 @media(max-width:820px){.item{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){nav#nav a{font-size:15px;padding-inline:7px}nav#nav{margin-inline:-7px}table{min-width:0}thead{position:absolute;clip-path:inset(50%);height:1px;overflow:hidden}tr,td{display:block}tr{padding-block:10px;border-top:1px solid var(--line)}tbody tr:first-child{border:0}td{border:0;padding:2px 0}td:first-child{font-weight:600}td+td::before{content:attr(data-h) ": ";color:var(--soft)}}
 @media(max-width:420px){.nums{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style></head><body>
-<header><h1>Trade tracker</h1><nav id="nav" aria-label="Sections"><a href="#today">Today</a><a href="#stocks">My stocks</a><a href="#decisions">Decisions</a><a href="#journal">Journal</a></nav></header>
+<header><h1>Trade tracker</h1><nav id="nav" aria-label="Sections"><a href="#today">Today</a><a href="#stocks">My stocks</a><a href="#decisions">Decisions</a><a href="#journal">Journal</a><a href="#guide">Guide</a></nav></header>
 <main id="main"><div class="empty">Loading your tracker…</div></main>
 <footer>This app proposes and records. It never sends an order to a broker. Prices are free, delayed daily closes from Yahoo Finance, so check your broker before trading. Tested on past prices, after costs: the US rules lost about 2.9% a year in 2017–2026, the middle of 100 runs, most of them between a 5.4% loss and a 0.2% gain, against a 13.8% gain for an S&amp;P 500 ETF. The Bursa rules made about 1.7% a year in 2016–2026, the middle of 80 runs, most of them between a 1.3% loss and a 4.3% gain, about the same as the 1.8% of a KLCI ETF but with a deeper worst fall, 35% against 29%. Past results don't predict future ones. Not financial advice.</footer>
 <dialog id="dlg" aria-labelledby="dt"></dialog><div id="msg" role="status"></div>
@@ -191,11 +195,69 @@ function journal(){const mode=ui.j,b=book(mode),list=rows('trades').filter(t=>t.
   <section><h3>Risk in your ${modeName(mode)} trades</h3><div class="two">${['MYR','USD'].map(c=>riskPanel(mode,c)).join('')}</div><p class="soft small" style="margin-top:14px">These limits only warn you. Change them under Capital and risk.${D.latest.risk?'':' Sectors and the fall from your peak appear after the next daily update.'}</p></section>
   <section><div class="row between"><h3>${list.length} ${mode==='paper'?'paper':'real'} trades</h3>${list.length?'<button data-do="csv">Copy as CSV</button>':''}</div><div class="list">${list.map(t=>{const c=b.closed.find(x=>x.id===t.id);return`<article class="item"><div><div class="row"><h3>${esc(t.symbol)}</h3><span class="tag">${t.side==='buy'?'Buy':'Sell'}</span></div><p class="soft small">${day(t.at)}${t.note?' · '+esc(t.note):''}</p></div>${n4([['Quantity',num(t.qty,market(t.symbol)==='crypto'?6:0)],['Price',price(t.price)],['Fees',num(+t.fees||0,2)],c?['Result',signed(c.r,MK[market(t.symbol)].cur),tone(c.r)]:['Stop',price(t.stop)]])}<button class="plain" data-do="del" data-c="trades" data-id="${esc(t.id)}">Delete</button></article>`}).join('')||`<p class="empty">${mode==='paper'?'No paper trades yet.':'No real trades yet. After you trade at your broker, add it here.'}</p>`}</div></section>`}
 
-const V={today,stocks,decisions,journal};
+// ---- guide. The rules are written out here by hand: when a rule or a result in the bot changes, change it here too.
+const AUTO='<span class="tag">Automatic</span>',YOU='<span class="tag look">Your call</span>';
+const gsec=(id,h,tag,body)=>`<section class="g" id="g-${id}"><div class="row"><h3>${h}</h3>${tag}</div>${body}</section>`;
+const gl=a=>`<ul>${a.map(([b,t])=>`<li><b>${b}</b> ${t}</li>`).join('')}</ul>`;
+const gt=(head,body)=>`<div class="scroll" tabindex="0"><table><thead><tr>${head.map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${body.map(r=>`<tr>${r.map((c,i)=>`<td data-h="${head[i]}">${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+const G=[['market','1. Check the market first'],['screen','2. Screening'],['enter','3. Enter'],['size','4. Position size and limits'],['hold','5. Hold'],['sell','6. Sell'],['btc','Bitcoin'],['style','Day, weekly or monthly?'],['tested','How the rules did in tests'],['app','Install as an app']];
+function guide(){const L=limits(),risk=D.settings.main?.riskPct??1,p=x=>num(x*100,Number.isInteger(+(x*100).toFixed(4))?0:1)+'%',lim=x=>x?p(x):'off',H=Object.fromEntries(G);
+  return`<section class="hero"><h2>Trading guide</h2><p class="soft" style="margin-top:14px;max-width:70ch">These are the rules the bot uses now, based on Minervini and O'Neil. ${AUTO} means the bot checks it on daily closing prices. ${YOU} means only you can decide it. The bot never places an order.</p>
+  <nav class="jump" aria-label="Guide">${G.map(([id,h])=>`<button class="plain" data-do="jump" data-id="${id}" style="padding-inline:0">${h}</button>`).join('')}</nav></section>`
+  +gsec('market',H.market,AUTO,`<p>Most stocks follow the market, so the market status decides how much money to put in.</p>${gt(['Status','When','Suggested money invested'],[
+    ['Confirmed uptrend','The index is above a rising 50-day average, or had a strong recovery day (a “follow-through day”) in the last 30 days','80 to 100%'],
+    ['Uptrend under pressure','Five or more heavy selling days in the last 25 sessions, or the index is below its 50-day average','30 to 50%'],
+    ['Correction','The index is below its 200-day average, or 10% or more under its 52-week high with no recent strong recovery day','0 to 20%. Stocks are shown as watch only']])}
+    <p>If more than one row fits, the weaker status counts. The bot suggests how much to invest, but it does not stop you going over.</p><p class="soft">Bursa follows the KLCI, US stocks follow the S&amp;P 500, and Bitcoin follows its own price. The VIX, US interest rates, ringgit, oil and gold are shown for information and do not change a rule. How you weigh world news is your call.</p>`)
+  +gsec('screen',H.screen,AUTO,`<p>After each close the bot goes through about 1,050 Bursa and 1,500 US stocks.</p>${gt(['Easy to buy and sell','Bursa','US'],[['Lowest price','RM0.30','USD10'],['Average traded a day, over 50 days','RM1 million','USD10 million'],['Price history','About one year','About one year']])}
+    <p>Then a stock must pass all eight points of Minervini's trend template:</p>${gl([['1.','Price is above its 150-day and 200-day averages.'],['2.','The 150-day average is above the 200-day average.'],['3.','The 200-day average has been rising for at least a month.'],['4.','The 50-day average is above the 150-day and 200-day averages.'],['5.','Price is above its 50-day average.'],['6.','Price is at least 30% above its 52-week low.'],['7.','Price is within 25% of its 52-week high.'],['8.','Relative strength is 70 or more: it beat about 70% of its market over 12 months, with the last three months counting double.']])}
+    <p>Stocks that pass are ranked by a score from 0 to 100. O'Neil's CAN SLIM (earnings growth, new highs, buying volume, leadership, big investors and market) only adds to the score. A stock is not removed for failing it, and missing earnings data is not counted.</p><p class="soft">Shariah status is a remark only and removes nothing.</p>`)
+  +gsec('enter',H.enter,'',`<p>What the labels mean ${AUTO}</p>${gl([['Buy setup:','the price has tightened into a VCP pattern (smaller and smaller pullbacks on quieter volume), or it closed within 5% of the buy point.'],['Extended, don’t chase:','the price is more than 25% above its 50-day average. Wait.'],['Watch:','the trend is good but there is no buy point nearby, or the market is in a correction.']])}
+    <p>The buy point is just above the top of the last tight area, or above the 20-day high. A buy is confirmed when all of these are true at the close ${AUTO}</p>${gl([['Price','closed at or above the buy point, and not more than 5% above it.'],['Volume','was at least 1.4 times its 50-day average.'],['Not stretched:','no more than 25% above the 50-day average.'],['Market','is not in a correction.']])}
+    <p>Before you buy, check these yourself ${YOU}</p>${gl([['Chart:','does the tight pattern look real to you? The bot only estimates it.'],['News and earnings:','is a results date or big news close?'],['World situation:','is anything happening that could hit this sector?'],['Shariah:','does the status matter to you for this stock?'],['Price:','check your broker, because prices here are delayed.']])}
+    <p>If one answer worries you, skip it or keep it on Watch, and write the reason under Decisions.</p>`)
+  +gsec('size',H.size,AUTO,`<p>Shares to buy = the money you are ready to lose ÷ (buy price − stop price).</p>${gl([['Risk per trade:',`${num(risk)}% of your capital in a confirmed uptrend. Half of that under pressure, and a fifth in a correction.`],['Largest position:','25% of your capital in one stock.'],['Bursa lots:','rounded down to 100 shares.'],['Total open risk:',`limit ${lim(L.open)}${L.open?' of your account':''}. This is what you would lose if every stop were hit.`],['One sector:',`limit ${lim(L.sector)}${L.sector?' of your account':''}.`],['After a bad run:',L.fall?`pause new buys for ${L.days} days once the account is ${lim(L.fall)} below its peak.`:'the pause on new buys is off.']])}
+    <p class="soft">Example: with RM10,000 and 1% risk you can lose RM100. Buying at RM2.00 with a stop at RM1.85 risks RM0.15 a share, which gives 600 shares, or RM1,200.</p><p class="soft">The limits warn you and do not block you. They are starting values suggested by Claude. ${ready.has('settings')?'The risk per trade and limits here are your current settings.':'Your own settings are not loaded, so these are the starting values.'} You can change the risk per trade, total risk, sector limit and the fall that starts a pause under Capital and risk in the Journal.</p>`)
+  +gsec('hold',H.hold,AUTO,`<p>Keep holding while both are true:</p>${gl([['Above the stop:','the price has not closed at or below your stop.'],['Above the 50-day average:','the trend is still healthy.']])}<p>You get a note when the price is within 3% of the stop. Moving the stop up as the price rises is your call ${YOU}</p>`)
+  +gsec('sell',H.sell,'',`${gt(['What happened','What to do','Who'],[
+    ['Closed at or below your stop','Sell. This is the most important rule','Bot tells you, you sell'],
+    ['No stop recorded, and 8% below your cost','Sell','Bot tells you, you sell'],
+    ['Fell below the 50-day average on at least 1.4 times normal volume','Sell signal, shown for one day only','Bot tells you, you sell'],
+    ['Fell below the 50-day average on normal volume','Look closely','Your call'],
+    ['Up 20% or more','Consider taking some profit','Your call']])}
+    <p>The first stop goes just under the last low and never more than 8% below the buy point. If you pay more than the buy point, raise the stop so that it is no more than 8% below what you paid. Set the stop at your broker as well, because the bot looks only after the close and once or twice during trading. Phone alerts cover stops and buy points, but not the 50-day average, so look at the app each day.</p>`)
+  +gsec('btc',H.btc,'',`<p>Bitcoin has no earnings and no stocks to be compared with, so it uses seven of the trend points, without relative strength ${AUTO}</p>${gt(['Label','When'],[
+    ['Buy zone','At least 6 of 7 points, a confirmed uptrend, no more than 3% above the 20-day high, and not overheated (RSI under 75)'],
+    ['Uptrend, wait for a pullback','At least 6 of 7 points and a confirmed uptrend, but overheated (RSI 75 or more)'],['Neutral, hold','4 or 5 points, or 6 to 7 points without a confirmed uptrend'],['Avoid, stay in cash','3 points or fewer. The past test sold here']])}
+    <p>The stop can be up to 10% below the buy point, because Bitcoin moves more. The order form still warns above 8%.</p><p>The bot does not work out a Bitcoin amount. Use the formula in section 4, with no more than 25% of your capital ${YOU}</p>`)
+  +gsec('style',H.style,YOU,`<p><b>Suggested: swing trades lasting weeks to a few months, decided on daily closes and reviewed every week.</b> The rules were built for this.</p>${gt(['Style','Fits this bot','How to use it'],[
+    ['Day trading','No','Prices are delayed and the rules use daily closes. Nothing here was tested for buying and selling within a day'],
+    ['Swing, weeks to a few months','Yes, the main style','Read Today after the close. Decide in the evening, then place the order yourself'],
+    ['Position, many months','Yes, for the strongest','Stocks tagged Position (CAN SLIM) have relative strength of 80 or more and pass at least 70% of the CAN SLIM checks that have data. Check the earnings yourself, because they may be missing. Hold while the trend lasts']])}
+    ${gl([['Every day, 5 minutes:','market status, stop warnings and new buy setups.'],['Every weekend:','look at weekly charts of what you hold and watch, and check your total risk.'],['Every month:','read your Journal. Did you follow the rules? Compare your result with the index.']])}<p class="soft">The weekly and monthly reviews are for you to do. The bot does not check weekly or monthly charts.</p>`)
+  +gsec('tested',H.tested,'',`<p class="warn">In tests on past prices, after costs, the stock rules did not beat simply holding an index fund. Use paper trades first.</p>${gt(['Market','The rules, a year','Worst fall','Just holding, a year','Worst fall'],[
+    ['Bursa, 2016–2026','+1.7%','−35%','KLCI ETF +1.8%','−29%'],['US, 2017–2026','−2.9%','−43%','S&amp;P 500 ETF +13.8%','−34%'],['Bitcoin from May 2015, all money in each buy','+49.7%','−67%','Bitcoin +59.7%','−83%'],['Bitcoin from May 2015, size in this guide','+17.5%','−59%','Bitcoin +59.7%','−83%'],['Bitcoin from Jan 2018, all money in each buy','+12.9%','−52%','Bitcoin +15.2%','−81%'],['Bitcoin from Jan 2018, size in this guide','+4.0%','−27%','Bitcoin +15.2%','−81%']])}
+    <p><b>The stock test was simpler than this guide.</b> It bought as soon as the price reached the buy point, and sold everything at the stop or at +20%. These figures leave out waiting for the close and the volume, the total risk and sector limits, and the sell signal on heavy volume. In the US, selling below the 50-day average instead of at +20% did worse, −6.0% a year.</p>
+    <p class="soft">Stock figures are the middle of many runs on real past prices, starting with RM10,000 and USD5,000. Bitcoin made only 12 trades, so its result proves little. Earnings on Bursa and currency conversion were not tested. A changed set of Bursa rules is being paper traded beside these. Past results do not predict future ones.</p>`)
+  +gsec('app',H.app,'',`<p id="inst"></p>${gl([['On Windows:','open this tracker in the Claude desktop app and choose Install as app. It gets its own window and icon.'],['On a phone:','open the tracker in the Claude mobile app.']])}<p class="soft">Your trades, decisions and settings are the same everywhere. You need to be online and signed in to Claude.</p>`)}
+
+// ---- desktop app: install button outside it, icon and window size inside it.
+let desk=null;
+async function showInstall(){const b=$('inst');if(!b)return;const i=desk?.install;let st=null;try{st=i?await i.state():null}catch{}
+  if($('inst')!==b)return;
+  b.innerHTML=desk?.app?'You are using the installed app.':st==='available'?'<button class="main" data-do="install">Install as app</button>':st==='installed'?(i.open?'<button class="main" data-do="openapp">Open the app</button>':'The app is installed on this computer.'):''}
+function icon(){const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.fillStyle='#1a0f1f';x.beginPath();x.roundRect(8,8,240,240,54);x.fill();
+  x.lineWidth=22;x.lineCap=x.lineJoin='round';x.strokeStyle='#ff8fa3';x.beginPath();x.moveTo(52,178);x.lineTo(104,124);x.lineTo(144,156);x.lineTo(204,80);x.stroke();x.fillStyle='#fff';x.beginPath();x.arc(204,80,19,0,7);x.fill();return c.toDataURL('image/png')}
+(async()=>{try{desk=await window.claude?.use?.('desktop')}catch{}if(!desk)return;showInstall();
+  if(desk.app){try{await desk.app.dock.setIcon(icon())}catch{}try{await desk.window.setOptions({width:1200,height:860,minWidth:380})}catch{}}})();
+
+const V={today,stocks,decisions,journal,guide};
 const view=()=>V[location.hash.slice(1)]?location.hash.slice(1):'today';
+let shown='',late=false;const LATE='Your saved data is taking a while to load. It will appear here when it arrives.';
 function render(){for(const a of $('nav').children)a.hash==='#'+view()?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');
+  if(view()==='guide'){const h=guide();if(h!==shown||!$('g-market')){shown=h;main.innerHTML=h;showInstall()}return}
   if(down){main.innerHTML=`<div class="empty">${esc(down)}</div>`;return}
-  if(ready.size<COLS.length)return;
+  if(ready.size<COLS.length){if($('g-market'))main.innerHTML=`<div class="empty">${late?LATE:'Loading your tracker…'}</div>`;return}
   const f=document.activeElement?.dataset?.set;main.innerHTML=V[view()]();charts();if(f)main.querySelector(`[data-set="${CSS.escape(f)}"]`)?.focus()}
 let mt;const say=t=>{$('msg').textContent=t;clearTimeout(mt);mt=setTimeout(()=>$('msg').textContent='',5000)};
 
@@ -261,12 +323,16 @@ dlg.addEventListener('submit',async e=>{e.preventDefault();const b=$('ok');if(b.
   if($('ok'))$('ok').disabled=false});
 main.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.set){const[k,v]=b.dataset.set.split(':');ui[k]=v;if(k==='m'){ui.f='all';ui.more=''}render();return}
-  const k=b.dataset.do;if(k==='csv'){const c=['at','symbol','side','qty','price','fees','stop','target','mode','currency','note'],q=v=>{v=String(v??'');if(/^[=+\-@]/.test(v)&&isNaN(v))v="'"+v;return/[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  const k=b.dataset.do;if(k==='jump'){$('g-'+b.dataset.id)?.scrollIntoView();return}
+  if(k==='install'){let r;try{r=await desk.install.request()}catch{r='failed'}r=r?.result??r?.state??r;if(r==='failed'||r==='unavailable')say('Could not install. Use Install as app in the menu of this page in the Claude app.');showInstall();return}
+  if(k==='openapp'){try{await desk.install.open()}catch{say('Could not open the app.')}return}
+  if(k==='csv'){const c=['at','symbol','side','qty','price','fees','stop','target','mode','currency','note'],q=v=>{v=String(v??'');if(/^[=+\-@]/.test(v)&&isNaN(v))v="'"+v;return/[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
     try{await navigator.clipboard.writeText([c.join(','),...rows('trades').filter(t=>t.mode===ui.j).sort(byTime).map(t=>c.map(x=>q(t[x])).join(','))].join('\n'));say('Copied. Paste it into a spreadsheet.')}catch{say('Your browser did not allow copying.')}return}
   if(k)open({kind:k,sym:b.dataset.s,id:b.dataset.id,col:b.dataset.c,mode:b.dataset.mode})});
 addEventListener('hashchange',()=>{render();scrollTo(0,0)});
+if(view()==='guide')render(); // the guide needs no saved data
 (async()=>{const hot=window.claude?.hot;hot?.snapshot?.(()=>({ui,draft}));let kept=hot?.data;hot?.ready?.(d=>{if(!d)return;kept=d;ui={...ui,...d.ui};if(d.draft&&ready.size===COLS.length&&!draft)open(d.draft);render()});
-  const slow=setTimeout(()=>{if(ready.size<COLS.length&&!down)main.innerHTML='<div class="empty">Your saved data is taking a while to load. It will appear here when it arrives.</div>'},10000);
+  const slow=setTimeout(()=>{late=true;if(ready.size<COLS.length&&!down&&view()!=='guide')main.innerHTML=`<div class="empty">${LATE}</div>`},10000);
   try{db=await window.claude?.use('db')}catch{}
   if(!db){clearTimeout(slow);down='Your saved data can\'t be opened here. Open this page on claude.ai while signed in to your account.';render();return}
   for(const c of COLS)db.collection(c).onSnapshot(s=>{D[c]=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));if(!s.metadata.fromCache||s.size)ready.add(c);
