@@ -260,6 +260,21 @@ def _habits(a, hist, replayed, capital):
         res.to_csv(a.csv, index=False)
 
 
+def _held(a, hist, replayed, capital):
+    from .backtest.held import RUNS, compare, paired
+
+    print(f"Comparing the limits over {RUNS} runs per period...", file=sys.stderr)
+    res = compare(a.market, hist, replayed, capital, workers=4)
+    show = {"cagr": "return a year", "max_dd": "worst fall", "fall_cut": "fall smaller by", "gain": "return change",
+            "smaller_fall": "runs with smaller fall", "invested": "invested"}
+    p = paired(res)
+    table = p[list(show)].rename(columns=show).map("{:+.1%}".format)
+    table["stocks held"] = p["held"].round(1)
+    print(table.droplevel("market").to_string())
+    if a.csv:
+        res.to_csv(a.csv, index=False)
+
+
 def cmd_backtest(a):
     from .backtest import us
     from .backtest.data import load, split_at_errors
@@ -270,7 +285,7 @@ def cmd_backtest(a):
     from .trading.limits import Limits
 
     spec, members = MARKETS[a.market], None
-    start = a.start or (us.FIRST_TEST_DAY if a.market == "us" else "2016-01-01")
+    start = a.start or (us.FIRST_TEST_DAY if a.market == "us" else "2005-01-01" if a.held else "2016-01-01")
     if a.market == "us" and start < us.FIRST_TEST_DAY:
         sys.exit(f"US prices start in 2016 and the averages need a year, so --start must be {us.FIRST_TEST_DAY} or later")
     capital = a.capital or SETTINGS.capital[spec.currency]
@@ -292,6 +307,8 @@ def cmd_backtest(a):
         sys.exit("no proposals in this period")
     if a.habits:
         return _habits(a, hist, r, capital)
+    if a.held:
+        return _held(a, hist, r, capital)
     res = run(a.market, hist, r["proposals"], r["statuses"], r["days"], capital,
               Rules(exit=a.exit, market_filter=not a.ignore_market, max_step=a.max_step / 100),
               limits=Limits.from_settings() if a.limits else None, sectors=load_sectors())
@@ -481,6 +498,8 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--csv", help="save the trade list")
     s.add_argument("--habits", action="store_true",
                    help="compare the current rules with four habits of champion traders (backtest/habits.py)")
+    s.add_argument("--held", action="store_true",
+                   help="compare limits on how many stocks are held at once (backtest/held.py)")
     s.set_defaults(fn=cmd_backtest)
 
     s = sub.add_parser("papertest", help="update the two rule-following Bursa paper accounts")
