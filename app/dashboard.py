@@ -125,6 +125,8 @@ with tab_prop:
         else:
             if shariah_only:
                 props = props[props["shariah"] == "yes"]
+            if MARKETS[market].buy_warning and (props["action"] == "BUY SETUP").any():
+                st.warning(MARKETS[market].buy_warning)
             view = props[["symbol", "name", "action", "styles", "score", "rs", "close", "entry", "stop",
                           "stop_pct", "target", "shares", "position_value", "risk_amount", "canslim",
                           "contractions", "shariah", "reasons"]].copy()

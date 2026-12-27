@@ -31,11 +31,12 @@ def round_prices(df: pd.DataFrame) -> pd.DataFrame:
 def zigzag(high: pd.Series, low: pd.Series, threshold: float) -> list[tuple[int, float, str]]:
     """Return list of pivots (position, price, 'H'|'L'), alternating."""
     pivots: list[tuple[int, float, str]] = []
+    high, low = high.tolist(), low.tolist()  # plain lists are much faster to walk
     trend = None
-    ext_i, ext_p = 0, high.iloc[0]
-    lo_i, lo_p = 0, low.iloc[0]
+    ext_i, ext_p = 0, high[0]
+    lo_i, lo_p = 0, low[0]
     for i in range(1, len(high)):
-        h, l = high.iloc[i], low.iloc[i]
+        h, l = high[i], low[i]
         if trend in (None, "up"):
             if h >= ext_p:
                 ext_i, ext_p = i, h

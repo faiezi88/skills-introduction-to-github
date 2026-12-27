@@ -1,0 +1,59 @@
+symbol,day,reason
+AWI,2016-04-04,wrong adjustment
+CYH,2016-05-02,wrong adjustment
+SW,2016-05-16,wrong adjustment
+WRK,2016-05-16,wrong adjustment
+CCE,2016-05-31,merger payout not adjusted
+CMD,2016-07-25,wrong adjustment
+EBS,2016-08-01,wrong adjustment
+EBIX,2016-08-02,wrong adjustment
+RRD,2016-10-03,wrong adjustment
+AA,2016-11-01,wrong adjustment
+YUM,2016-11-01,spin-off not adjusted
+CTXS,2017-02-01,spin-off not adjusted
+ASH,2017-05-15,spin-off not adjusted
+SLGN,2017-05-30,split not adjusted
+TGNA,2017-06-01,wrong adjustment
+FNF,2017-10-02,wrong adjustment
+CNX,2017-11-29,wrong adjustment
+APTV,2017-12-05,wrong adjustment
+DLPH,2017-12-05,wrong adjustment
+SRC,2018-06-01,wrong adjustment
+TNL,2018-06-01,spin-off not adjusted
+WYN,2018-06-01,spin-off not adjusted
+WYND,2018-06-01,spin-off not adjusted
+SITC,2018-07-02,wrong adjustment
+TRN,2018-11-01,wrong adjustment
+EQT,2018-11-13,wrong adjustment
+NTGR,2019-01-02,spin-off not adjusted
+GE,2019-02-25,spin-off not adjusted
+FOX,2019-03-19,spin-off not adjusted
+FOXA,2019-03-19,spin-off not adjusted
+DWDP,2019-06-03,reverse split and spin-off not adjusted
+ARNC,2020-04-01,wrong adjustment
+RTX,2020-04-03,wrong adjustment
+UTX,2020-04-03,wrong adjustment
+MAC,2020-04-21,wrong adjustment
+IVR,2020-05-20,wrong adjustment
+SPWR,2020-08-27,spin-off not adjusted
+AIV,2020-11-03,wrong adjustment
+AAN,2020-12-01,wrong adjustment
+SNX,2020-12-01,spin-off not adjusted
+AIV,2020-12-15,spin-off not adjusted
+FTI,2021-02-16,spin-off not adjusted
+GRUB,2021-06-15,merger into a listed foreign share not adjusted
+JCOM,2021-10-08,spin-off not adjusted
+CFX,2022-04-05,spin-off not adjusted
+HR,2022-07-21,wrong adjustment
+LGND,2022-11-02,spin-off not adjusted
+FBIN,2022-12-15,spin-off not adjusted
+DOUG,2023-06-21,wrong adjustment
+NCR,2023-10-17,spin-off not adjusted
+VYX,2023-10-17,spin-off not adjusted
+CENT,2024-02-09,spin-off not adjusted
+FF,2024-03-25,wrong adjustment
+ETH,2024-11-20,wrong adjustment
+WDC,2025-02-24,spin-off not adjusted
+FIZZ,2026-07-13,wrong adjustment
+CTVA,2026-10-01,spin-off not adjusted
+ELME,2026-10-23,wrong adjustment

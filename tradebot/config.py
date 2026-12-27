@@ -36,6 +36,7 @@ class MarketSpec:
     min_price: float = 0.0
     min_avg_value: float = 0.0  # 50-day average daily traded value (price * volume)
     fee_pct: float = 0.0        # Bitcoin only; shares use trading/fees.py
+    buy_warning: str = ""       # shown with every buy setup in this market
 
 
 TIMEZONES = {"bursa": "Asia/Kuala_Lumpur", "us": "America/New_York", "crypto": "Asia/Kuala_Lumpur"}
@@ -50,6 +51,7 @@ MARKETS: dict[str, MarketSpec] = {
         key="us", name="US Stocks", currency="USD",
         index_symbol="^GSPC", extra_indices=("^IXIC",), lot_size=1,
         min_price=10.0, min_avg_value=10_000_000,
+        buy_warning="BACKTEST WARNING: these rules lost about 1.5% a year in 2017-2026, while an S&P 500 ETF gained 13.8% a year",
     ),
     "crypto": MarketSpec(
         key="crypto", name="Bitcoin", currency="MYR",
