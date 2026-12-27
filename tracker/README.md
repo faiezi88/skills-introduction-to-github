@@ -65,7 +65,9 @@ you changed on or after the split date (`stopAt`) is left alone. A trade written
 already be in new shares: its price against that day's close decides, and its id is then in the split's `skip` list. Dates
 are the market's own (`day`), so a US buy after midnight in Malaysia belongs to the session before. A fall of 25%
 or more in one day may be one that Yahoo has not listed yet, so that alert says to check first. Rights issues and
-spin-offs are not handled.
+spin-offs are not handled. For a late entry and a small bonus issue (1.10 or less), a purchase 3% to 5% away from that
+day's close can be misread, so check the quantity and price shown. After a split, part shares are rounded down, also for
+fractional US shares.
 
 **Fees.** Left blank, a trade's fees are estimated from Moomoo Malaysia's price list, minimums included (Bitcoin: Luno's
 0.6%). They use the same formulas as the backtests, so change both together.
