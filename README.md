@@ -289,6 +289,30 @@ signals gave the same verdicts. The current-rules figures differ from the sectio
 cash and holdings of the previous close, and only the order of equal scores is random, not the scores themselves.
 The US column was made before stamp duty was added to the US fees.
 
+## Limit on stocks held tested (Bursa and US)
+
+`python -m tradebot backtest --held` (add `us` for the US) limits how many stocks are held at once. The limits and the
+pass mark were fixed before the runs; see `tradebot/backtest/held.py`. Median of 100 paired runs, each leaving out a random
+10% of signals, after fees and slippage (with US stamp duty). Return a year / worst fall / average share of the account invested:
+
+| | Bursa 2016-2026, RM10,000 | US 2017-2026, USD5,000 | Bursa 2005-2015 |
+|---|---|---|---|
+| Current rules | +0.5% / -35% / 41% | -2.4% / -43% / 63% | +7.7% / -31% / 56% |
+| At most 6 stocks | -1.0% / -34% / 34% | -3.8% / -44% / 49% | +7.4% / -30% / 46% |
+| At most 5 stocks | -0.7% / -30% / 29% | -3.2% / -39% / 42% | +5.5% / -28% / 39% |
+| At most 4 stocks | 0.0% / -24% / 23% | -1.8% / -32% / 34% | +4.4% / -20% / 30% |
+| At most 3 stocks | -0.6% / -22% / 18% | -0.5% / -23% / 26% | +3.6% / -15% / 23% |
+| At most half invested (comparison) | -0.7% / -25% / 27% | -1.7% / -31% / 37% | +4.3% / -19% / 32% |
+
+**Only the limit of 4 passed, and the gain comes from having less money in the market, not from holding fewer stocks.**
+Capping the money invested gave about the same fall. In a separate check, the current rules scaled down to the same money
+invested fell less than the 4-stock version in 80% of runs. The limit does not make the rules profitable, and it cost 3 to
+4 points a year in 2005-2015, when they did make money.
+
+The pass is narrow. Every open order takes a place here, filled or not, so 4 places hold only 2 to 3 stocks on average. If
+only filled orders count, the limit of 4 fails on Bursa (-1.0% a year, worst fall -29%). Delisted stocks are missing from
+the Bursa test. All these years have been looked at before, so only paper trading can confirm a limit.
+
 ## Known limitations
 - Scans use completed trading days only; today's bar is ignored until after the close.
 - Yahoo often blocks profile data, so CAN SLIM "I" (institutional ownership) may show no data.
