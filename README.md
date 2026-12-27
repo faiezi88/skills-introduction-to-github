@@ -201,7 +201,40 @@ typically 0.7 to 1.4 points a year (repeated on a second price download). The im
 the same years. No single limit is proven.
 
 All runs reuse one price history, so the shares measure luck in which stocks were bought, not odds for the future. Delisted
-stocks are missing, and today's sectors were used for past years. Not tested on US stocks or Bitcoin.
+stocks are missing, and today's sectors were used for past years.
+
+**The same limits on US stocks.** Real Alpaca prices, delisted stocks included, USD5,000, current rules. Median of 100 runs made
+the same way. Costs are Moomoo MY's fees, 0.05% slippage and Malaysian stamp duty (RM1 per RM1,000 on each order, at RM4.2 a dollar):
+
+| | Return a year, without / with | Worst fall, without / with | Return was higher in | Worst fall was smaller in |
+|---|---|---|---|---|
+| 2017-2026 | -3.2% / -1.7% | -44% / -40% | 67% of runs | 65% of runs |
+| 2017-2021 | -2.3% / -1.6% | -33% / -30% | 56% of runs | 67% of runs |
+| 2022-2026 | -2.8% / +0.8% | -27% / -21% | 75% of runs | 87% of runs |
+
+The limits made the worst fall smaller in about two of three runs or more. The return was often better too, but not reliably: for
+2017-2026 the middle 80% of runs changed by between -2.5 and +5.5 points a year. The gain is probably partly lower fees, because
+the limits make fewer trades. The rules still lost money over the whole period, while an S&P 500 fund made about 13.8% a year. The
++0.8% for 2022-2026 is one period and not evidence of a profit. All runs reuse one price history.
+
+A separate check with its own price download and 71 runs, on the same test engine, gave -2.9% / -1.9% and -44% / -40% for
+2017-2026. Left out: the cost of changing ringgit to dollars, and five splits or spin-offs that are wrong in the price data (PNR,
+XPO, SNEX, SAFE, UNIT).
+
+The -1.5% a year in the US backtest section was measured without the stamp duty, so it is not comparable with this table.
+
+**The same limits on Bitcoin.** Yahoo `BTC-USD` in ringgit to 25 December 2026, 0.70% cost per order, Bitcoin alone in a RM10,000
+account. A buy over a limit is cut to the size that fits:
+
+| | From May 2015, return a year / worst fall | From January 2018 |
+|---|---|---|
+| All cash in each buy, no limits | +49.7% / -67% | +12.9% / -52% |
+| All cash wanted, limits on (at most 25% a buy) | +26.8% / -63% | +5.4% / -32% |
+| Bot's own size (1% risk, at most 25%), limits on or off | +17.5% / -59% | +4.0% / -27% |
+
+The 25% limit does nearly all of this, by putting less money in. The limits check new buys only and never trim a winner: Bitcoin
+still grew to 96% of the account in December 2017 in the second row, and to 89% at the bot's own size. This rests on one price history and only about 12 buys.
+Not tested: Bitcoin and Bursa stocks sharing one ringgit account.
 
 ## Backtest result (US, January 2017 to 24 December 2026)
 
