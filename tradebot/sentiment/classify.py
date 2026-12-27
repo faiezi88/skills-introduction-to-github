@@ -34,9 +34,23 @@ RED_FLAG = re.compile(
     r"\bUMA\b|unusual market activity|limit[- ]down|probe|investigat(?!ional)|(?<!dismisses )lawsuit|sued|fraud|delist|going concern|PN17"
     r"|reverse (stock )?split|private placement|(share|stock|public|direct) offering|trading halt|suspen(d|sion)|downgrade|short seller"
     r"|bankrupt|chapter 11|legal action|summons|unpaid|\bdefault(s|ed)?\b|reprimand|restate"
+    # trouble with the law, the auditor or lenders
+    r"|(?<!pledge with )\bMACC\b(?! (clears?|cleared|chief)\b)|(?<!cardiac )(?<!heart )\barrest(s|ed)?\b(?! (tumou?r|cancer|decline|slide))"
+    r"|(?<!fully )\bcharged (with (?!(leading|driving|overseeing|building|developing)\b)|in (court|us|cbt)\b|under\b.{0,30}\bact\b"
+    r"|(for|over)\b.{0,40}(brib|graft|corrupt|false|cheat|launder|insider|breach|misappropriat|cbt))|\b(remanded|detained|statutory demand)\b"
+    r"|(?<!dismisses )(?<!settles )(?<!withdraws )(?<!members' voluntary )(?<!members’ voluntary )winding[- ]up"
+    r"(?!.{0,40}\b(withdrawn|dismissed|settled|struck out|set aside|dormant))|\b(material uncertainty|qualified opinion|disclaimer of opinion)"
+    # raising money by selling new shares
+    r"|(?<!human )rights issue"
     # falling profits
+    r"|\bwarn(s|ed)?\b.{0,25}\b(lower|weaker|loss|slow|(profit|earnings|sales)\b(?! (soar|jump|surge|rise|beat)))"
+    r"|\b(weaker|softer|poorer)\b((?!\b(lift|boost|help)).){0,15}\b(profit|earnings|results|quarter)"
+    # Every repeated word must end in a space, or a title with a long number would take minutes to check.
+    r"|\b(post|report|suffer|incur|record|register)(s|ed)? ((a|an|its|another|first|second|third|fourth|straight|consecutive|net|pre-?tax"
+    r"|operating|annual|quarterly|half-year|full-year|(first|second|third|fourth)-quarter|surprise|huge|deeper-than-expected|rm|mil|million"
+    r"|bil|billion|q[1-4]|[1-4]q\w{0,4}|(rm|us\$|s\$|\$)?\d[\d.,]*(mil|mln|bil|bln|bn|m|b)?) ){0,8}loss(es)?\b(?! (narrow|smaller|lower than))"
     r"|(profit|earnings|revenue)\b.{0,25}\b(fall|fell|drop|plunge|slump|decline|miss|tumble|slide|sink|halve)|(profit|earnings|revenue) (down|lower)\b"
-    r"|profit warning|net loss(?! narrow)|\b(wider|bigger|larger|deeper|surprise|unexpected) (net |quarterly )?loss"
+    r"|profit warning|(?<!narrower )(?<!smaller )(?<!lower )net loss(?!(es)? (narrow|halve|shrink))|\b(wider|bigger|larger|deeper|surprise|unexpected) (net |quarterly )?loss"
     r"|(?<!weight )(?<!weight-)\bloss(es)?\b((?!\b(narrow|as|while|sales|revenue|profit))[^,;]){0,25}\b(rise|rose|widen|grow|grew|deepen|jump|surge)"
     r"|\b(swing|slip|fall|sink)s?\b[^,;]{0,15}\b(loss|the red)\b"
     # cut guidance
