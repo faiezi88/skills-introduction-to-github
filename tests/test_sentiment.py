@@ -1,4 +1,5 @@
 import json
+import time
 from datetime import datetime, timedelta, timezone
 
 import numpy as np
@@ -106,9 +107,23 @@ def test_headline_heat_compares_this_week_with_the_three_before():
     ("Acme slashes guidance", True), ("Net profit down 45%", True), ("Contract terminated by Petronas", True), ("Acme posts wider loss", True),
     ("Acme files for Chapter 11 bankruptcy", True), ("Q3 loss narrows, revenue grows 30%", False), ("Acme cuts losses as sales grow", False),
     ("Acme cuts loss forecast", False), ("Rate cut lifts market outlook", False), ("Hims weight loss revenue jumps 80%", False),
-    ("Investigational therapy shows promise", False)])
+    ("Investigational therapy shows promise", False),
+    ("Acme warns of lower profit", True), ("Acme posts RM20 mil loss", True), ("Auditor flags material uncertainty at Acme", True),
+    ("Acme CEO arrested by MACC", True), ("MACC raids Acme office", True), ("Acme served with winding-up petition", True),
+    ("Acme sees weaker earnings ahead", True), ("Acme to raise RM100m via rights issue", True),
+    ("Acme posts net loss of RM5mil", True), ("Acme suffers first quarterly loss", True), ("Acme reports narrower loss", False), ("Acme posts record profit, no loss of customers", False), ("Acme charged up about new battery plant", False),
+    ("Acme reports weight loss drug sales", False),
+    ("Acme posts 3Q loss", True), ("Acme director charged in court with bribery", True), ("Acme warned of weaker demand", True),
+    ("Court dismisses winding-up petition against Acme", False), ("MACC clears Acme", False), ("Acme narrower net loss", False),
+    ("Cardiac arrest device wins approval", False), ("Weaker dollar lifts results", False), ("Human rights issue raised at summit", False)])
 def test_red_flags(title, red):
     assert bool(RED_FLAG.search(title)) == red
+
+
+def test_a_long_number_in_a_title_is_checked_quickly():
+    start = time.perf_counter()
+    assert not RED_FLAG.search("Acme posts " + "1" * 300 + " x") and not RED_FLAG.search("Acme posts " + "rm1 " * 80 + "x")
+    assert time.perf_counter() - start < 1
 
 
 def test_company_names_are_matched_as_whole_words():
