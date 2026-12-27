@@ -213,3 +213,14 @@ def test_rounding_noise_does_not_hide_a_close_exactly_at_the_level():
     assert _texts(_docs("AAPL", 1.1099999), s)[0].startswith("BUY POINT") and _texts(_docs("AAPL", 1.10), s) == []
     a = daily.assess_stock(frame([0.42] * 299 + [0.3900001]), 80, {"avg_cost": 0.42, "stop": 0.39}, None)
     assert a["headline"] == "Stop hit"
+
+
+def test_no_chasing_far_above_the_50_day_average():
+    docs = _docs("AAPL", 101, volRatio=2.0, ma50=80)
+    assert "26% above its 50-day average, so the rule is not to chase" in _texts(docs, _state(decisions={"d": WATCH}))[0]
+    run_up = frame([10.0] * 270 + [14.0] * 29 + [14.3], [1e6] * 299 + [2e6])           # about 16% above the average
+    steep = frame([10.0] * 290 + [13.8] * 9 + [14.3], [1e6] * 299 + [2e6])             # about 33% above
+    before = [{"symbol": s, "name": s, "action": "BUY SETUP", "entry": 14.1, "close": 14.0} for s in ("OK", "STEEP")]
+    assert [x["symbol"] for x in daily.broke_out(before, {"OK": run_up, "STEEP": steep}, set())] == ["OK"]
+    note = daily.assess_stock(steep, 90, None, {"action": "watch", "entry": 14.1})
+    assert "Extended" in str(note) and "above its 50-day average" in str(note)
