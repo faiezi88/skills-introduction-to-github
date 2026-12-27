@@ -27,7 +27,7 @@ from .analysis.vcp import detect_vcp
 from .config import MARKETS, SETTINGS
 from .data.providers import get_provider
 from .data.universe import load_universe, sector_of
-from .strategy.proposals import bitcoin_signal, market_overview, scan
+from .strategy.proposals import bitcoin_signal, market_overview, scan, too_far_above
 from .trading.limits import Limits, account_state, closes
 from .trading.paper import positions_from
 from .trading.risk import market_of
@@ -150,13 +150,15 @@ def volume_ratio(df: pd.DataFrame) -> float | None:
 
 def broke_out(before: list[dict], frames: dict, skip: set[str]) -> list[dict]:
     """Buy setups of the previous session that closed above their buy point on strong volume,
-    without being more than 5% past it. Best score first, leaving out stocks you already follow."""
+    without being more than 5% past it or too far above the 50-day average. Best score first, leaving out stocks you already follow."""
     out = []
     for p in before:
         df, entry = frames.get(p["symbol"]), p.get("entry")
         if p.get("action") != "BUY SETUP" or p["symbol"] in skip or df is None or not entry or at_or_above(p["close"], entry):
             continue
         close, vol = float(df["Close"].iloc[-1]), volume_ratio(df)
+        if too_far_above(close, float(df["Close"].tail(50).mean())):
+            continue
         if at_or_above(close, entry) and at_or_below(close, entry * 1.05) and vol is not None and vol >= BREAKOUT_VOLUME:
             out.append({"symbol": p["symbol"], "name": p["name"], "entry": entry, "close": close, "volRatio": vol})
     return out
@@ -198,6 +200,8 @@ def assess_stock(df: pd.DataFrame, rs: float | None, held: dict | None, decision
             gap = close / entry - 1
             if gap > 0.05:
                 notes.append(("info", "Extended", f"{gap:.0%} above the buy point of {entry:g}. Don't chase it."))
+            elif not crypto and gap >= -0.03 and too_far_above(close, ma50):
+                notes.append(("info", "Extended", f"{too_far_above(close, ma50)}. Don't chase it."))
             elif at_or_above(close, entry):
                 strong = vol_ratio is not None and vol_ratio >= BREAKOUT_VOLUME
                 notes.append(("act" if strong and decision["action"] == "watch" else "look", "Above buy point",

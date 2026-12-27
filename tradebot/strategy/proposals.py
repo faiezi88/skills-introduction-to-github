@@ -102,6 +102,13 @@ def round_tick(price: float, market: str, up: bool) -> float:
 
 
 # ----------------------------------------------------------------- screener
+def too_far_above(close: float, ma50: float | None) -> str | None:
+    """'31% above its 50-day average' when that is over the limit, so buying here would be chasing."""
+    if not ma50 or not 0 < SETTINGS.max_above_ma50 < close / ma50 - 1:
+        return None
+    return f"{close / ma50 - 1:.0%} above its 50-day average"
+
+
 def build_proposal(market: str, symbol: str, name: str, shariah: str, df: pd.DataFrame,
                    rs: float | None, market_status: dict | None, fundamentals: dict | None,
                    min_tt: int = 8) -> Proposal | None:
@@ -145,12 +152,13 @@ def build_proposal(market: str, symbol: str, name: str, shariah: str, df: pd.Dat
     if not styles:
         styles.append("Watchlist")
 
-    extended = close > entry * 1.05
+    extended = too_far_above(close, float(df["Close"].tail(50).mean()))
     exposure_hi = (market_status or {}).get("exposure", (1.0, 1.0))[1]
     if status == "Correction":
         action = "WATCH (market correction)"
     elif extended:
         action = "EXTENDED - don't chase"
+        reasons.append(f"{extended} (limit {SETTINGS.max_above_ma50:.0%})")
     elif vcp["is_vcp"] or close >= entry * 0.95:
         action = "BUY SETUP"
         if spec.buy_warning:
@@ -255,7 +263,7 @@ def scan(market: str, min_tt: int = 8, max_fundamentals: int = 40,
             rows.append(p.as_row())
     out = pd.DataFrame(rows)
     if not out.empty:
-        order = {"BUY SETUP": 0, "WATCH": 1}
+        order = {"BUY SETUP": 0, "WATCH": 1, "EXTENDED - don't chase": 1}
         out["_o"] = out["action"].map(order).fillna(2)
         out = out.sort_values(["_o", "score"], ascending=[True, False]).drop(columns="_o").reset_index(drop=True)
     m_status["universe"] = len(uni)

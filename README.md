@@ -25,7 +25,9 @@ and Phase 1 trades only with paper money (or logs real trades you made at your o
 4. **Proposal**: action (BUY SETUP / WATCH / EXTENDED), style (Swing VCP / Position CAN SLIM),
    entry (pivot), stop (below last contraction, **max 8%**), +20% target and **position size**
    from your risk per trade (Bursa rounded to 100-share lots). Size is scaled down when the
-   market is weak.
+   market is weak. A stock more than 25% above its 50-day average is labelled EXTENDED, unless its market is in a
+   Correction (then every stock is WATCH). Alerts say not to chase it (`TRADEBOT_MAX_ABOVE_MA50`, 0 = off).
+   It is only a label: the backtest and paper test still trade these stocks.
 5. **Shariah remark**: `yes / no / ?` per Bursa stock. It's a remark only; filtering is optional.
 6. **Paper trading + journal**: preview → risk checks → confirm → SQLite journal.
    Real trades you place at your broker can be **logged** separately.
@@ -96,7 +98,7 @@ python -m tradebot backtest --start 2016-01-01 --capital 10000 --csv trades.csv 
 python -m tradebot backtest us --capital 5000 --csv us-trades.csv                 # US, from 2017
 ```
 The US test needs the Alpaca key and takes about 20 minutes the first time. The rest of this section is about Bursa.
-Replays the live screener for each past day and trades its BUY SETUPs with Moomoo MY fees and one price
+Replays the live screener for each past day and trades its buy setups (EXTENDED ones too) with Moomoo MY fees and one price
 step of slippage. Add `--limits` to apply the portfolio limits (US too). See the backtest results below.
 
 **Paper test** (Bursa: current rules beside improved rules, RM10,000 each, no real orders)
@@ -179,7 +181,7 @@ periods have now been looked at, so neither is an unseen test. RM10,000, middle 
 | ...and sell under the 50-day average (`--exit ma50`) | +6.4% (+5.2 to +8.7) | +6.3% (+4.1 to +9.7) |
 | ...and also buy in a Correction (`--ignore-market`) | +9.8% (+7.1 to +13.3) | +21.3% (+13.9 to +26.4), mostly 2020-21, worst fall -52% |
 
-Skipping stocks more than 25% above their 50-day average moved the current rules to +9.7% and +2.9%, and the improved
+Skipping stocks more than 25% above their 50-day average (now labelled EXTENDED in the scan) moved the current rules to +9.7% and +2.9%, and the improved
 rules (the third row) to +6.1% and +6.9%. The KLCI rose 5.9% a year in 2005-2015 before dividends. No variant is proven better. Paper trade before relying on one.
 
 **Portfolio limits (6% open risk, 25% a sector, pause at -10%).** Bursa prices, RM10,000, after fees and slippage.

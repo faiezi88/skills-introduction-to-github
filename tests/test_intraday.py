@@ -94,3 +94,8 @@ def test_no_prices_today_is_said_plainly(tmp_path, monkeypatch):
     monkeypatch.setattr(intraday, "todays_bars", lambda w, d: ({}, {}, False))
     r = intraday.run("us", _state(trades={"t": _buy()}), tmp_path / "s", None, NOW)
     assert "0 of 1" in r and "price source failed" in r
+
+
+def test_a_buy_point_far_above_the_50_day_average_says_do_not_chase():
+    text = _find(_state(decisions={"d": WATCH}), frames={"AAPL": frame([70.0] * 299 + [101])})[0]["text"]
+    assert "above its 50-day average, so the rule is not to chase" in text
