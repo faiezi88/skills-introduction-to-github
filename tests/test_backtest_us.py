@@ -63,8 +63,10 @@ def test_delisted_symbols_are_looked_up_on_a_day_they_existed(monkeypatch):
 
 
 def test_us_costs():
-    assert us_cost(1_000, 10) == pytest.approx((0.30 + 0.99) * 1.08 + 0.03)
+    assert us_cost(1_000, 10) == pytest.approx((0.30 + 0.99) * 1.08 + 0.03 + 5 / 4.2)  # RM4,200: RM5 stamp duty
     assert us_cost(1_000, 10, sell=True) == pytest.approx(us_cost(1_000, 10) + 0.03)
+    assert us_cost(1_000 / 4.2, 1) == pytest.approx((0.3 / 4.2 + 0.99) * 1.08 + 0.003 + 1 / 4.2)  # RM1,000: just RM1
+    assert us_cost(1_000_000, 0) == pytest.approx(300.99 * 1.08 + 1_000 / 4.2)                    # capped at RM1,000
 
 
 def test_us_trade_uses_single_shares_and_percentage_slippage():

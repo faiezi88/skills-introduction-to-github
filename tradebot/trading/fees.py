@@ -6,6 +6,8 @@ import math
 
 from ..config import MARKETS
 
+USDMYR = 4.2  # turns the ringgit stamp duty on US orders into dollars; the rate was mostly 3.9 to 4.8 in 2016-2026
+
 
 def bursa_cost(value: float, shares: float = 0, sell: bool = False) -> float:
     """Fees for one order, from Moomoo MY's published list (a low-cost broker, checked December 2026).
@@ -16,12 +18,16 @@ def bursa_cost(value: float, shares: float = 0, sell: bool = False) -> float:
 
 
 def us_cost(value: float, shares: float, sell: bool = False) -> float:
-    """Fees for one US order at Moomoo MY (published reviews of its price list, checked December 2026).
+    """Fees for one US order at Moomoo MY (its published price list, checked December 2026).
 
-    Commission 0.03% + USD0.99 platform fee, both with 8% SST (assumed to apply), then USD0.003 a share for
-    settlement (at most 1%), and about 0.003% in SEC and FINRA fees on sales. Currency conversion is not included.
+    Commission 0.03% + USD0.99 platform fee, both with 8% SST (not charged until Moomoo MY registers for it, but
+    counted here), then USD0.003 a share for settlement (at most 1%), and about 0.003% in US fees on sales.
+    Malaysian stamp duty is RM1 per RM1,000 or part of it, at most RM1,000 (RM200 for ETFs, which the bot does not
+    trade). Currency conversion is not included.
     """
-    return (value * 0.0003 + 0.99) * 1.08 + min(shares * 0.003, value * 0.01) + (value * 0.00003 if sell else 0.0)
+    duty = min(math.ceil(round(value * USDMYR / 1000, 6)), 1000) / USDMYR
+    return ((value * 0.0003 + 0.99) * 1.08 + min(shares * 0.003, value * 0.01) + (value * 0.00003 if sell else 0.0)
+            + duty)
 
 
 def order_fee(market: str, value: float, shares: float, sell: bool = False) -> float:
