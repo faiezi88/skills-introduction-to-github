@@ -19,7 +19,7 @@ log = logging.getLogger(__name__)
 FILE = UNIVERSE_DIR / "tradingview.csv"
 PAGE = "https://www.tradingview.com/symbols/"
 # Indices and Bitcoin, which are not in the file.
-FIXED = {"^KLSE": "FTSEMYX:FBMKLCI", "^GSPC": "SP:SPX", "^IXIC": "NASDAQ:IXIC", "BTC/MYR": "BTCUSD", "BTC-USD": "BTCUSD"}
+FIXED = {"^KLSE": "FTSEMYX:FBMKLCI", "^GSPC": "SPX", "^IXIC": "NASDAQ:IXIC", "BTC/MYR": "BTCUSD", "BTC-USD": "BTCUSD"}
 EXCHANGES = {"NMS": "NASDAQ", "NGM": "NASDAQ", "NCM": "NASDAQ", "NYQ": "NYSE", "ASE": "AMEX", "PCX": "AMEX", "BTS": "CBOE"}
 
 
@@ -28,8 +28,8 @@ def _names() -> dict[str, str]:
     try:
         with open(FILE, newline="") as f:
             return {r["symbol"]: r["tradingview"] for r in csv.DictReader(f)}
-    except OSError as e:
-        log.warning("TradingView names not available: %s", e)
+    except Exception as e:      # a damaged file must not stop an alert
+        log.warning("TradingView names not available: %s", type(e).__name__)
         return {}
 
 

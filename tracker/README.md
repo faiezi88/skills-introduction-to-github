@@ -22,7 +22,7 @@ must stay in `.cache/` (git-ignored) and must never be committed.** Nothing here
    Never write to `trades`, `decisions` or `settings`. On a version conflict, start again from step 2, once.
 5. Only after step 4 succeeded: `python -m tradebot alert --out .cache/tracker/out --chat-file FILE`,
    where FILE is the private chat file. It sends one phone message per run, also on a quiet day: any alerts first,
-   then the summary. Run it once, or the message arrives twice.
+   then the summary (more than one message only when they don't fit). Run it once, or the message arrives twice.
    If it prints `Alert NOT sent`, put the run's `PHONE ALERT` lines in the daily message instead.
 
 6. `python -m tradebot study MARKET --state .cache/tracker/state --out .cache/tracker/out --folder FOLDER`, where FOLDER is

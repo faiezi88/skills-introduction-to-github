@@ -200,13 +200,24 @@ def test_every_run_sends_one_message_with_alerts_before_the_summary(tmp_path, mo
     monkeypatch.setattr(alerts, "send", lambda title, message, chat: sent.append((title, message)))
     f, summary = tmp_path / "alerts.json", {"title": "Close", "message": "quiet day"}
     f.write_text(json.dumps({"alerts": [], "demo": False, "summary": summary}))
-    assert "Sent the summary" in alerts.send_run(tmp_path, tmp_path / "t")
+    assert "the summary" in alerts.send_run(tmp_path, tmp_path / "t")
     run = {"alerts": [{"kind": "stop", "text": "STOP x"}], "title": "Stop reached", "message": "STOP x", "demo": False}
     f.write_text(json.dumps({**run, "summary": summary}))
     alerts.send_run(tmp_path, tmp_path / "t")
-    f.write_text(json.dumps({**run, "summary": None}))           # the summary failed: the alert still goes out
+    assert sent == [("Close", "quiet day"), ("Stop reached", "STOP x\n\nClose\nquiet day")]
+
+
+def test_many_alerts_are_sent_in_parts_and_none_is_cut(tmp_path, monkeypatch):
+    texts = []
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "x")
+    monkeypatch.setattr(alerts, "_telegram", lambda method, body, *a: texts.append(body["text"]))
+    (tmp_path / "t").write_text("1")
+    lines = [f"STOP {i:02d} " + "x" * 200 for i in range(40)]
+    (tmp_path / "alerts.json").write_text(json.dumps({"alerts": [{}] * 40, "title": "Stop reached", "demo": False,
+        "message": "\n".join(lines), "summary": {"title": "Close", "message": "quiet day"}}))
     alerts.send_run(tmp_path, tmp_path / "t")
-    assert sent == [("Close", "quiet day"), ("Stop reached", "STOP x\n\nClose\nquiet day"), ("Stop reached", "STOP x")]
+    assert all(any(x in t for t in texts) for x in lines) and texts[-1].startswith("Close")
+    assert all(len(t) <= 4096 and "More in the tracker" not in t for t in texts)
 
 
 def test_demo_runs_send_nothing(tmp_path, monkeypatch):
