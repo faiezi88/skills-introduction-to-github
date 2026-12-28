@@ -7,7 +7,7 @@ must stay in `.cache/` (git-ignored) and must never be committed.** Nothing here
 | Collection | Written by | Holds |
 |---|---|---|
 | `trades`, `decisions`, `settings` | you, in the app | journal, Buy/Watch/Skip with reasons, capital, risk per trade and portfolio limits |
-| `latest` | bot | `overview`, `bursa`, `us`, `btc`: the newest scan; `risk`: each account's peak and pause, sectors, limits |
+| `latest` | bot | `overview`, `bursa`, `us`, `btc`: the newest scan; `risk`: each account's peak and pause, sectors, limits; `study-MARKET-N`: analysis, chart and prediction of each listed stock; `predictions-MARKET`: how past predictions did |
 | `stocks` | bot | one document per stock you decided on or traded |
 | `days` | bot | one short record of proposals per market and session, with the chart reading of every listed stock (written once, never recalculated) |
 
@@ -24,6 +24,19 @@ must stay in `.cache/` (git-ignored) and must never be committed.** Nothing here
    where FILE is the private chat file. It sends one phone message per run, also on a quiet day: any alerts first,
    then the summary. Run it once, or the message arrives twice.
    If it prints `Alert NOT sent`, put the run's `PHONE ALERT` lines in the daily message instead.
+
+6. `python -m tradebot study MARKET --state .cache/tracker/state --out .cache/tracker/out --folder FOLDER`, where FOLDER is
+   the private prediction record (`/mnt/project-files/forecast/`). It scores the predictions that are due, analyses each
+   listed stock, saves the new predictions and takes about 20 seconds. Then send `out/study/manifest.json` to
+   `db_write_files` as in step 4. A failure here changes nothing above it. Running it again saves nothing twice.
+
+## Predictions
+
+`calls.jsonl` and `results.jsonl` in the private folder are the record. Only the bot adds lines; never edit or delete one,
+because a prediction that can be changed afterwards proves nothing. A second line with the same id is ignored.
+`python -m tradebot forecast --folder FOLDER` prints how they did against the simple guess, the lessons per sign and the
+largest surprises. `lessons.md` in the same folder holds the news behind those surprises, added by the weekly review.
+Nothing in the rules changes before 50 finished predictions over at least 8 weeks, and then only if the owner says so.
 
 ## Chart readings
 

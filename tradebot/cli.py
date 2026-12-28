@@ -28,6 +28,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from pathlib import Path
 
 import pandas as pd
 
@@ -361,6 +362,30 @@ def cmd_daily(a):
     print(f"\n{len(docs)} documents ready: {manifest}")
 
 
+def cmd_study(a):
+    from .daily import _clean, load_state, write_update
+    from .study import run
+
+    docs, n = run(a.market, a.out, a.folder)
+    manifest = write_update({p: _clean(d) for p, d in docs.items()}, load_state(a.state), Path(a.out) / "study")
+    print(f"{n['stocks']} of {n['listed']} listed stocks analysed, {n['saved']} new predictions saved, {n['scored']} finished")
+    for r in n["results"]:
+        if "ret" in r and r["horizon"] > 1:
+            print(f"  {r['symbol']} {r['horizon']} sessions from {r['made']}: {r['ret']:+.1%}. {' '.join(r['why'])}")
+    print(f"{len(docs)} documents ready: {manifest}")
+
+
+def cmd_forecast(a):
+    if a.rebuild:
+        from .backtest.paths import rebuild
+
+        print({k: len(v) for k, v in rebuild().items()})
+    if a.folder:
+        from .forecast import review
+
+        print(review(Path(a.folder)))
+
+
 def cmd_readings(a):
     from .daily import load_state
     from .readings import run
@@ -523,6 +548,16 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--out", required=True, help="folder for the documents and manifest.json")
     s.set_defaults(fn=cmd_daily)
 
+    s = sub.add_parser("study", help="analysis, chart and saved predictions for each stock of the last daily update")
+    s.add_argument("market", choices=["bursa", "us"])
+    s.add_argument("--state", required=True, help="the --state folder of the daily run")
+    s.add_argument("--out", required=True, help="the --out folder of the daily run; writes to its study folder")
+    s.add_argument("--folder", required=True, help="private folder with the prediction record; never in this repo")
+    s.set_defaults(fn=cmd_study)
+    s = sub.add_parser("forecast", help="how the saved predictions did, against a simple guess")
+    s.add_argument("--folder", help="private folder with the prediction record")
+    s.add_argument("--rebuild", action="store_true", help="rebuild data/paths.npz from past prices (about 10 minutes)")
+    s.set_defaults(fn=cmd_forecast)
     s = sub.add_parser("readings", help="score the logged chart readings against the other listed stocks")
     s.add_argument("--state", required=True, help="folder with the app's exported collections (needs days.json)")
     s.set_defaults(fn=cmd_readings)

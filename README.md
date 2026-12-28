@@ -173,6 +173,29 @@ cup, flat bases only near the 52-week high) and have not been backtested. All of
 the readings logged from now on can show whether a pattern helps. The bar was set beforehand: 200 confirmed cases and
 a gain larger than its margin.
 
+## Predictions: what can be said about next week?
+
+Each listed stock gets a page with a technical and company analysis, a chart of its last 60 sessions, and the range
+predicted for the next 20 (`tradebot/study.py`, `tradebot/forecast.py`). The odds are counted from what stocks that passed the
+same screen did next (`data/paths.npz`: 115,441 Bursa cases from 2016 and 523,751 US cases from 2017, sampled to 4,000 each),
+measured in each stock's own volatility. Checked on 2022-2026 prices with odds taken only from the years before:
+
+| | Bursa | US |
+|---|---|---|
+| Price ended inside the 80% range, after 5 / 20 sessions | 81% / 80% | 79% / 79% |
+| Buy point reached first within 5 sessions, when we would have said about 25% / 45% | 24% / 45% | 29% / 44% |
+| Rose after 5 sessions, all cases | 47% | 51% |
+| Error score of the up/down odds, simple guess / with chart signs (lower is better) | 0.2494 / 0.2487 | 0.2505 / 0.2517 |
+
+So the ranges and the odds of reaching a level are usable, and **up or down is close to a coin flip**. Nine chart measures
+together helped a little on Bursa and made it worse in the US. That is why each sign for or against moves the odds by one point
+only. These cases overlap, so they are far fewer independent ones than the counts suggest, and Bursa's leave out delisted
+companies. Quiet stocks left the range a little more often than 2 times in 10 (76% to 79% inside).
+
+Every prediction is saved when it is made, never edited, and scored after 5 and 20 sessions against the simple guess and the
+index. One stock has one open prediction per length, so a single move is not counted twice. No verdict is given, and no rule
+changes, before 50 finished predictions over at least 8 weeks. Rebuild the odds with `python -m tradebot forecast --rebuild`.
+
 ## Backtest result (Bursa, January 2016 to 24 December 2026)
 
 Middle of 80 runs. Each run skips a random 10% of the signals, because one missed trade changes every later one and a

@@ -197,6 +197,9 @@ def score(call: dict, df: pd.DataFrame | None, index: pd.DataFrame | None, today
             return out | {"unscored": "No prices came for this period, for example a suspension."}
         return None
     i = df.index.get_loc(made)
+    late = today > made + pd.Timedelta(days=h * 1.5 + LATE_DAYS)
+    if index is not None and len(index) and index.index[-1] < df.index[i + h] and not late:
+        return None                    # wait for the index price of that day
     bars = df.iloc[i:i + h + 1]
     first, last = float(bars["Close"].iloc[0]), float(bars["Close"].iloc[-1])
     k = first / call["start"]          # a dividend or split since then rescales the old prices

@@ -231,7 +231,8 @@ def scan(market: str, min_tt: int = 8, max_fundamentals: int = 40,
     if hist:  # drop suspended/delisted stocks that stopped trading
         newest = max(df.index[-1] for df in hist.values())
         hist = {s: df for s, df in hist.items() if (newest - df.index[-1]).days <= 7}
-        m_status["as_of"] = newest.date().isoformat()
+        # The close most stocks have. The source sometimes has a newer day for only a few of them.
+        m_status["as_of"] = pd.Series([df.index[-1] for df in hist.values()]).mode().max().date().isoformat()
     rs = rs_ratings(hist)  # ranked against the WHOLE universe
 
     liquid = {s: df for s, df in hist.items()
