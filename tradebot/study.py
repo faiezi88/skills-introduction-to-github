@@ -71,7 +71,7 @@ def technical(df: pd.DataFrame, p: dict, reading: dict, status: str | None,
     if down > 0:
         k = up / down
         k = round(k, 2)
-        text.append(f"Volume: {k:.2f} shares traded on rising days for each one on falling days over 50 days"
+        text.append(f"Volume: {k:.2f} units traded on rising days for each one on falling days over 50 days"
                     + (", a sign of buying." if k >= 1.25 else ", a sign of selling." if k <= 0.8 else ", balanced."))
         if k >= 1.25:
             points.append(("More volume on rising days", 1))
@@ -155,7 +155,7 @@ def sentences(calls: list[dict], reading: dict, vcp: bool = False) -> list[str]:
     crypto = week["market"] == "crypto"
     soon, later, within = ("Next 5 days", "Next 20 days", "Within 20 days") if crypto else \
         ("Next week (5 sessions)", "Next 4 weeks (20 sessions)", "Within 4 weeks")
-    who = f"Bitcoin since {week['years'][0]}" if crypto else "past stocks that passed this screen"
+    who = f"past 5-day spells since {week['years'][0]}" if crypto else "past stocks that passed this screen"
     out = [f"{soon}: likely between {_money(week['low'])} and {_money(week['high'])}. {week['base']:.0%} of {who} closed higher.",
            f"{later}: likely between {_money(month['low'])} and {_money(month['high'])}. {month['base']:.0%} closed higher."]
     word = "the stop" if month["stopKind"] == "stop" else "support"
