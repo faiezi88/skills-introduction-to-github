@@ -330,18 +330,30 @@ def cmd_universe(a):
                 print(f"{name}: {len(fn())} symbols saved")
             except Exception as e:
                 print(f"{name}: update failed ({e}) - seed list will be used")
+    if a.links:
+        from .links import update_links
+
+        print(f"links: {update_links()} symbols saved")
     for m in ("bursa", "us"):
         print(f"{m}: {len(load_universe(m))} symbols in universe")
 
 
 def cmd_daily(a):
     from .alerts import find_alerts
+    from .config import SETTINGS
     from .daily import build_update, load_state, summary, write_update
+    from .outlook import market_calls, summary_message
 
     state = load_state(a.state)
     docs = build_update(a.market, state)
     alerts = find_alerts(docs, state, a.market)   # also marks the stock documents, so before writing them
     manifest = write_update(docs, state, a.out)
+    try:
+        calls = [] if SETTINGS.demo else market_calls(a.market, docs[f"latest/{a.market}"]["asOf"])
+        alerts["summary"] = summary_message(docs, state, a.market, calls)
+    except Exception as e:     # a stop alert must go out even when the summary cannot be written
+        alerts["summary"] = None
+        print(f"PHONE SUMMARY failed: {type(e).__name__}: {e}")
     (manifest.parent / "alerts.json").write_text(json.dumps(alerts, ensure_ascii=False))
     print(summary(docs, a.market))
     for x in alerts["alerts"]:
@@ -498,6 +510,7 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("universe")
     s.add_argument("--update", action="store_true")
     s.add_argument("--history", action="store_true", help="rebuild the past S&P 1500 lists from Wikipedia")
+    s.add_argument("--links", action="store_true", help="look up every stock's TradingView name (about 2 minutes)")
     s.set_defaults(fn=cmd_universe)
     s = sub.add_parser("sentiment", help="is a move lasting, temporary or hype? (free news and social data)")
     s.add_argument("market", choices=["bursa", "us"])
@@ -513,7 +526,7 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("readings", help="score the logged chart readings against the other listed stocks")
     s.add_argument("--state", required=True, help="folder with the app's exported collections (needs days.json)")
     s.set_defaults(fn=cmd_readings)
-    s = sub.add_parser("alert", help="send a daily run's alerts to the phone through Telegram")
+    s = sub.add_parser("alert", help="send a daily run's alerts and summary to the phone through Telegram")
     s.add_argument("--chat-file", required=True, help="private file holding the Telegram chat number; never commit it")
     g = s.add_mutually_exclusive_group(required=True)
     g.add_argument("--out", help="the --out folder of the daily run")
