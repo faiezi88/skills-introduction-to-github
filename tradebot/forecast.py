@@ -3,7 +3,8 @@
 The odds come from counting: data/paths.npz holds what thousands of past screened stocks did over their next 20
 sessions, measured in their own daily volatility (see backtest/paths.py). Scaled to one stock, they give a price range
 and the chance of reaching the buy point or the stop. On 2022-2026 prices those two held up well, but nothing on the
-chart said reliably whether a stock would rise or fall, so the chance of a rise stays close to the plain base rate.
+chart said reliably whether a stock would rise or fall, so the odds shown are the plain count. What the signs would
+say instead (`p`) is saved beside it (`base`), to find out whether they ever do better.
 
 The record, in a private folder (never in this public repository):
   calls.jsonl    one line per prediction, only ever added to
@@ -28,17 +29,18 @@ log = logging.getLogger(__name__)
 HORIZONS = (5, 20)
 RANGE = (0.1, 0.9)        # 80% of past paths ended inside
 ENOUGH = 50               # finished predictions before anyone may propose a rule change (agreed 2026-12-29)
-ENOUGH_WEEKS = 8          # and spread over this many weeks, because one good week lifts every stock at once
+ENOUGH_BLOCKS = 8         # and spread over this many separate periods, because one good week lifts every stock at once
 LATE_DAYS = 12            # days after the due date before a call without prices is closed as unscored
-VERSION = "points-1"      # change it when the points or the odds change, so the old and new calls stay apart
+VERSION = "signs-1"       # change it when the signs or the odds change, so the old and new calls stay apart
 CRYPTO = {"BTC/MYR": "BTC-USD", "BTC-MYR": "BTC-USD"}
 
 
 # ---------------------------------------------------------------- odds
 @lru_cache(maxsize=1)
-def _library() -> dict[str, tuple[np.ndarray, list[int]]]:
+def _library() -> dict[str, tuple[np.ndarray, list[int], np.ndarray]]:
+    """{history: (sampled paths, [cases, first year, last year], share of all cases that rose, per step)}"""
     with np.load(FILE) as f:
-        return {k: (f[k] / SCALE, f[f"{k}:total"].tolist()) for k in f.files if not k.endswith(":total")}
+        return {k: (f[k] / SCALE, f[f"{k}:total"].tolist(), f[f"{k}:rose"]) for k in f.files if ":" not in k}
 
 
 def _history_of(market: str, symbol: str) -> str:
@@ -48,18 +50,12 @@ def _history_of(market: str, symbol: str) -> str:
 
 def base_rate(market: str, symbol: str, horizon: int) -> float:
     """The simple guess: how often past cases like this one closed higher after `horizon` sessions."""
-    return float((_library()[_history_of(market, symbol)][0][:, horizon - 1] > 0).mean())
+    return float(_library()[_history_of(market, symbol)][2][horizon - 1])
 
 
-def scaled_paths(market: str, symbol: str, vol: float, tilt: float = 0.0) -> np.ndarray:
-    """Past paths as price ratios for a stock with this daily volatility.
-
-    `tilt` moves the chance of a rise by that much (0.03 = three points) with a small steady drift."""
-    z = _library()[_history_of(market, symbol)][0]
-    if tilt:
-        steps = np.arange(1, STEPS + 1)
-        z = z + tilt / 0.4 * np.sqrt(steps) * z[:, STEPS - 1].std() / np.sqrt(STEPS)
-    return np.exp(z * vol)
+def scaled_paths(market: str, symbol: str, vol: float) -> np.ndarray:
+    """Past paths as price ratios for a stock with this daily volatility."""
+    return np.exp(_library()[_history_of(market, symbol)][0] * vol)
 
 
 def first_touch(paths: np.ndarray, upper: float | None, lower: float | None) -> tuple[np.ndarray, np.ndarray]:
@@ -175,7 +171,7 @@ def explain(call: dict, r: dict, bars: pd.DataFrame) -> list[str]:
     if due and call["made"] < due <= r["end"]:
         out.append(f"Company results were expected on {_day(pd.Timestamp(due))}, inside this period.")
     if r.get("first") == "buy":
-        vol50 = call.get("avgVolume")
+        vol50 = r.get("avgVolume")
         k = r["touched"]
         ratio = float(bars["Volume"].loc[k]) / vol50 if vol50 and bars["Volume"].loc[k] > 0 else None
         kept = r["close"] >= r["buy"]
@@ -222,6 +218,7 @@ def score(call: dict, df: pd.DataFrame | None, index: pd.DataFrame | None, today
         if r["first"] != "neither":
             hit = closes >= buy * (1 - 1e-6) if up[0] else closes <= stop * (1 + 1e-6)
             r["touched"] = closes.index[int(hit.to_numpy().argmax())].date().isoformat()
+    r["avgVolume"] = float(df["Volume"].iloc[max(0, i - 49):i + 1].mean())   # today's shares, so a split can't distort it
     r["path"] = [round(float(x), 4) for x in bars["Close"]]
     r["why"] = explain(call, r, bars)
     return r
@@ -252,12 +249,18 @@ def finished(folder: Path) -> list[dict]:
 
 
 # ---------------------------------------------------------------- lessons
-def weeks(rows: list[dict]) -> int:
-    return len({pd.Timestamp(r["made"]).to_period("W") for r in rows})
+def block(r: dict) -> int:
+    """The period a call belongs to. A period is as long as the call: one week for 5 sessions, four for 20."""
+    long = max(1, -(-r.get("horizon", 5) // 5))
+    return (pd.Timestamp(r["made"]) - pd.Timestamp("2024-01-01")).days // (7 * long)
+
+
+def periods(rows: list[dict]) -> int:
+    return len({block(r) for r in rows})
 
 
 def ready(rows: list[dict]) -> bool:
-    return len(rows) >= ENOUGH and weeks(rows) >= ENOUGH_WEEKS
+    return len(rows) >= ENOUGH and periods(rows) >= ENOUGH_BLOCKS
 
 
 def _mean(rows: list[dict], key: str) -> float | None:
@@ -265,17 +268,23 @@ def _mean(rows: list[dict], key: str) -> float | None:
     return sum(v) / len(v) if v else None
 
 
-def weekly_gap(rows: list[dict], a: str, b: str) -> tuple[float, float]:
-    """(average of a - b, its 95% margin). Calls of one week move together, so the margin counts weeks, not calls."""
-    d = pd.Series([float(r[a]) - float(r[b]) for r in rows])
-    by = (d - d.mean()).groupby([str(pd.Timestamp(r["made"]).to_period("W")) for r in rows]).sum()
+def gap(rows: list[dict], diffs: list[float], sure: float = 1.96) -> tuple[float, float]:
+    """(average difference, its margin). Calls of one period move together, so the margin counts periods, not calls.
+
+    `sure` 1.96 is 95%. Few periods need a wider margin (Student's t). A call made late in one period ends in the next,
+    so neighbours are not fully separate; the factor 1.25 allows for that."""
+    d = pd.Series(diffs, dtype=float)
+    by = (d - d.mean()).groupby([block(r) for r in rows]).sum()
     n = len(by)
-    return float(d.mean()), 1.96 * float(np.sqrt((by ** 2).sum() * n / max(n - 1, 1))) / len(d)
+    if n < 2:
+        return float(d.mean()), float("inf")
+    t = sure * (1 + 1.45 / (n - 1))
+    return float(d.mean()), 1.25 * t * float(np.sqrt((by ** 2).sum() * n / (n - 1))) / len(d)
 
 
 def summarise(rows: list[dict]) -> dict:
     """Counts for one group of finished calls, always next to the simple guess."""
-    s = {"n": len(rows), "weeks": weeks(rows), "up": _mean(rows, "up"), "p": _mean(rows, "p"), "base": _mean(rows, "base"),
+    s = {"n": len(rows), "periods": periods(rows), "up": _mean(rows, "up"), "p": _mean(rows, "p"), "base": _mean(rows, "base"),
          "brier": _mean(rows, "brier"), "brierBase": _mean(rows, "brierBase"), "inRange": _mean(rows, "inRange"),
          "beat": _mean(rows, "beat"), "ret": _mean(rows, "ret"), "idx": _mean(rows, "idx")}
     touch = [r for r in rows if r.get("pBuy") is not None and r.get("first")]
@@ -292,25 +301,36 @@ def groups(rows: list[dict]) -> dict[str, list[dict]]:
     for r in rows:
         keys = [r["lean"]] if r.get("lean") else []
         keys += [f"Pattern: {r['pattern']}"] if r.get("pattern") else []
-        keys += [f"Market: {r['status']}"] if r.get("status") else []
-        keys += [t for t, _ in r.get("points") or []]
-        for k in keys:
+        for k in keys + [t for t, _ in r.get("points") or []]:
             out.setdefault(k, []).append(r)
     return out
 
 
-def lesson(name: str, rows: list[dict]) -> dict:
-    """One sign and how it did, with a verdict only once there is enough to judge."""
-    s = summarise(rows)
-    if not s["ready"]:
-        verdict = f"too early, {s['n']} of {ENOUGH} finished"  \
-            if s["n"] < ENOUGH else f"too early, {s['weeks']} of {ENOUGH_WEEKS} weeks"
+def lesson(name: str, rows: list[dict], everyone: list[dict]) -> dict:
+    """How the stocks with one sign did against the listed stocks without it in the same period.
+
+    Comparing within a period takes the market out. About twenty signs are judged at once, so the margin is 99.7%,
+    not 95%: otherwise one of them would look useful by luck."""
+    having = {r["id"] for r in rows}
+    others: dict[int, list[float]] = {}
+    for r in everyone:
+        if r["id"] not in having:
+            others.setdefault(block(r), []).append(r["ret"])
+    pairs = [(r, r["ret"] - sum(o) / len(o)) for r in rows if (o := others.get(block(r)))]
+    out = {"name": name, "n": len(rows), "up": _mean(rows, "up"), "base": _mean(rows, "base"), "against": None}
+    if not pairs:
+        return out | {"verdict": "nothing to compare with yet, every listed stock had it"}
+    compared, diffs = zip(*pairs)
+    out["against"], margin = gap(list(compared), list(diffs), sure=3.0)
+    if len(pairs) < ENOUGH:
+        verdict = f"too early, {len(pairs)} of {ENOUGH} compared"
+    elif periods(compared) < ENOUGH_BLOCKS:
+        verdict = f"too early, {periods(compared)} of {ENOUGH_BLOCKS} periods"
+    elif abs(out["against"]) <= margin:
+        verdict = "no clear difference from stocks without it"
     else:
-        gap, margin = weekly_gap(rows, "up", "base")
-        verdict = "no clear difference from the simple guess" if abs(gap) <= margin else \
-            "rose more often than the simple guess" if gap > 0 else "rose less often than the simple guess"
-    return {"name": name, "n": s["n"], "weeks": s["weeks"], "up": s["up"], "base": s["base"], "beat": s["beat"],
-            "verdict": verdict}
+        verdict = "did better than stocks without it" if out["against"] > 0 else "did worse than stocks without it"
+    return out | {"verdict": verdict}
 
 
 def scorecard(folder: Path, market: str | None = None) -> dict:
@@ -321,7 +341,7 @@ def scorecard(folder: Path, market: str | None = None) -> dict:
     calls = [c for c in load_calls(folder) if market in (None, c["market"])]
     out = {"finished": len(rows), "open": sum(c["id"] not in results for c in calls),
            "unscored": sum("unscored" in results.get(c["id"], {}) for c in calls),
-           "enough": ENOUGH, "enoughWeeks": ENOUGH_WEEKS, "horizons": {}, "outlook": {}, "lessons": []}
+           "enough": ENOUGH, "enoughPeriods": ENOUGH_BLOCKS, "horizons": {}, "outlook": {}, "lessons": []}
     for h in HORIZONS:
         mine = [r for r in stocks if r["horizon"] == h]
         if mine:
@@ -329,25 +349,25 @@ def scorecard(folder: Path, market: str | None = None) -> dict:
     for h in sorted({r["horizon"] for r in rows if r.get("points") is None}):
         out["outlook"][str(h)] = summarise([r for r in rows if r.get("points") is None and r["horizon"] == h])
     week = [r for r in stocks if r["horizon"] == HORIZONS[0]]
-    out["lessons"] = sorted((lesson(k, v) for k, v in groups(week).items()), key=lambda x: -x["n"])
+    out["lessons"] = sorted((lesson(k, v, week) for k, v in groups(week).items()), key=lambda x: -x["n"])
     return out
 
 
 def verdict(rows: list[dict]) -> str:
-    """Are the odds better than the simple guess? Says so only with enough finished predictions."""
+    """Do the signs say more than the simple guess? Says so only with enough finished predictions."""
     if not ready(rows):
         return (f"Too early to judge: {len(rows)} of {ENOUGH} finished predictions, "
-                f"from {weeks(rows)} of {ENOUGH_WEEKS} weeks. No rule changes yet.")
-    gap, margin = weekly_gap(rows, "brierBase", "brier")
-    if abs(gap) <= margin:
-        return "No clear difference between these predictions and the simple guess."
-    return "These predictions beat the simple guess." if gap > 0 else "The simple guess did better than these predictions."
+                f"from {periods(rows)} of {ENOUGH_BLOCKS} separate periods. No rule changes yet.")
+    better, margin = gap(rows, [r["brierBase"] - r["brier"] for r in rows])
+    if abs(better) <= margin:
+        return "No clear difference between the signs and the simple guess."
+    return "The signs beat the simple guess." if better > 0 else "The simple guess did better than the signs."
 
 
 def lookback(folder: Path, symbol: str, limit: int = 5) -> list[dict]:
     """Earlier finished calls on this stock, newest first, so today's analysis starts from them."""
     rows = [r for r in finished(folder) if r["symbol"] == symbol]
-    return [{k: r.get(k) for k in ("made", "end", "horizon", "p", "lean", "pattern", "ret", "idx", "up", "inRange", "first", "why")}
+    return [{k: r.get(k) for k in ("made", "end", "horizon", "p", "base", "lean", "pattern", "ret", "idx", "up", "inRange", "first", "why")}
             for r in reversed(rows[-limit:])]
 
 
@@ -361,16 +381,17 @@ def review(folder: Path) -> str:
         lines.append(f"{MARKETS[market].name}: {s['finished']} finished, {s['open']} open"
                      + (f", {s['unscored']} could not be scored" if s["unscored"] else ""))
         for h, x in s["horizons"].items():
-            lines.append(f"  {h} sessions, {x['n']} calls: rose {x['up']:.0%} (we said {x['p']:.0%}, simple guess {x['base']:.0%}); "
+            lines.append(f"  {h} sessions, {x['n']} calls: rose {x['up']:.0%} (the signs said {x['p']:.0%}, simple guess {x['base']:.0%}); "
                          f"inside the 80% range {x['inRange']:.0%}"
                          + (f"; beat the index {x['beat']:.0%}" if x["beat"] is not None else "")
                          + (f"; reached the buy point first {x['bought']:.0%} (we said {x['pBuy']:.0%})" if "bought" in x else ""))
-            lines.append(f"    Error score {x['brier']:.3f}, simple guess {x['brierBase']:.3f} (lower is better). {x['verdict']}")
+            lines.append(f"    Error score of the signs {x['brier']:.3f}, simple guess {x['brierBase']:.3f} (lower is better). {x['verdict']}")
         for h, x in s["outlook"].items():
             lines.append(f"  Index outlook, {h} session(s), {x['n']} calls: rose {x['up']:.0%}, we said {x['p']:.0%}; "
                          f"inside the 80% range {x['inRange']:.0%}")
         for x in s["lessons"][:12]:
-            lines.append(f"    {x['name']}: {x['n']} calls, rose {x['up']:.0%}, simple guess {x['base']:.0%} ({x['verdict']})")
+            lines.append(f"    {x['name']}: {x['n']} calls, rose {x['up']:.0%}"
+                         + (f", {x['against']:+.1%} against the others" if x["against"] is not None else "") + f" ({x['verdict']})")
     recent = [r for r in finished(folder) if r.get("points") is not None
               and pd.Timestamp(r["scored"]) >= pd.Timestamp.now(tz="UTC") - pd.Timedelta(days=7)]
     far = sorted(recent, key=lambda r: -abs(r["ret"]) / (r["vol"] * r["horizon"] ** 0.5))[:5]
@@ -378,5 +399,5 @@ def review(folder: Path) -> str:
         lines.append("Largest surprises scored in the last 7 days:")
         for r in far:
             lines.append(f"  {r['symbol']} {r.get('name', '')}, called {r['made']} for {r['horizon']} sessions, "
-                         f"{r['p']:.0%} chance of a rise: {_pct(r['ret'])} by {r['end']}. {' '.join(r['why'])}")
+                         f"{r['base']:.0%} chance of a rise: {_pct(r['ret'])} by {r['end']}. {' '.join(r['why'])}")
     return "\n".join(lines) or "No predictions have been saved yet."

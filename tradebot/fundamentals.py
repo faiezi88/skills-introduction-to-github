@@ -85,8 +85,34 @@ def money(x: float, cur: str | None) -> str:
 def _change(s: pd.Series | None) -> str:
     g = yoy(s)
     if g is not None:
+        if abs(g) < 0.005:
+            return "about the same as a year earlier"
         return f"{'up' if g >= 0 else 'down'} {abs(g):.0%} from a year earlier"
     return "no comparison with a year earlier"
+
+
+def _sane(sales: pd.Series | None) -> pd.Series | None:
+    """Without quarters far above the others: Yahoo sometimes puts a full year's sales in one quarter."""
+    if sales is None or len(sales) < 4:
+        return sales
+    return sales[[v <= 2.5 * sales.drop(d).median() for d, v in sales.items()]]
+
+
+def _pe(f: dict, profit: pd.Series | None, price: float) -> str | None:
+    """P/E from company value and four quarters of profit, kept only if earnings per share agree with it."""
+    cap = f.get("market_cap")
+    if not cap or profit is None or len(profit) < 4 or not f.get("currency") or f["currency"] != f.get("accounts") \
+            or (profit.index[-1] - profit.index[-4]).days > 300:
+        return None
+    end, year = profit.index[-1], float(profit.tail(4).sum())
+    when = f"the four quarters to {end:%b %Y}"
+    if year <= 0:
+        return f"No P/E: it lost money over {when}."
+    eps = f.get("q_eps")
+    eps = eps[eps.index.isin(profit.index[-4:])] if eps is not None else None
+    if eps is None or len(eps) < 4 or eps.sum() <= 0 or not 1 / 1.4 < (price / float(eps.sum())) / (cap / year) < 1.4:
+        return "P/E left out: the free figures for profit and earnings per share don't agree."
+    return f"P/E {cap / year:.0f}, on {when}."
 
 
 def assess(f: dict, price: float, as_of: str) -> dict:
@@ -96,7 +122,13 @@ def assess(f: dict, price: float, as_of: str) -> dict:
                 "quarters": [], "results": None}
     points, text = [], []
     cur = f.get("accounts") or f.get("currency")
-    sales, profit = f.get("q_sales"), f.get("q_profit")
+    sales, profit = _sane(f.get("q_sales")), f.get("q_profit")
+    if sales is not None and profit is not None:      # speak about one quarter only: the newest that has both
+        both = sales.index.intersection(profit.index)
+        if len(both):
+            sales, profit = sales.loc[:both[-1]], profit.loc[:both[-1]]
+        else:
+            sales = None
     known = profit if profit is not None else sales
     end = known.index[-1] if known is not None else None
     old = end is not None and (pd.Timestamp(as_of) - end).days > 200
@@ -126,7 +158,7 @@ def assess(f: dict, price: float, as_of: str) -> dict:
     if sales is not None and profit is not None:
         margin = (profit / sales.where(sales > 0)).dropna()
         if len(margin):
-            before = margin[margin.index <= margin.index[-1] - pd.Timedelta(days=345)]
+            before = margin[abs((margin.index - margin.index[-1]).days + 365) <= 20]
             text.append(f"Net margin {margin.iloc[-1]:.0%}" + (f", against {before.iloc[-1]:.0%} a year earlier." if len(before) else "."))
     y = f.get("a_profit")
     if y is not None and len(y) >= 2:
@@ -134,7 +166,7 @@ def assess(f: dict, price: float, as_of: str) -> dict:
     equity, debt, cash = f.get("equity"), f.get("debt"), f.get("cash")
     if equity and equity > 0:
         if profit is not None and len(profit) >= 4 and (profit.index[-1] - profit.index[-4]).days < 300:
-            text.append(f"Return on equity {profit.tail(4).sum() / equity:.0%} over the last four quarters.")
+            text.append(f"Return on equity {profit.tail(4).sum() / equity:.0%} over the four quarters to {profit.index[-1]:%b %Y}.")
         if debt is not None:
             text.append(f"Debt is {debt / equity:.1f} times equity" + (f", with {money(cash, cur)} in cash." if cash else "."))
             if debt / equity > 1.5:
@@ -142,11 +174,8 @@ def assess(f: dict, price: float, as_of: str) -> dict:
     elif equity is not None:
         text.append("Equity is negative: the company owes more than it owns.")
         points.append(("Negative equity", -1))
-    eps = f.get("q_eps")
-    if eps is not None and len(eps) >= 4 and (eps.index[-1] - eps.index[-4]).days < 300 \
-            and f.get("currency") and f["currency"] == f.get("accounts"):
-        ttm = float(eps.tail(4).sum())
-        text.append(f"P/E {price / ttm:.0f}, on the last four quarters of earnings." if ttm > 0 else "No P/E: it lost money over the last four quarters.")
+    if pe := _pe(f, profit, price):
+        text.append(pe)
     if f.get("market_cap"):
         text.append(f"Company value {money(f['market_cap'], f.get('currency'))}" + (f", dividend yield {f['yield']:.1%}." if f.get("yield") else "."))
     due = f.get("results")

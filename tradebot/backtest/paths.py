@@ -88,5 +88,6 @@ def rebuild() -> dict[str, pd.DataFrame]:
             z = z.iloc[np.sort(np.random.default_rng(0).choice(len(z), SAMPLE, replace=False))]
         out[name] = np.clip(np.round(z.to_numpy() * SCALE), -32000, 32000).astype(np.int16)
         out[f"{name}:total"] = np.array([len(p), p.index.min().year, p.index.max().year])
+        out[f"{name}:rose"] = (p.drop(columns="symbol", errors="ignore") > 0).mean().to_numpy()   # all cases, not the sample
     np.savez_compressed(FILE, **out)
     return full

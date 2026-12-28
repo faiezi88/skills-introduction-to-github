@@ -170,8 +170,8 @@ percentage points, before costs and without stops (real daily prices; ± is the 
 
 This was a quick study with earlier versions of the detectors. The bot's versions are stricter (frozen buy points, a rounded
 cup, flat bases only near the 52-week high) and have not been backtested. All of 2016-2026 has been looked at, so only
-the readings logged from now on can show whether a pattern helps. The bar was set beforehand: 200 confirmed cases and
-a gain larger than its margin.
+the readings logged from now on can show whether a pattern helps. The bar was set beforehand: 200 confirmed cases
+over at least 12 months, and a gain larger than its margin.
 
 ## Predictions: what can be said about next week?
 
@@ -183,18 +183,23 @@ measured in each stock's own volatility. Checked on 2022-2026 prices with odds t
 | | Bursa | US |
 |---|---|---|
 | Price ended inside the 80% range, after 5 / 20 sessions | 81% / 80% | 79% / 79% |
-| Buy point reached first within 5 sessions, when we would have said about 25% / 45% | 24% / 45% | 29% / 44% |
-| Rose after 5 sessions, all cases | 47% | 51% |
-| Error score of the up/down odds, simple guess / with chart signs (lower is better) | 0.2494 / 0.2487 | 0.2505 / 0.2517 |
+| Buy point first within 5 sessions, when we would have said 25% / 45% / about 67% | 24% / 45% / 65% | 29% / 44% / 61% |
+| Stop first within 20 sessions, when we would have said 25% / 45% / 69% | 23% / 45% / 70% | 29% / 51% / 75% |
+| Rose after 5 sessions, all cases from 2022 | 47% | 51% |
+| Error score of up or down, simple guess / nine chart measures fitted to the past (lower is better) | 0.2494 / 0.2487 | 0.2505 / 0.2517 |
 
-So the ranges and the odds of reaching a level are usable, and **up or down is close to a coin flip**. Nine chart measures
-together helped a little on Bursa and made it worse in the US. That is why each sign for or against moves the odds by one point
-only. These cases overlap, so they are far fewer independent ones than the counts suggest, and Bursa's leave out delisted
-companies. Quiet stocks left the range a little more often than 2 times in 10 (76% to 79% inside).
+So the ranges and the odds of reaching a level are usable (US stops were hit up to 6 points more often than said), and **up or
+down is close to a coin flip**. The bot's own signs for and against made the US odds worse in a replay (0.2505 to 0.2523) and did
+nothing on Bursa, so they do not change the odds or the chart. What they would say is saved as a second opinion and scored too.
+Company accounts, patterns and candles have no such test. The cases overlap, so they are far fewer independent ones than the
+counts suggest, and Bursa's leave out delisted companies. Quiet stocks ended inside the range a little less often (75% to 79%).
+Bitcoin uses its own past days since 2015: 81% / 80% inside from 2022 on, but its rises became less frequent (50%, against
+58% to 60% before).
 
 Every prediction is saved when it is made, never edited, and scored after 5 and 20 sessions against the simple guess and the
 index. One stock has one open prediction per length, so a single move is not counted twice. No verdict is given, and no rule
-changes, before 50 finished predictions over at least 8 weeks. Rebuild the odds with `python -m tradebot forecast --rebuild`.
+changes, before 50 finished predictions over at least 8 separate periods (8 weeks for 5 sessions, 8 blocks of 4 weeks for 20). A
+prediction is refused when a later session has already closed. Stock returns include dividends and the indices don't. Rebuild the odds with `python -m tradebot forecast --rebuild`.
 
 ## Backtest result (Bursa, January 2016 to 24 December 2026)
 

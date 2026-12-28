@@ -105,7 +105,42 @@ def test_strict_vcp_needs_shrinking_pullbacks():
     assert "VCP" not in P.found(vcp([0.08, 0.09, 0.095]), "us")
 
 
+def test_vcp_buy_point_is_the_top_of_the_last_pullback():
+    """The rebound that completes the pattern can also be the breakout. Its own high must not become the buy point."""
+    df = vcp([0.20, 0.12, 0.06]).iloc[:-8]            # stops at the last low
+    x = P.Chart(add(df, 20.2, 2e6), "us")
+    assert P._vcp(x, len(x.c) - 1, 0)[1] == pytest.approx(20 * 0.99 * 1.005, rel=1e-3)
+    x = P.Chart(add(add(df, 20.2, 2e6), 20.1), "us")          # a day later it is too late to name it
+    assert P._vcp(x, len(x.c) - 1, 0) is None
+
+
 # ------------------------------------------------------------ after the pattern is found
+def test_a_failed_base_does_not_come_back_with_a_lower_failure_level():
+    df = add(frame(flat_base()), 18.9)
+    for i in range(12):
+        df = add(df, 19.4 - 0.1 * (i % 2))
+        assert read(df)["stage"] in ("failed", None)
+
+
+def test_a_confirmed_breakout_that_slips_says_so():
+    df = add(frame(flat_base()), 20.4, 2e6, high=20.9, low=19.9)
+    r = read(add(df, 20.0, high=20.2, low=19.8))
+    assert r["stage"] == "confirmed" and "now just below it" in r["text"][0]
+    assert "now just below" not in read(df)["text"][0]
+
+
+def test_a_weak_breakout_is_confirmed_by_strong_volume_within_five_days():
+    df = add(frame(flat_base()), 20.3, 1e6)
+    assert read(df)["confirmedOn"] is None
+    up = add(add(df, 20.35), 20.5, 2e6)
+    r = read(up)
+    assert r["stage"] == "confirmed" and r["confirmedOn"] == up.index[-1].date().isoformat() != r["brokeOut"]
+    late = df
+    for _ in range(6):
+        late = add(late, 20.3)
+    assert read(add(late, 20.5, 2e6))["stage"] == "weak"
+
+
 def test_breakout_needs_volume_to_be_confirmed():
     df = frame(flat_base())
     loud, quiet = read(add(df, 20.4, 2e6)), read(add(df, 20.4, 1e6))
@@ -259,6 +294,19 @@ def test_relative_strength_line_leads_the_price():
 def test_three_tight_weeks():
     assert read(frame(path((230, 20)) + [20.0] * 21))["weeklyTight"] is True
     assert read(frame(path((230, 20), (21, 24))))["weeklyTight"] is False
+
+
+def test_bitcoin_weeks_end_on_sunday():
+    days = pd.date_range(end="2026-12-27", periods=260)      # a Sunday
+    df = frame([100.0] * 260).set_axis(days)
+    df.loc[days[-3]:, ["Open", "High", "Low", "Close"]] = 103.0   # Friday to Sunday
+    assert P.read_chart(df, "crypto")["weeklyTight"] is False
+    assert P.read_chart(df.iloc[:-1], "crypto")["weeklyTight"] is True    # Saturday: that week is not over
+
+
+def test_a_young_holding_still_gets_warnings():
+    c = path((86, 12), (14, 18))
+    assert "Climax run" in " ".join(read(frame(c, [1e6] * 100 + [5e6]), held=True)["text"])
 
 
 def test_short_history_is_no_pattern():

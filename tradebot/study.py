@@ -1,8 +1,8 @@
 """The full page on one listed stock: technical and company analysis, what may happen next, and the chart data.
 
 `study` turns one proposal into a document for the app and two predictions for the record (5 and 20 sessions).
-The signs for and against are taken from Minervini and O'Neil and count one point each. Each point moves the chance of
-a rise by one percentage point only, because on 2016-2026 prices such signs gave no reliable extra gain.
+The signs for and against are taken from Minervini and O'Neil. They do not move the odds, the range or the chart, because
+on 2022-2026 prices they made the odds worse. What they would say is saved as a second opinion and scored.
 """
 
 from __future__ import annotations
@@ -24,13 +24,16 @@ from .backtest.paths import STEPS, volatility
 from .config import MARKETS, SETTINGS
 from .data.providers import get_provider
 from .data.universe import load_universe
+from .data.providers import last_close
 from .links import tradingview_url
+from .outlook import next_session
 
 log = logging.getLogger(__name__)
 BARS = 60                 # sessions drawn before today
 QUANTILES = (0.1, 0.25, 0.5, 0.75, 0.9)
-POINT, MOST = 0.01, 0.06  # one sign moves the odds by one point, all together by at most six
-CLEAR = 3                 # net points before we say it leans one way
+POINT, MOST = 0.01, 0.05  # the second opinion: one point per sign, at most five
+USUAL = 2.5               # signs for minus signs against of the average listed stock; the screen itself picks for them
+CLEAR = 2                 # this far from the usual before we call it better or weaker
 PER_DOC = 20              # the app's database takes at most 256 KB a document
 MIN_PATHS = 40            # past cases needed to draw a "what if" line
 
@@ -51,7 +54,8 @@ def technical(df: pd.DataFrame, p: dict, reading: dict, status: str | None,
     text.append(f"Trend: passes {checks} Trend Template checks. The price is {close / ma50 - 1:+.0%} from its 50-day average "
                 f"({_money(ma50)}) and {close / ma200 - 1:+.0%} from its 200-day average ({_money(ma200)}).")
     if tt.get("pct_from_high") is not None:
-        text.append(f"It is {-tt['pct_from_high']:.0%} below its one-year high and {tt['pct_above_low']:.0%} above its one-year low.")
+        off = -tt["pct_from_high"]
+        text.append(("It is at its one-year high" if off < 0.005 else f"It is {off:.0%} below its one-year high") + f" and {tt['pct_above_low']:.0%} above its one-year low.")
     rs = p.get("rs")
     if rs is not None:
         text.append(f"Strength: stronger than about {rs:.0f}% of the market over the past year.")
@@ -66,7 +70,8 @@ def technical(df: pd.DataFrame, p: dict, reading: dict, status: str | None,
     dry = float(v.tail(10).mean() / v.tail(50).mean()) if v.tail(50).mean() > 0 else None
     if down > 0:
         k = up / down
-        text.append(f"Volume: {k:.1f} shares traded on rising days for each one on falling days over 50 days"
+        k = round(k, 2)
+        text.append(f"Volume: {k:.2f} shares traded on rising days for each one on falling days over 50 days"
                     + (", a sign of buying." if k >= 1.25 else ", a sign of selling." if k <= 0.8 else ", balanced."))
         if k >= 1.25:
             points.append(("More volume on rising days", 1))
@@ -109,27 +114,24 @@ def _round(a) -> list[float]:
 
 def predict(df: pd.DataFrame, market: str, p: dict, points: list[tuple[str, int]]) -> tuple[dict, list[dict]] | None:
     """(what the app draws, one record per horizon). None without enough prices."""
-    net = sum(x for _, x in points)
-    tilt = max(-MOST, min(MOST, net * POINT))
-    lean = "Leans up" if net >= CLEAR else "Leans down" if net <= -CLEAR else "No clear lean"
+    net = sum(x for _, x in points) - (0 if market == "crypto" else USUAL)
+    second = max(-MOST, min(MOST, net * POINT))
+    lean = "Signs better than usual" if net >= CLEAR else "Signs weaker than usual" if net <= -CLEAR else "Signs about usual"
     buy, stop, kind = levels(df, p)
     calls, close = [], float(df["Close"].iloc[-1])
     for h in forecast.HORIZONS:
         c = forecast.market_call(df, market, p["symbol"], horizon=h)
         if c is None:
             return None
-        paths = forecast.scaled_paths(market, p["symbol"], c["vol"], tilt)[:, :h]
+        paths = forecast.scaled_paths(market, p["symbol"], c["vol"])[:, :h]
         up, down = forecast.first_touch(paths, buy / close if buy else None, stop / close)
-        ends = paths[:, -1] * close
-        lo, hi = np.quantile(ends, forecast.RANGE)
-        c.update(p=round(min(0.95, max(0.05, c["base"] + tilt)), 3), low=round(float(lo), 4), high=round(float(hi), 4),
-                 by=forecast.VERSION, name=p["name"], buy=buy, stop=stop, stopKind=kind,
+        c.update(p=round(min(0.95, max(0.05, c["base"] + second)), 3), by=forecast.VERSION, name=p["name"], buy=buy, stop=stop, stopKind=kind,
                  pBuy=round(float(up.mean()), 3) if buy else None, pStop=round(float(down.mean()), 3),
-                 lean=lean, points=points, avgVolume=round(float(df["Volume"].tail(50).mean())))
+                 lean=lean, points=points)
         c["fan"] = {f"q{int(q * 100)}": _round(x * close) for q, x in
                     zip((0.1, 0.5, 0.9), np.quantile(paths, (0.1, 0.5, 0.9), axis=0))}
         calls.append(c)
-    paths = forecast.scaled_paths(market, p["symbol"], calls[0]["vol"], tilt)
+    paths = forecast.scaled_paths(market, p["symbol"], calls[0]["vol"])
     fan = np.vstack([np.ones(len(QUANTILES)), np.quantile(paths, QUANTILES, axis=0).T]) * close
     out = {"steps": STEPS, "bands": {f"q{int(q * 100)}": _round(fan[:, i]) for i, q in enumerate(QUANTILES)}}
     up, down = first = forecast.first_touch(paths, buy / close if buy else None, stop / close)
@@ -139,25 +141,37 @@ def predict(df: pd.DataFrame, market: str, p: dict, points: list[tuple[str, int]
     return out, calls
 
 
+def _pattern(reading: dict) -> str:
+    return reading["pattern"] if reading["pattern"] == "VCP" else reading["pattern"].lower()
+
+
+def _share(p: float) -> str:
+    return "less than 1%" if 0 < p < 0.005 else f"{p:.0%}"
+
+
 def sentences(calls: list[dict], reading: dict, vcp: bool = False) -> list[str]:
     """The prediction in words."""
     week, month = calls
-    out = [f"Next week (5 sessions): {week['p']:.0%} chance of a higher close. The simple guess for stocks like this is {week['base']:.0%}. "
-           f"Likely between {_money(week['low'])} and {_money(week['high'])}.",
-           f"Next 4 weeks (20 sessions): {month['p']:.0%} chance of a higher close (simple guess {month['base']:.0%}). "
-           f"Likely between {_money(month['low'])} and {_money(month['high'])}."]
+    crypto = week["market"] == "crypto"
+    soon, later, within = ("Next 5 days", "Next 20 days", "Within 20 days") if crypto else \
+        ("Next week (5 sessions)", "Next 4 weeks (20 sessions)", "Within 4 weeks")
+    who = f"Bitcoin since {week['years'][0]}" if crypto else "past stocks that passed this screen"
+    out = [f"{soon}: likely between {_money(week['low'])} and {_money(week['high'])}. {week['base']:.0%} of {who} closed higher.",
+           f"{later}: likely between {_money(month['low'])} and {_money(month['high'])}. {month['base']:.0%} closed higher."]
     word = "the stop" if month["stopKind"] == "stop" else "support"
     if month["buy"]:
         neither = max(0.0, 1 - month["pBuy"] - month["pStop"])
-        out.append(f"Within 4 weeks: {month['pBuy']:.0%} chance it closes at the buy point of {_money(month['buy'])} first, "
-                   f"{month['pStop']:.0%} that it closes at {word} of {_money(month['stop'])} first, {neither:.0%} neither.")
+        out.append(f"{within}: {_share(month['pBuy'])} chance it closes at the buy point of {_money(month['buy'])} first, "
+                   f"{_share(month['pStop'])} that it closes at {word} of {_money(month['stop'])} first, {_share(neither)} neither.")
     else:
-        out.append(f"It is already at or above the bot's buy point. Within 4 weeks: {month['pStop']:.0%} chance of a close at {word} of {_money(month['stop'])}.")
+        out.append(f"It is already at or above the bot's buy point. {within}: {_share(month['pStop'])} chance of a close at {word} of {_money(month['stop'])}.")
+    out.append(f"{week['lean']}. Going by the signs alone the chance of a rise would be {week['p']:.0%} next "
+               f"{'5 days' if crypto else 'week'}. That is an untested second opinion, saved to see if it does better.")
     if reading.get("pattern") and reading.get("stage") in ("forming", "near"):
-        out.append(f"Chart pattern: the {reading['pattern'].lower()} is complete if the price closes above {_money(reading['pivot'])} on at least "
+        out.append(f"Chart pattern: the {_pattern(reading)} is complete if the price closes above {_money(reading['pivot'])} on at least "
                    f"1.4 times normal volume. A close below {_money(reading['fail'])} proves it wrong.")
     elif reading.get("pattern") and reading.get("stage") in ("confirmed", "weak"):
-        out.append(f"Chart pattern: it has left its {reading['pattern'].lower()}. It should now stay above {_money(reading['pivot'])}. "
+        out.append(f"Chart pattern: it has left its {_pattern(reading)}. It should now stay above {_money(reading['pivot'])}. "
                    f"A close below {_money(reading['fail'])} proves it wrong.")
     else:
         out.append("Chart pattern: none is active, so no pattern is predicted."
@@ -253,8 +267,16 @@ def predictions_doc(folder: Path, market: str) -> dict:
     waiting = [c for c in forecast.load_calls(folder) if c["market"] == market and c["id"] not in results and c.get("points") is not None]
     return {"market": market, "score": forecast.scorecard(folder, market),
             "finished": [{k: r[k] for k in KEEP if r.get(k) is not None} for r in done[-40:][::-1]],
-            "open": [{k: c[k] for k in ("made", "symbol", "name", "horizon", "start", "p", "base", "low", "high", "lean") if c.get(k) is not None}
+            "waiting": len(waiting),
+            "open": [{k: c[k] for k in ("made", "symbol", "name", "horizon", "start", "p", "base", "low", "high") if c.get(k) is not None}
                      for c in waiting[::-1][:100]]}
+
+
+def in_time(call: dict, now: pd.Timestamp | None = None) -> bool:
+    """False when a later session has already closed, so part of the answer is known."""
+    closed = last_close(call["symbol"], now).date()
+    made = pd.Timestamp(call["made"]).date()
+    return closed <= made if call["market"] == "crypto" else closed < next_session(call["market"], call["made"])
 
 
 def run(market: str, out: Path, folder: Path) -> tuple[dict[str, dict], dict]:
@@ -274,8 +296,12 @@ def run(market: str, out: Path, folder: Path) -> tuple[dict[str, dict], dict]:
     for c in forecast.load_calls(folder):
         if c["id"] not in done and c["market"] in (market, "crypto"):
             waiting[c["symbol"]] = c["market"]
-    for s in {*waiting, index, "BTC-USD"} - set(frames):
-        frames[s] = provider.history(s)               # also stocks that have left the list since
+    for s in {*waiting, index, "BTC-USD"} - set(frames):    # also stocks that have left the list since
+        try:
+            frames[s] = provider.history(s)
+        except Exception as e:                        # delisted: no prices, so its call is closed unscored in time
+            log.warning("no prices for %s: %s", s, type(e).__name__)
+            frames[s] = pd.DataFrame(columns=["Open", "High", "Low", "Close", "Volume"], index=pd.DatetimeIndex([]), dtype=float)
     scored = forecast.score_due(folder, {s: frames[s] for s in {*waiting, index}})
 
     status = overview["markets"].get(market, {}).get("status")
@@ -285,8 +311,10 @@ def run(market: str, out: Path, folder: Path) -> tuple[dict[str, dict], dict]:
     outlook = [forecast.market_call(frames[index], market, index, horizon=h) for h in (1, 5)]
     outlook += [forecast.market_call(frames["BTC-USD"], "crypto", "BTC-USD", horizon=1)]
     fresh = frames[index].index[-1].date().isoformat() == latest["asOf"] if len(frames[index]) else False
-    saved = forecast.record_calls(calls + coin + [c for c in outlook if c and (c["market"] == "crypto" or fresh)], folder)
+    calls = [c for c in calls + coin + outlook if c and (c["market"] == "crypto" or fresh or c["symbol"] != index)]
+    new = [c for c in calls if in_time(c)]
+    saved = forecast.record_calls(new, folder)
     for m in (market, "crypto"):
         docs[f"latest/predictions-{m}"] = predictions_doc(folder, m) | {"asOf": latest["asOf"]}
     return docs, {"stocks": sum(len(d["stocks"]) for p, d in docs.items() if p.startswith(f"latest/study-{market}")),
-                  "listed": len(latest["proposals"]), "saved": len(saved), "scored": len(scored), "results": scored}
+                  "listed": len(latest["proposals"]), "saved": len(saved), "late": len(calls) - len(new), "scored": len(scored), "results": scored}

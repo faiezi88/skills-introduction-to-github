@@ -369,6 +369,8 @@ def cmd_study(a):
     docs, n = run(a.market, a.out, a.folder)
     manifest = write_update({p: _clean(d) for p, d in docs.items()}, load_state(a.state), Path(a.out) / "study")
     print(f"{n['stocks']} of {n['listed']} listed stocks analysed, {n['saved']} new predictions saved, {n['scored']} finished")
+    if n["late"]:
+        print(f"{n['late']} predictions NOT saved: a later session has already closed, so they would not be fair")
     for r in n["results"]:
         if "ret" in r and r["horizon"] > 1:
             print(f"  {r['symbol']} {r['horizon']} sessions from {r['made']}: {r['ret']:+.1%}. {' '.join(r['why'])}")

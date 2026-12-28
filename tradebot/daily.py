@@ -143,7 +143,7 @@ def logged(r: dict, as_of: str) -> dict:
     out = {}
     if r["pattern"]:
         out = {k: r[k] for k in ("pattern", "stage", "pivot", "fail", "volume") if r[k] is not None}
-        if r["brokeOut"] == as_of:
+        if r["confirmedOn"] == as_of:
             out["new"] = True
     candles = [c["name"] for c in r["candles"] if c.get("new")]
     return out | ({"candles": candles} if candles else {})

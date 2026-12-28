@@ -36,7 +36,7 @@ must stay in `.cache/` (git-ignored) and must never be committed.** Nothing here
 because a prediction that can be changed afterwards proves nothing. A second line with the same id is ignored.
 `python -m tradebot forecast --folder FOLDER` prints how they did against the simple guess, the lessons per sign and the
 largest surprises. `lessons.md` in the same folder holds the news behind those surprises, added by the weekly review.
-Nothing in the rules changes before 50 finished predictions over at least 8 weeks, and then only if the owner says so.
+Nothing in the rules changes before 50 finished predictions over at least 8 separate periods, and then only if the owner says so.
 
 ## Chart readings
 

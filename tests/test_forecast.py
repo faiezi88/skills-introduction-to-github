@@ -51,13 +51,6 @@ def test_first_touch_counts_whichever_comes_first():
     assert not up.any() and down.tolist() == [True, True, False]
 
 
-def test_tilt_moves_the_chance_of_a_rise_by_about_its_size():
-    for market in ("bursa", "us"):
-        for h in forecast.HORIZONS:
-            up = [(forecast.scaled_paths(market, "AAA", 0.02, t)[:, h - 1] > 1).mean() for t in (-0.05, 0.05)]
-            assert 0.06 < up[1] - up[0] < 0.17
-
-
 def test_a_call_is_saved_once_and_never_changed(tmp_path):
     df = _noisy()
     c = _call(df, 250)
@@ -137,11 +130,28 @@ def _done(n, weeks, up, p=0.6, base=0.5):
              "inRange": True, "ret": 0.0} for i in range(n)]
 
 
-def test_no_verdict_before_enough_calls_and_weeks():
+def test_no_verdict_before_enough_calls_and_periods():
     assert "Too early" in forecast.verdict(_done(49, 10, lambda i: 1))
     assert "Too early" in forecast.verdict(_done(200, 7, lambda i: 1))       # one lucky month is not 200 cases
-    assert "beat the simple guess" in forecast.verdict(_done(200, 10, lambda i: int(i % 10 < 9)))
+    assert "beat the simple guess" in forecast.verdict(_done(200, 10, lambda i: int(i // 10 % 10 < 9)))
     assert "No clear difference" in forecast.verdict(_done(200, 10, lambda i: int((i % 10) % 2 == 0)))
+
+
+def test_twenty_session_calls_need_far_more_time():
+    rows = [r | {"horizon": 20} for r in _done(200, 10, lambda i: 1)]
+    assert forecast.periods(rows) <= 3 and "Too early" in forecast.verdict(rows)
+
+
+def test_a_sign_is_judged_against_the_others_of_the_same_week():
+    """In a rising market every stock gains, which says nothing about the sign."""
+    rng = np.random.default_rng(0)
+    rows = [r | {"id": str(i), "ret": 0.05 + rng.normal(0, 0.01), "points": []} for i, r in enumerate(_done(400, 12, lambda i: 1))]
+    half = rows[::2] if len(rows) else []
+    x = forecast.lesson("useless", rows[:200], rows)
+    assert x["verdict"].startswith("no clear") and x["up"] == 1
+    good = [r | {"ret": r["ret"] + 0.05} for r in rows[:200]]
+    assert forecast.lesson("useful", good, good + rows[200:])["verdict"].startswith("did better")
+    assert forecast.lesson("all", rows, rows)["against"] is None and half
 
 
 def _row(df, **kw):
@@ -168,7 +178,8 @@ def test_signs_move_the_odds_by_a_little_only():
     _, down = study.predict(df, "bursa", _row(df), [(t, -1) for t, _ in many])
     _, none = study.predict(df, "bursa", _row(df), [])
     assert up[0]["p"] == pytest.approx(up[0]["base"] + study.MOST) and down[0]["p"] == pytest.approx(down[0]["base"] - study.MOST)
-    assert (up[0]["lean"], down[0]["lean"], none[0]["lean"]) == ("Leans up", "Leans down", "No clear lean") and none[0]["p"] == none[0]["base"]
+    assert [x[0]["lean"].split()[1] for x in (up, down, none)] == ["better", "weaker", "weaker"]
+    assert up[0]["pBuy"] == down[0]["pBuy"] and up[0]["high"] == down[0]["high"]      # the signs never move the odds shown
 
 
 def test_a_stock_past_its_buy_point_gets_only_the_downside():
@@ -185,10 +196,48 @@ def test_stocks_with_a_late_price_get_no_prediction():
     assert {c["symbol"] for c in calls} == {"AAA.KL"} and [s["symbol"] for s in docs["latest/study-bursa-1"]["stocks"]] == ["AAA.KL"]
 
 
+def test_no_call_after_a_later_session_has_closed():
+    call = {"market": "bursa", "symbol": "AAA.KL", "made": "2026-12-24"}           # a Thursday; Friday is a holiday
+    at = lambda t: pd.Timestamp(t, tz="Asia/Kuala_Lumpur")
+    assert study.in_time(call, at("2026-12-24 17:50")) and study.in_time(call, at("2026-12-28 09:00"))
+    assert not study.in_time(call, at("2026-12-28 17:50"))
+    coin = {"market": "crypto", "symbol": "BTC-USD", "made": "2026-12-27"}
+    assert study.in_time(coin, at("2026-12-28 17:50")) and not study.in_time(coin, at("2026-12-29 08:30"))
+
+
+def test_a_delisted_stock_does_not_stop_the_daily_study(tmp_path, monkeypatch):
+    from tradebot.config import SETTINGS
+    from tradebot.data import providers
+
+    df = _noisy()
+
+    class Source:
+        def bulk_history(self, symbols):
+            return {"AAA.KL": df}
+
+        def history(self, s, period=None):
+            if s == "GONE.KL":
+                raise AttributeError("no such symbol")
+            return df
+
+    monkeypatch.setattr(SETTINGS, "demo", False)
+    monkeypatch.setattr(study, "get_provider", lambda m: Source())
+    monkeypatch.setattr(study, "bitcoin", lambda b, f: ({}, []))
+    monkeypatch.setattr(study.fundamentals, "fetch", lambda s: {})
+    as_of = str(df.index[-1].date())
+    for name, d in (("bursa", {"asOf": as_of, "demo": False, "proposals": [_row(df)]}), ("btc", {}), ("overview", {"markets": {}})):
+        (tmp_path / f"latest__{name}.json").write_text(json.dumps(d))
+    forecast.record_calls([_call(df, 250, symbol="GONE.KL")], tmp_path / "rec")
+    docs, n = study.run("bursa", tmp_path, tmp_path / "rec")
+    assert n["stocks"] == 1 and n["saved"] == 0 and n["late"] > 0          # test prices are old, so nothing may be saved
+    assert "unscored" in forecast.load_results(tmp_path / "rec")[f"{df.index[250].date()}-bursa-GONE.KL-5"]
+    assert providers._clean(None).index.normalize().empty
+
+
 def _company(**kw):
     q = pd.date_range("2025-03-31", periods=5, freq="QE")
     return {"q_sales": pd.Series([100.0, 100, 100, 100, 130], q), "q_profit": pd.Series([10.0, 10, 10, 10, 14], q), "q_eps": pd.Series([0.1, 0.1, 0.1, 0.1, 0.14], q),
-            "equity": 200.0, "debt": 20.0, "cash": 5.0, "currency": "MYR", "accounts": "MYR", "results": "2026-05-20"} | kw
+            "equity": 200.0, "debt": 20.0, "cash": 5.0, "currency": "MYR", "accounts": "MYR", "results": "2026-05-20", "market_cap": 440.0} | kw
 
 
 def test_company_numbers_in_words():
@@ -201,5 +250,17 @@ def test_company_numbers_in_words():
 def test_no_pe_across_currencies_and_no_points_from_old_accounts():
     assert "P/E" not in " ".join(fundamentals.assess(_company(accounts="USD"), 4.4, "2026-05-01")["text"])
     assert fundamentals.assess(_company(debt=900.0), 4.4, "2027-05-01")["points"] == [("Debt above 1.5 times equity", -1)]
+    assert "P/E left out" in " ".join(fundamentals.assess(_company(market_cap=4400.0), 4.4, "2026-05-01")["text"])
     loss = _company(q_profit=pd.Series([-1.0], [pd.Timestamp("2026-03-31")]))
     assert ("Loss-making quarter", -1) in fundamentals.assess(loss, 4.4, "2026-05-01")["points"]
+
+
+def test_sales_and_profit_come_from_the_same_quarter():
+    f = _company()
+    f["q_profit"] = f["q_profit"].iloc[:-1]                                       # profit for the newest quarter is missing
+    a = fundamentals.assess(f, 4.4, "2026-05-01")
+    assert "Quarter to 31 Dec 2025: sales RM100, no comparison" in a["text"][0]
+    assert "Quarterly sales up 20% or more" not in dict(a["points"])
+    f = _company()
+    f["q_sales"].iloc[2] = 900.0                                                  # a full year put in one quarter
+    assert a["quarters"][-1]["end"] == "2025-12-31" and fundamentals.assess(f, 4.4, "2026-05-01")["quarters"][2]["sales"] is None

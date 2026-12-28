@@ -48,10 +48,28 @@ def test_candles_and_total_are_scored():
 
 def test_verdict_needs_two_hundred_cases_and_a_clear_gain():
     v = readings.verdict
-    assert v(n=50, gain=0.05, margin=0.01).startswith("too early")
-    assert v(n=250, gain=0.01, margin=0.02) == "no clear difference"
-    assert v(n=250, gain=0.03, margin=0.02) == "better"
-    assert v(n=250, gain=-0.03, margin=0.02) == "worse"
+    assert v(n=50, months=24, gain=0.05, margin=0.01).startswith("too early")
+    assert v(n=250, months=6, gain=0.05, margin=0.01).startswith("too early")
+    assert v(n=250, months=24, gain=0.01, margin=0.02) == "no clear difference"
+    assert v(n=250, months=24, gain=0.03, margin=0.02) == "better"
+    assert v(n=250, months=24, gain=-0.03, margin=0.02) == "worse"
+
+
+def test_margin_is_honest_with_twelve_months():
+    """Pure noise that moves together within a month should look like a finding in about 5% of samples."""
+    rng, hits = np.random.default_rng(0), 0
+    for _ in range(600):
+        shock = np.repeat(rng.normal(0, 0.03, 12), 20)
+        c = pd.DataFrame({"month": np.repeat(range(12), 20), "gain": shock + rng.normal(0, 0.1, 240)})
+        hits += abs(c["gain"].mean()) > readings.margin(c)
+    assert hits / 600 < 0.08
+
+
+def test_a_missing_split_is_not_scored():
+    h = _hist({"A": 0.10, "B": 0.0, "C": 0.0})
+    h["C"], h["C#2"] = h["C"].iloc[:20], h["C"].iloc[20:]       # as cut by split_at_errors
+    t = readings.score([_day(h, 10, {"A": {"pattern": "VCP", "stage": "confirmed", "new": True}})], h)
+    assert t["gain"].iloc[0] == pytest.approx(0.10)             # only B is left to compare with
 
 
 def test_report_without_finished_days():
