@@ -2,7 +2,8 @@
 
 `find_alerts` compares the documents of a daily run with the ones stored before it, so each event is
 sent once: a stock reached its buy point or stop, or a market changed direction. It uses closing
-prices from the free, delayed feeds, not live ones. `send` delivers one message through a Telegram bot.
+prices from the free, delayed feeds, not live ones. `send_run` delivers one message per run through a Telegram
+bot: the alerts, if there are any, followed by the summary of `outlook.py`.
 
 Whoever has the bot token can write as the bot, so it is read from the environment variable
 TELEGRAM_BOT_TOKEN, never committed to this public repository and never printed.
@@ -17,6 +18,7 @@ from pathlib import Path
 
 from .config import MARKETS, SETTINGS
 from .daily import BREAKOUT_VOLUME, at_or_above, at_or_below, stored_splits, tracked
+from .links import tradingview_url
 from .strategy.proposals import too_far_above
 from .trading.risk import market_of
 
@@ -42,6 +44,11 @@ def _price(x: float) -> str:
 
 def label(mode: str) -> str:
     return "" if mode == "manual" else "paper trade, "
+
+
+def with_links(text: str, symbols: list[str]) -> str:
+    """The alert, with the TradingView page of each stock on a line of its own."""
+    return "\n".join([text, *[u for s in symbols if (u := tradingview_url(s))]])
 
 
 def sell_advice(change: float | None) -> str:
@@ -157,7 +164,7 @@ def _new_setups(latest: dict) -> list[dict]:
         return []
     named = ", ".join(f"{h['symbol']} {_price(h['close'])} (buy point {_price(h['entry'])})" for h in hits[:MAX_SETUPS])
     more = f" and {len(hits) - MAX_SETUPS} more in the tracker" if len(hits) > MAX_SETUPS else ""
-    return [{"kind": "setup", "text": f"Bot setups that broke out on strong volume: {named}{more}."}]
+    return [{"kind": "setup", "symbols": [h["symbol"] for h in hits[:MAX_SETUPS]], "text": f"Bot setups that broke out on strong volume: {named}{more}."}]
 
 
 def find_alerts(docs: dict[str, dict], state: dict, market: str) -> dict:
@@ -172,14 +179,15 @@ def find_alerts(docs: dict[str, dict], state: dict, market: str) -> dict:
             before = state["stocks"].get(path.split("/", 1)[1], {}).get("data", {})
             status = markets.get(market_of(doc["symbol"]), {}).get("status")
             as_of = None if market_of(doc["symbol"]) == "crypto" else docs[f"latest/{market}"]["asOf"]
-            stocks += _stock_alerts(doc, follow.get(doc["symbol"], {}), before, status, as_of)
+            stocks += [{**a, "symbols": [doc["symbol"]]}
+                       for a in _stock_alerts(doc, follow.get(doc["symbol"], {}), before, status, as_of)]
     latest = docs[f"latest/{market}"]
     alerts = ([a for k in URGENT for a in stocks if a["kind"] == k] + _market_changes(docs, state)
               + [a for a in stocks if a["kind"] == "buy"] + _new_setups(latest))
     kinds = {a["kind"] for a in alerts}
     title = (next(URGENT[k] for k in URGENT if k in kinds) if kinds & set(URGENT) else "Market direction changed" if "market" in kinds
              else "Buy point reached")
-    lines = [a["text"] for a in alerts]
+    lines = [with_links(a["text"], a.get("symbols", [])) for a in alerts]
     if alerts:
         lines.append(f"{MARKETS[market].name} close of {latest['asOf']}, real but delayed prices. "
                      "No order was placed; you decide.")
@@ -249,11 +257,17 @@ def find_chat(chat_file: Path) -> str:
 
 
 def send_run(out: Path, chat_file: Path) -> str:
-    """Send the alerts of the daily run in `out`, if it has any. Returns one line on what happened."""
+    """Send the message of the daily run in `out`: its alerts first, then the summary. Returns one line on what happened."""
     a = json.loads((Path(out) / "alerts.json").read_text())
-    if not a["alerts"]:
-        return "No alerts today, so nothing was sent."
     if a["demo"]:
-        return "Demo data: alerts are never sent."
-    send(a["title"], a["message"], chat_file)
-    return f"Sent {len(a['alerts'])} alert(s) to the phone."
+        return "Demo data: nothing is ever sent."
+    summary = a.get("summary")
+    if not summary:
+        if a["alerts"]:
+            send(a["title"], a["message"], chat_file)
+        return f"The summary could not be written. Sent {len(a['alerts'])} alert(s) to the phone."
+    if a["alerts"]:
+        send(a["title"], f"{a['message']}\n\n{summary['title']}\n{summary['message']}", chat_file)
+        return f"Sent {len(a['alerts'])} alert(s) and the summary to the phone."
+    send(summary["title"], summary["message"], chat_file)
+    return "No alerts today. Sent the summary to the phone."

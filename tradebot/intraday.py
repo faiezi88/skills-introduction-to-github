@@ -13,7 +13,7 @@ from pathlib import Path
 import pandas as pd
 
 from .alerts import (MAX_CHASE, MAX_SETUPS, URGENT, AlertNotSent, _price, label, loss_alert, sell_advice,
-                     send)
+                     send, with_links)
 from .config import MARKETS, SETTINGS, TIMEZONES
 from .daily import at_or_above, at_or_below, broke_out, doc_id, luno_last, stored_splits, tracked
 from .strategy.proposals import too_far_above
@@ -147,7 +147,7 @@ def run(market: str, state: dict, sent_file: Path, chat_file: Path | None, now: 
         checked += " No Bitcoin price."
     if not events:
         return f"{checked}\nNothing new, so nothing was sent."
-    text = "\n".join([e["text"] for e in events]
+    text = "\n".join([with_links(e["text"], [e["key"].split("|")[0]]) for e in events]
                      + ["Price during trading, delayed up to about 15 minutes. No order was placed; you decide."])
     if chat_file is None:
         return f"{checked}\n{text}\nNot sent (dry run)."
