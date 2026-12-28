@@ -340,19 +340,22 @@ def cmd_universe(a):
 
 def cmd_daily(a):
     from .alerts import find_alerts
-    from .config import SETTINGS
+    from .config import MARKETS, SETTINGS
     from .daily import build_update, load_state, summary, write_update
-    from .outlook import market_calls, summary_message
 
     state = load_state(a.state)
     docs = build_update(a.market, state)
     alerts = find_alerts(docs, state, a.market)   # also marks the stock documents, so before writing them
     manifest = write_update(docs, state, a.out)
     try:
+        from .outlook import market_calls, summary_message
+
         calls = [] if SETTINGS.demo else market_calls(a.market, docs[f"latest/{a.market}"]["asOf"])
         alerts["summary"] = summary_message(docs, state, a.market, calls)
     except Exception as e:     # a stop alert must go out even when the summary cannot be written
-        alerts["summary"] = None
+        alerts["summary"] = {"title": f"{MARKETS[a.market].name}: no summary today",
+                             "message": "The summary could not be written because of an error in the bot. "
+                                        + ("The alerts are complete." if alerts["alerts"] else "There are no alerts.")}
         print(f"PHONE SUMMARY failed: {type(e).__name__}: {e}")
     (manifest.parent / "alerts.json").write_text(json.dumps(alerts, ensure_ascii=False))
     print(summary(docs, a.market))

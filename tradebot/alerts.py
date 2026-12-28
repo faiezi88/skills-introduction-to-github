@@ -24,6 +24,7 @@ from .trading.risk import market_of
 
 TELEGRAM_URL = "https://api.telegram.org"
 MAX_TEXT = 3900       # Telegram allows 4096 characters, and the tracker link still has to fit
+MAX_PAGE = 3800       # of that, the text below the title
 TRACKER_URL = "https://claude.ai/artifact/PAr1d7sg7cDxmRwKAgetJr"
 MAX_CHASE = 0.05      # O'Neil: don't buy more than 5% above the buy point
 RESET_GAP = 0.03      # move this far back before the same level can alert again
@@ -256,18 +257,29 @@ def find_chat(chat_file: Path) -> str:
     return name
 
 
+def _pages(text: str) -> list[str]:
+    """Split a text at line ends into parts that fit one message each, so no alert is cut."""
+    pages = [""]
+    for line in text.split("\n"):
+        if pages[-1] and len(pages[-1]) + len(line) > MAX_PAGE:
+            pages.append("")
+        pages[-1] += line + "\n"
+    return [p.strip() for p in pages]
+
+
 def send_run(out: Path, chat_file: Path) -> str:
-    """Send the message of the daily run in `out`: its alerts first, then the summary. Returns one line on what happened."""
+    """Send the daily run in `out`: its alerts first, then the summary, in one message when it fits. Returns one line
+    on what happened."""
     a = json.loads((Path(out) / "alerts.json").read_text())
     if a["demo"]:
         return "Demo data: nothing is ever sent."
-    summary = a.get("summary")
-    if not summary:
-        if a["alerts"]:
-            send(a["title"], a["message"], chat_file)
-        return f"The summary could not be written. Sent {len(a['alerts'])} alert(s) to the phone."
-    if a["alerts"]:
-        send(a["title"], f"{a['message']}\n\n{summary['title']}\n{summary['message']}", chat_file)
-        return f"Sent {len(a['alerts'])} alert(s) and the summary to the phone."
-    send(summary["title"], summary["message"], chat_file)
-    return "No alerts today. Sent the summary to the phone."
+    title, text = a["summary"]["title"], a["summary"]["message"]
+    if not a["alerts"]:
+        messages = [(title, text)]
+    elif len(both := f"{a['message']}\n\n{title}\n{text}") <= MAX_PAGE:
+        messages = [(a["title"], both)]
+    else:
+        messages = [(a["title"], page) for page in _pages(a["message"])] + [(title, text)]
+    for m in messages:
+        send(*m, chat_file)
+    return f"Sent {len(a['alerts'])} alert(s) and the summary to the phone."
