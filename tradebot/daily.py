@@ -21,6 +21,7 @@ from pathlib import Path
 import pandas as pd
 
 from .analysis.indicators import sma
+from .analysis.patterns import read_chart
 from .analysis.rs import rs_ratings
 from .analysis.trend_template import trend_template
 from .analysis.vcp import detect_vcp
@@ -125,6 +126,27 @@ def apply_settings(state: dict) -> None:
     for name, key in (("max_open_risk", "openRiskPct"), ("max_sector_pct", "sectorPct"), ("pause_drawdown", "pausePct")):
         if s.get(key) is not None:   # 0 switches a limit off
             setattr(SETTINGS, name, float(s[key]) / 100)
+
+
+# ---------------------------------------------------------------- chart readings: remarks, never a reason to trade
+def reading(df: pd.DataFrame | None, market: str, index_close: pd.Series | None = None, held: bool = False) -> dict:
+    """The chart reading for the app. Never blocks an update: these are only remarks."""
+    try:
+        return read_chart(df, market, index_close, held)
+    except Exception as e:
+        log.warning("chart reading failed: %s", e)
+        return {"pattern": None, "candles": [], "warnings": [], "text": ["The chart could not be read today."]}
+
+
+def logged(r: dict, as_of: str) -> dict:
+    """What the day's record keeps of a reading, to be scored later by `tradebot.readings`."""
+    out = {}
+    if r["pattern"]:
+        out = {k: r[k] for k in ("pattern", "stage", "pivot", "fail", "volume") if r[k] is not None}
+        if r["brokeOut"] == as_of:
+            out["new"] = True
+    candles = [c["name"] for c in r["candles"] if c.get("new")]
+    return out | ({"candles": candles} if candles else {})
 
 
 # ---------------------------------------------------------------- one stock's situation
@@ -306,7 +328,8 @@ def tracked(state: dict, splits: dict | None = None) -> dict[str, dict]:
 
 
 def _stock_docs(follow: dict, frames: dict, rs: dict, names: dict, now: str, source: str,
-                currency: dict | None = None, splits: dict | None = None, as_of: str | None = None) -> dict[str, dict]:
+                currency: dict | None = None, splits: dict | None = None, as_of: str | None = None,
+                index_close: pd.Series | None = None) -> dict[str, dict]:
     docs = {}
     for s, t in follow.items():
         base = {"symbol": s, "name": names.get(s, s), "market": market_of(s), "updatedAt": now, "source": source,
@@ -325,6 +348,7 @@ def _stock_docs(follow: dict, frames: dict, rs: dict, names: dict, now: str, sou
             doc["notes"].append(f"No price for {as_of} yet. These numbers are from {doc['asOf']}.")
         doc["notes"] += [f"Split or bonus issue on {x['date']}: 1 share became {x['ratio']:.4g}. The levels here are adjusted."
                          for x in t.get("splits", [])]
+        doc["reading"] = reading(df, market_of(s), index_close, held=bool(held))
         docs[doc_id(s)] = doc
     return docs
 
@@ -376,8 +400,14 @@ def build_update(market: str, state: dict, now: datetime | None = None) -> dict[
             frames[s] = provider.history(s)
 
     rows = props.head(TOP_PROPOSALS).to_dict("records")
+    index_close = provider.history(MARKETS[market].index_symbol).get("Close")
+    listed = list(props["symbol"]) if len(props) else []
+    readings = {s: reading(frames.get(s), market, index_close) for s in listed}
     for r in rows:
         r["sector"] = sector_of(r["symbol"])
+        r["reading"] = readings[r["symbol"]]
+        if r["reading"]["pattern"]:
+            r["chart"] = _chart(frames[r["symbol"]])
     before = state["latest"].get(market, {}).get("data", {})
     same_session = before.get("asOf") == as_of
     if same_session:   # a re-run, or a holiday: keep the previous comparison
@@ -402,6 +432,11 @@ def build_update(market: str, state: dict, now: datetime | None = None) -> dict[
     docs[f"days/{as_of}-{market}"] = {
         "date": as_of, "market": market, "status": status.get("status"), "found": len(props),
         "proposals": [{k: r[k] for k in ("symbol", "name", "action", "score", "close", "entry", "stop")} for r in rows],
+        # Every listed stock, also those without a pattern, because they are what a pattern is compared with.
+        # A stock whose price for this session is late is left out. A re-run keeps what is saved and adds only those.
+        "readings": {s: logged(r, as_of) for s, r in readings.items()
+                     if s in frames and frames[s].index[-1].date().isoformat() == as_of}
+                    | (state["days"].get(f"{as_of}-{market}", {}).get("data", {}).get("readings") or {}),
     }
 
     btc_df, cur, btc_source = btc_history()
@@ -416,6 +451,7 @@ def build_update(market: str, state: dict, now: datetime | None = None) -> dict[
     if "entry" in btc and len(btc_df):
         k = float(btc_df["Close"].iloc[-1]) / btc["close"]
         btc.update({f: btc[f] * k for f in ("close", "entry", "stop")})
+    btc["reading"] = reading(btc_df, "crypto")
     docs["latest/btc"] = {**btc, "symbol": BTC, "currency": cur, "source": btc_source, "updatedAt": now}
 
     def prices(s):
@@ -426,7 +462,8 @@ def build_update(market: str, state: dict, now: datetime | None = None) -> dict[
 
     docs["latest/risk"] = risk_doc(state, prices, at, splits)
 
-    for path, d in _stock_docs(mine, frames, rs, names, now, source, splits=splits, as_of=as_of).items():
+    for path, d in _stock_docs(mine, frames, rs, names, now, source, splits=splits, as_of=as_of,
+                               index_close=index_close).items():
         docs[f"stocks/{path}"] = d
     coins = {s: t for s, t in follow.items() if market_of(s) == "crypto"}
     for path, d in _stock_docs(coins, {s: btc_df for s in coins}, {}, {s: "Bitcoin" for s in coins}, now,

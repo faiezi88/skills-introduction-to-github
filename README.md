@@ -111,6 +111,10 @@ Improved rules: skip stocks whose price step is over 0.7%, and sell below the 50
 **Tracker app (daily, automatic)**: `python -m tradebot daily bursa --state DIR --out DIR` writes the update
 for the private web app in [`tracker/`](tracker/README.md), which records your trades and Buy/Watch/Skip decisions.
 
+**Chart readings** (remarks only): the daily update reads every listed and followed stock for five chart patterns,
+seven candlesticks and, on holdings, four warnings (`tradebot/analysis/patterns.py`). They never change a proposal, and
+the paper test does not use them. `python -m tradebot readings --state DIR` scores the saved readings after 20 sessions.
+
 **Offline demo** (synthetic data, no internet): set `TRADEBOT_DEMO=1`.
 
 Best time to scan: after Bursa closes (after 5pm MYT), and in the Malaysian morning after the US close.
@@ -134,9 +138,10 @@ Q4 is worked out as the full year minus nine months, because companies don't rep
 tradebot/
   config.py              markets, risk settings, indicators, news feeds
   data/                  providers (Yahoo, ccxt/Luno, demo), alpaca, sec, cache, universes
-  analysis/              indicators, trend_template, rs, vcp, canslim, market
+  analysis/              indicators, trend_template, rs, vcp, canslim, market, patterns
   strategy/proposals.py  the proposal maker
   backtest/              replays the proposal maker on past prices
+  readings.py            scores the logged chart readings
   daily.py               daily update for the tracker app
   trading/               risk checks, portfolio limits, paper account + journal
   news/headlines.py      free RSS headlines
@@ -151,6 +156,22 @@ tests/                   pytest suite (runs offline)
 
 `python -m tradebot sentiment bursa` (or `us`) judges whether a move looks lasting, temporary or like
 hype. Sources, rules and test results: [docs/sentiment.md](docs/sentiment.md).
+
+## Do chart patterns and candlesticks help?
+
+Not reliably, on past prices. Average gain over the next 20 sessions against the other stocks listed the same day, in
+percentage points, before costs and without stops (real daily prices; ± is the 95% margin):
+
+| Signal | Bursa 2016-2026 | US 2017-2026 |
+|---|---|---|
+| Pattern breakout on 1.4x volume | +0.39 ± 0.84 | -0.14 ± 0.26 |
+| Any 20-day high on 1.4x volume | +0.87 ± 0.74 | +0.01 ± 0.27 |
+| Confirmed bullish candle in its place | -0.55 ± 1.06 | -0.38 ± 0.31 |
+
+This was a quick study with earlier versions of the detectors. The bot's versions are stricter (frozen buy points, a rounded
+cup, flat bases only near the 52-week high) and have not been backtested. All of 2016-2026 has been looked at, so only
+the readings logged from now on can show whether a pattern helps. The bar was set beforehand: 200 confirmed cases and
+a gain larger than its margin.
 
 ## Backtest result (Bursa, January 2016 to 24 December 2026)
 

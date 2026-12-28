@@ -9,7 +9,7 @@ must stay in `.cache/` (git-ignored) and must never be committed.** Nothing here
 | `trades`, `decisions`, `settings` | you, in the app | journal, Buy/Watch/Skip with reasons, capital, risk per trade and portfolio limits |
 | `latest` | bot | `overview`, `bursa`, `us`, `btc`: the newest scan; `risk`: each account's peak and pause, sectors, limits |
 | `stocks` | bot | one document per stock you decided on or traded |
-| `days` | bot | one short record of proposals per market and session |
+| `days` | bot | one short record of proposals per market and session, with the chart reading of every listed stock (written once, never recalculated) |
 
 ## Daily run (MARKET is `bursa` or `us`)
 
@@ -23,6 +23,12 @@ must stay in `.cache/` (git-ignored) and must never be committed.** Nothing here
 5. Only after step 4 succeeded: `python -m tradebot alert --out .cache/tracker/out --chat-file FILE`,
    where FILE is the private chat file. It sends at most one phone message, and none when nothing changed.
    If it prints `Alert NOT sent`, put the run's `PHONE ALERT` lines in the daily message instead.
+
+## Chart readings
+
+`reading` in each proposal, followed stock and Bitcoin holds the chart pattern, candles and warnings as remarks; they
+change nothing else. `python -m tradebot readings --state .cache/tracker/state` (needs `days.json`) compares readings that
+are at least 20 sessions old with the other stocks listed the same day.
 
 ## Portfolio limits
 

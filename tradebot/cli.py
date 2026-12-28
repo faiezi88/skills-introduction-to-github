@@ -349,6 +349,13 @@ def cmd_daily(a):
     print(f"\n{len(docs)} documents ready: {manifest}")
 
 
+def cmd_readings(a):
+    from .daily import load_state
+    from .readings import run
+
+    print(run(load_state(a.state)))
+
+
 def cmd_alert(a):
     from .alerts import AlertNotSent, find_chat, send, send_run
 
@@ -502,6 +509,10 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--state", required=True, help="folder with the app's exported collections")
     s.add_argument("--out", required=True, help="folder for the documents and manifest.json")
     s.set_defaults(fn=cmd_daily)
+
+    s = sub.add_parser("readings", help="score the logged chart readings against the other listed stocks")
+    s.add_argument("--state", required=True, help="folder with the app's exported collections (needs days.json)")
+    s.set_defaults(fn=cmd_readings)
     s = sub.add_parser("alert", help="send a daily run's alerts to the phone through Telegram")
     s.add_argument("--chat-file", required=True, help="private file holding the Telegram chat number; never commit it")
     g = s.add_mutually_exclusive_group(required=True)

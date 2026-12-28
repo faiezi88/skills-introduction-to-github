@@ -117,3 +117,61 @@ def test_bitcoin_is_never_left_in_dollars(monkeypatch):
     assert cur == "MYR" and df["Close"].iloc[-1] == pytest.approx(400)
     monkeypatch.setattr(daily, "get_provider", lambda m: P(frame([])))
     assert daily.btc_history()[0].empty
+
+
+# ---------------------------------------------------------------- chart readings (remarks only)
+def test_readings_do_not_touch_the_proposals():
+    docs = daily.build_update("bursa", _state())
+    props, _ = daily.scan("bursa")
+    rows = docs["latest/bursa"]["proposals"]
+    assert rows and all(r["reading"]["text"] for r in rows)
+    for r, p in zip(rows, props.to_dict("records")):
+        assert {k: r[k] for k in ("symbol", "action", "score", "entry", "stop", "shares")} == daily._clean(
+            {k: p[k] for k in ("symbol", "action", "score", "entry", "stop", "shares")})
+
+
+def test_every_listed_stock_is_logged_once_and_never_recalculated():
+    first = daily.build_update("bursa", _state())
+    day = next(k for k in first if k.startswith("days/"))
+    listed = first[day]["readings"]
+    assert len(listed) == first["latest/bursa"]["found"]
+    old = {**first[day], "readings": {"SAVED.KL": {}}}
+    again = daily.build_update("bursa", _state(days={day.split("/")[1]: old}))
+    s0 = next(iter(listed))
+    assert again[day]["readings"] == {**listed, "SAVED.KL": {}}
+    old["readings"] = {s0: {"pattern": "kept"}}
+    third = daily.build_update("bursa", _state(days={day.split("/")[1]: old}))
+    assert third[day]["readings"][s0] == {"pattern": "kept"}
+
+
+def test_a_stock_without_a_price_for_the_day_is_not_logged(monkeypatch):
+    props, status = daily.scan("bursa")
+    late = props["symbol"].iloc[0]
+    provider = daily.get_provider("stock")
+    real = provider.bulk_history
+    monkeypatch.setattr(type(provider), "bulk_history",
+                        lambda self, symbols, *a: {s: d.iloc[:-1] if s == late else d for s, d in real(symbols, *a).items()})
+    monkeypatch.setattr(daily, "scan", lambda m: (props, status))
+    docs = daily.build_update("bursa", _state())
+    saved = docs[f"days/{status['as_of']}-bursa"]["readings"]
+    assert late not in saved and len(saved) == len(props) - 1
+
+
+def test_followed_stock_gets_a_reading_and_warnings_only_when_held(monkeypatch):
+    seen = {}
+    real = daily.read_chart
+    monkeypatch.setattr(daily, "read_chart", lambda df, m, i=None, held=False: seen.update({len(seen): (m, held)}) or real(df, m, i, held))
+    s = _state(trades={"1": _buy("1155.KL", 1, stop=0.9), "2": _buy("BTC/MYR", 1, qty=0.1)},
+               decisions={"d": {"symbol": "5347.KL", "action": "watch", "at": "2026-01-01"}})
+    docs = daily.build_update("bursa", s)
+    assert docs["stocks/1155.KL"]["reading"]["text"] and docs["stocks/5347.KL"]["reading"]["text"]
+    assert docs["latest/btc"]["reading"]["text"]
+    assert ("bursa", True) in seen.values() and ("bursa", False) in seen.values() and ("crypto", True) in seen.values()
+
+
+def test_a_reading_that_fails_does_not_stop_the_update(monkeypatch):
+    def broken(*a, **k):
+        raise ValueError("bad bar")
+    monkeypatch.setattr(daily, "read_chart", broken)
+    docs = daily.build_update("bursa", _state())
+    assert docs["latest/bursa"]["proposals"][0]["reading"]["text"] == ["The chart could not be read today."]
