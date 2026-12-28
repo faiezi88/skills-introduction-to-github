@@ -20,6 +20,7 @@ FIRST = 130           # bars needed before the first pattern
 NEAR = 0.95           # "near": within 5% below the buy point
 CHASE = 1.05          # "passed": more than 5% above it
 STRONG, VERY_STRONG = 1.4, 2.5   # volume against the 50 days before
+CATCH_UP = 5          # strong volume may still confirm a weak breakout within this many sessions
 AFTER, FAILED = 10, 5            # sessions a pattern is followed after a breakout, and is shown after failing
 DISTRIBUTION = 5      # heavy falling days in 25 sessions
 COARSE = 4            # an average day must span this many price steps before candles mean anything
@@ -89,7 +90,7 @@ def _vcp(x: Chart, T: int, floor: int):
     a = max(floor, T - 99)
     if T - a < 15:
         return None
-    s = a + int(x.h[a:T + 1].argmax())
+    s = a + int(x.h[a:T].argmax())              # today may already be the breakout
     if T - s < 14 or not _rose(x, s, x.h[s]):
         return None
     swing = max(0.03, 1.5 * x.atr[T] / x.c[T], 3 * x.step[T] / x.c[T])
@@ -116,7 +117,9 @@ def _vcp(x: Chart, T: int, floor: int):
         return None
     if T - t1 < 5 or x.l[t1:T + 1].min() < x.l[b1] or x.v[t1:b1 + 1].mean() >= x.v[t0:b0 + 1].mean():
         return None
-    return s, x.h[t1:T + 1].max(), x.l[b1], s + 100
+    if T > b1 and x.c[b1:T].max() > x.h[t1]:      # broke out before the pattern could be named: too late to call it
+        return None
+    return s, x.h[t1], x.l[b1], s + 100
 
 
 def _cup_with_handle(x: Chart, T: int, floor: int):
@@ -186,12 +189,16 @@ def _next_stage(x: Chart, T: int, p: dict) -> str | None:
         if c > pivot and c - pivot >= max(0.001 * pivot, x.step[T]) - 1e-9:
             p["out"], p["vol"] = T, x.vol[T]
             p["first"] = "confirmed" if x.vol[T] >= STRONG else "weak"
+            if p["first"] == "confirmed" and c <= CHASE * pivot:
+                p["confirmed"] = T
         elif T >= p["last"]:
             return None
         else:
             return "near" if c >= NEAR * pivot else "forming"
     if T - p["out"] > AFTER:
         return None
+    if p["first"] == "weak" and T - p["out"] <= CATCH_UP and pivot < c <= CHASE * pivot and c > x.c[T - 1] and x.vol[T] >= STRONG:
+        p.update(first="confirmed", confirmed=T, vol=x.vol[T])
     if c < p["fail"]:
         p["end"] = T
         return "failed"
@@ -203,9 +210,12 @@ def _next_stage(x: Chart, T: int, p: dict) -> str | None:
 def _walk(x: Chart, start: int = FIRST) -> dict[str, dict]:
     active: dict[str, dict] = {}
     breakouts: list[tuple[int, float]] = []   # (day, buy point)
+    failed: dict[str, int] = {}               # a failed pattern can't return: the next one must start after that day
     for T in range(start, len(x.c)):
         for name in list(active):
             active[name]["stage"] = _next_stage(x, T, active[name])
+            if active[name]["end"] == T:
+                failed[name] = T
             if active[name]["stage"] is None:
                 del active[name]
             elif active[name]["out"] == T:
@@ -215,11 +225,16 @@ def _walk(x: Chart, start: int = FIRST) -> dict[str, dict]:
                 continue
             # A cup or double bottom may hold a smaller breakout from far below its own buy point. The others may not.
             large = detect in (_cup_with_handle, _double_bottom)
-            floor = breakouts[-1][0] if breakouts and not large else 0
+            floor = max(breakouts[-1][0] if breakouts and not large else 0, failed.get(name, -1) + 1)
             hit = detect(x, T, floor) if T - floor >= 10 else None
             if hit and not (large and any(d >= hit[0] and p >= 0.9 * hit[1] for d, p in breakouts)):
                 active[name] = {"start": hit[0], "pivot": float(hit[1]), "fail": float(hit[2]), "last": hit[3], "found": T,
-                                "out": None, "end": None, "stage": "near" if x.c[T] >= NEAR * hit[1] else "forming"}
+                                "out": None, "end": None, "confirmed": None, "stage": "forming"}
+                active[name]["stage"] = _next_stage(x, T, active[name])
+                if active[name]["stage"] is None:
+                    del active[name]
+                elif active[name]["out"] == T:
+                    breakouts.append((T, active[name]["pivot"]))
     return active
 
 
@@ -339,10 +354,11 @@ def _leads(df: pd.DataFrame, index_close: pd.Series | None) -> bool:
     return bool(ratio.notna().all() and ratio.iloc[-1] >= ratio.max() and c.iloc[-1] < c.max())
 
 
-def _tight_weeks(c: pd.Series) -> bool:
+def _tight_weeks(c: pd.Series, market: str) -> bool:
     """The last three finished weeks closed within 1.5% of each other."""
-    weeks = c.resample("W-FRI").last().dropna()
-    if c.index[-1].weekday() < 4:
+    last_day = 6 if market == "crypto" else 4      # Bitcoin's week ends on Sunday
+    weeks = c.resample("W-SUN").last().dropna()
+    if c.index[-1].weekday() < last_day:
         weeks = weeks.iloc[:-1]
     last = weeks.tail(3)
     return bool(len(last) == 3 and last.max() / last.min() - 1 <= 0.015)
@@ -358,16 +374,17 @@ def _money(v: float) -> str:
     return f"{v:,.0f}" if v >= 1000 else f"{v:.3f}" if v < 1 else f"{v:.2f}"
 
 
-def _sentence(r: dict) -> str:
+def _sentence(r: dict, close: float) -> str:
     if r["pattern"] is None:
         return "No clear pattern."
     p, f, n = _money(r["pivot"]), _money(r["fail"]), r["pattern"]
     vol = f" on {r['volume']} volume" if r["volume"] else ""
+    slipped = " The price is now just below it." if close < r["pivot"] else ""
     text = {
         "forming": f"{n}, still forming. Buy point {p}, fails below {f}.",
         "near": f"{n}, near its buy point of {p}. Fails below {f}.",
-        "confirmed": f"{n}, broke out above {p}{vol}. Fails below {f}.",
-        "weak": f"{n}, rose above {p} but volume did not confirm it. Fails below {f}.",
+        "confirmed": f"{n}, broke out above {p}{vol}.{slipped} Fails below {f}.",
+        "weak": f"{n}, rose above {p} but volume did not confirm it.{slipped} Fails below {f}.",
         "passed": f"{n}, already more than 5% above its buy point of {p}. Too late to buy this one.",
         "fell back": f"{n}, broke out above {p} and has fallen back below it. A remark, not a sell rule: "
                      "selling on this did badly in the past test.",
@@ -380,11 +397,12 @@ def _sentence(r: dict) -> str:
 
 def read_chart(df: pd.DataFrame, market: str, index_close: pd.Series | None = None, held: bool = False) -> dict:
     """One plain reading of a daily chart. `df` must hold finished days only."""
-    r = {"pattern": None, "stage": None, "pivot": None, "fail": None, "start": None, "found": None, "brokeOut": None,
+    r = {"pattern": None, "stage": None, "pivot": None, "fail": None, "start": None, "found": None, "brokeOut": None, "confirmedOn": None,
          "volume": None, "also": [], "candles": [], "coarse": False, "rsLineHigh": False, "weeklyTight": False,
          "warnings": [], "text": []}
     if len(df) < FIRST:
-        r["text"] = ["Not enough history to read the chart."]
+        r["warnings"] = _warnings(Chart(round_prices(df), market), market) if held else []
+        r["text"] = ["Not enough history to read the chart.", *r["warnings"]]
         return r
     df = round_prices(df)
     x = Chart(df, market)
@@ -394,15 +412,15 @@ def read_chart(df: pd.DataFrame, market: str, index_close: pd.Series | None = No
         name, p = ranked[0]
         day = lambda i: None if i is None else df.index[i].date().isoformat()
         r.update(pattern=name, stage=p["stage"], pivot=p["pivot"], fail=p["fail"], start=day(p["start"]),
-                 found=day(p["found"]), brokeOut=day(p["out"]), volume=volume_grade(p.get("vol")),
+                 found=day(p["found"]), brokeOut=day(p["out"]), confirmedOn=day(p["confirmed"]), volume=volume_grade(p.get("vol")),
                  also=[n for n, q in ranked[1:] if q["stage"] != "failed"])
     r["coarse"] = bool(x.atr[-1] < COARSE * x.step[-1] - 1e-9)
     if not r["coarse"]:
         r["candles"] = _candles(x, market, r["pivot"] if r["stage"] in ("near", "forming") else None)
-    r["rsLineHigh"], r["weeklyTight"] = _leads(df, index_close), _tight_weeks(df["Close"])
+    r["rsLineHigh"], r["weeklyTight"] = _leads(df, index_close), _tight_weeks(df["Close"], market)
     r["warnings"] = _warnings(x, market) if held else []
 
-    text = [_sentence(r)]
+    text = [_sentence(r, float(x.c[-1]))]
     if r["also"]:
         text.append(f"Also fits: {', '.join(r['also'])}.")
     for k in r["candles"]:

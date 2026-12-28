@@ -170,8 +170,8 @@ percentage points, before costs and without stops (real daily prices; ± is the 
 
 This was a quick study with earlier versions of the detectors. The bot's versions are stricter (frozen buy points, a rounded
 cup, flat bases only near the 52-week high) and have not been backtested. All of 2016-2026 has been looked at, so only
-the readings logged from now on can show whether a pattern helps. The bar was set beforehand: 200 confirmed cases and
-a gain larger than its margin.
+the readings logged from now on can show whether a pattern helps. The bar was set beforehand: 200 confirmed cases
+over at least 12 months, and a gain larger than its margin.
 
 ## Backtest result (Bursa, January 2016 to 24 December 2026)
 
