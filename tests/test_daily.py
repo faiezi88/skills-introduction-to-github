@@ -175,3 +175,15 @@ def test_a_reading_that_fails_does_not_stop_the_update(monkeypatch):
     monkeypatch.setattr(daily, "read_chart", broken)
     docs = daily.build_update("bursa", _state())
     assert docs["latest/bursa"]["proposals"][0]["reading"]["text"] == ["The chart could not be read today."]
+
+
+def test_stocks_beyond_the_app_list_get_their_chart_reading_too(monkeypatch):
+    monkeypatch.setattr(daily, "TOP_PROPOSALS", 2)
+    docs = daily.build_update("bursa", _state())
+    main, rest = docs["latest/bursa"], docs["latest/charts-bursa"]
+    assert rest["asOf"] == main["asOf"] and len(main["proposals"]) == 2
+    assert len(rest["stocks"]) == main["found"] - 2
+    assert not {p["symbol"] for p in main["proposals"]} & {s["symbol"] for s in rest["stocks"]}
+    for s in rest["stocks"]:
+        assert s["text"] and s["name"] and len(s["close"]) == daily.SMALL_BARS
+        assert s["from"] is None or 0 <= s["from"] < daily.SMALL_BARS

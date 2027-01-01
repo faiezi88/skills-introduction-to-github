@@ -7,7 +7,7 @@ must stay in `.cache/` (git-ignored) and must never be committed.** Nothing here
 | Collection | Written by | Holds |
 |---|---|---|
 | `trades`, `decisions`, `settings` | you, in the app | journal, Buy/Watch/Skip with reasons, capital, risk per trade and portfolio limits |
-| `latest` | bot | `overview`, `bursa`, `us`, `btc`: the newest scan; `risk`: each account's peak and pause, sectors, limits; `study-MARKET-N`: analysis, chart and prediction of each listed stock; `predictions-MARKET`: how past predictions did |
+| `latest` | bot | `overview`, `bursa`, `us`, `btc`: the newest scan; `risk`: each account's peak and pause, sectors, limits; `charts-MARKET`: chart reading of the stocks that pass but are not among the best 40; `study-MARKET-N`: analysis, chart and prediction of each listed stock; `predictions-MARKET`: how past predictions did |
 | `stocks` | bot | one document per stock you decided on or traded |
 | `days` | bot | one short record of proposals per market and session, with the chart reading of every listed stock (written once, never recalculated) |
 
@@ -41,7 +41,7 @@ Nothing in the rules changes before 50 finished predictions over at least 8 sepa
 ## Chart readings
 
 `reading` in each proposal, followed stock and Bitcoin holds the chart pattern, candles and warnings as remarks; they
-change nothing else. `python -m tradebot readings --state .cache/tracker/state` (needs `days.json`) compares readings that
+change nothing else. `shape` and `candle` describe an unfinished shape and the latest candle; they are not logged or scored. `python -m tradebot readings --state .cache/tracker/state` (needs `days.json`) compares readings that
 are at least 20 sessions old with the other stocks listed the same day.
 
 ## Portfolio limits
