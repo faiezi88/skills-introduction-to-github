@@ -257,7 +257,7 @@ def test_no_pe_across_currencies_and_no_points_from_old_accounts():
 
 def test_sales_and_profit_come_from_the_same_quarter():
     f = _company()
-    f["q_profit"] = f["q_profit"].iloc[:-1]                                       # profit for the newest quarter is missing
+    f["q_profit"], f["q_eps"] = f["q_profit"].iloc[:-1], None                     # earnings for the newest quarter are missing
     a = fundamentals.assess(f, 4.4, "2026-05-01")
     assert "Quarter to 31 Dec 2025: sales RM100, no comparison" in a["text"][0]
     assert "Quarterly sales up 20% or more" not in dict(a["points"])

@@ -16,7 +16,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from . import forecast, fundamentals
+from . import forecast, fundamentals, suggest
 from .daily import btc_history
 from .analysis.indicators import atr, rsi, sma
 from .analysis.trend_template import trend_template
@@ -196,13 +196,15 @@ def study(df: pd.DataFrame, market: str, p: dict, status: str | None, accounts: 
         else fundamentals.assess(accounts, float(df["Close"].iloc[-1]), as_of)
     points = points + company.pop("points")
     doc = {"symbol": p["symbol"], "name": p["name"], "link": tradingview_url(p["symbol"]), "bars": bars(df),
-           "technical": tech, "company": company, "points": points}
+           "technical": tech, "company": company, "points": points,
+           "suggest": suggest.bitcoin(p["action"]) if crypto else suggest.suggest(market, p | {"close": float(df["Close"].iloc[-1])}, points, company, status, as_of)}
     result = predict(df, market, p, points)
     calls = []
     if result:
         picture, calls = result
         for c in calls:
-            c.update(pattern=reading.get("pattern"), stage=reading.get("stage"), status=status, action=p["action"], results=company["results"])
+            c.update(pattern=reading.get("pattern"), stage=reading.get("stage"), status=status, action=p["action"], results=company["results"],
+                     suggest=doc["suggest"]["code"])
         doc["forecast"] = picture | {"text": sentences(calls, reading, bool(p.get("vcp"))), "lean": calls[0]["lean"],
                                      **{k: calls[1][k] for k in ("buy", "stop", "stopKind", "pBuy", "pStop")},
                                      "p": [c["p"] for c in calls], "base": [c["base"] for c in calls], "cases": calls[0]["cases"]}
@@ -228,9 +230,11 @@ def studies(market: str, rows: list[dict], frames: dict, status: str | None, as_
             continue
         items.append(doc)
         calls += new
-    docs = {}
+    docs, by = {}, {r["symbol"]: r for r in rows}
+    top = suggest.advice(market, [(by[x["symbol"]] | {"close": x["bars"]["c"][-1]}, x["suggest"]) for x in items], status)
     for i in range(0, max(len(items), 1), PER_DOC):
         docs[f"latest/study-{market}-{i // PER_DOC + 1}"] = {"asOf": as_of, "market": market, "stocks": items[i:i + PER_DOC]}
+    docs[f"latest/study-{market}-1"]["advice"] = top
     return docs, calls
 
 
@@ -317,4 +321,5 @@ def run(market: str, out: Path, folder: Path) -> tuple[dict[str, dict], dict]:
     for m in (market, "crypto"):
         docs[f"latest/predictions-{m}"] = predictions_doc(folder, m) | {"asOf": latest["asOf"]}
     return docs, {"stocks": sum(len(d["stocks"]) for p, d in docs.items() if p.startswith(f"latest/study-{market}")),
-                  "listed": len(latest["proposals"]), "saved": len(saved), "late": len(calls) - len(new), "scored": len(scored), "results": scored}
+                  "listed": len(latest["proposals"]), "saved": len(saved), "late": len(calls) - len(new), "scored": len(scored), "results": scored,
+                  "advice": docs[f"latest/study-{market}-1"]["advice"]}
