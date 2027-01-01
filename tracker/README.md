@@ -21,7 +21,8 @@ must stay in `.cache/` (git-ignored) and must never be committed.** Nothing here
 4. Send the entries of `out/manifest.json` to `db_write_files`, at most 50 files a call.
    Never write to `trades`, `decisions` or `settings`. On a version conflict, start again from step 2, once.
 5. Only after step 4 succeeded: `python -m tradebot alert --out .cache/tracker/out --chat-file FILE`,
-   where FILE is the private chat file. It sends at most one phone message, and none when nothing changed.
+   where FILE is the private chat file. It sends one phone message per run, also on a quiet day: any alerts first,
+   then the summary (more than one message only when they don't fit). Run it once, or the message arrives twice.
    If it prints `Alert NOT sent`, put the run's `PHONE ALERT` lines in the daily message instead.
 
 ## Portfolio limits
@@ -50,9 +51,15 @@ buy setups whose volume already beats 1.4x a normal full day. Market direction i
 It also says so when a stock you hold has no price from today although the market is open or the price source
 failed. A level alerts once a day here, and the daily run then says whether the close confirmed it.
 
-## Phone alerts
+## Phone messages
 
-A free Telegram bot of your own sends one message per run when, since the last run:
+A free Telegram bot of your own sends one message after every close (`tradebot/outlook.py`): the index and Bitcoin, the
+stocks you hold, the top five of the screen with a TradingView link each, the next session, market holidays
+(`data/holidays.csv`) and events (`data/events.csv`) of the coming week, and the index's 50-day average. When
+`tradebot/forecast.py` can give odds for the index, they are added. After a market holiday it is a single line. Both
+calendars cover 2027 only; Bursa's days follow the public holidays and in-lieu days and can still change.
+
+The message opens with alerts when, since the last run:
 
 - a stock you hold (real or paper) closed at or below its stop;
 - a stock you hold without a stop closed 8% or more below your cost;
@@ -83,6 +90,9 @@ fractional US shares.
 The bot token is a secret: it is read from the environment variable `TELEGRAM_BOT_TOKEN` and must never be
 committed to this public repository. Messages hold the stock, price and level, never quantities or account
 values.
+
+`tradebot/links.py` makes the TradingView links from `data/universe/tradingview.csv`. After the stock lists change, rebuild
+it with `python -m tradebot universe --links`.
 
 Set-up, once: create a bot with [@BotFather](https://t.me/BotFather), save its token as `TELEGRAM_BOT_TOKEN`,
 send the bot any message, then run `python -m tradebot alert --find-chat --chat-file FILE` and

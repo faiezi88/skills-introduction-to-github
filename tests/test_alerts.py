@@ -195,13 +195,41 @@ def test_find_chat_saves_only_an_unmistakable_chat(tmp_path, telegram):
     assert alerts.find_chat(f) == "A" and f.read_text() == "1"
 
 
-def test_quiet_and_demo_runs_send_nothing(tmp_path, monkeypatch):
+def test_every_run_sends_one_message_with_alerts_before_the_summary(tmp_path, monkeypatch):
+    sent = []
+    monkeypatch.setattr(alerts, "send", lambda title, message, chat: sent.append((title, message)))
+    f, summary = tmp_path / "alerts.json", {"title": "Close", "message": "quiet day"}
+    f.write_text(json.dumps({"alerts": [], "demo": False, "summary": summary}))
+    assert "the summary" in alerts.send_run(tmp_path, tmp_path / "t")
+    run = {"alerts": [{"kind": "stop", "text": "STOP x"}], "title": "Stop reached", "message": "STOP x", "demo": False}
+    f.write_text(json.dumps({**run, "summary": summary}))
+    alerts.send_run(tmp_path, tmp_path / "t")
+    assert sent == [("Close", "quiet day"), ("Stop reached", "STOP x\n\nClose\nquiet day")]
+
+
+def test_many_alerts_are_sent_in_parts_and_none_is_cut(tmp_path, monkeypatch):
+    texts = []
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "x")
+    monkeypatch.setattr(alerts, "_telegram", lambda method, body, *a: texts.append(body["text"]))
+    (tmp_path / "t").write_text("1")
+    lines = [f"STOP {i:02d} " + "x" * 200 for i in range(40)]
+    (tmp_path / "alerts.json").write_text(json.dumps({"alerts": [{}] * 40, "title": "Stop reached", "demo": False,
+        "message": "\n".join(lines), "summary": {"title": "Close", "message": "quiet day"}}))
+    alerts.send_run(tmp_path, tmp_path / "t")
+    assert all(any(x in t for t in texts) for x in lines) and texts[-1].startswith("Close")
+    assert all(len(t) <= 4096 and "More in the tracker" not in t for t in texts)
+
+
+def test_demo_runs_send_nothing(tmp_path, monkeypatch):
     monkeypatch.setattr(alerts, "send", lambda *a, **k: pytest.fail("sent"))
-    f = tmp_path / "alerts.json"
-    f.write_text(json.dumps({"alerts": [], "demo": False}))
-    assert "nothing was sent" in alerts.send_run(tmp_path, tmp_path / "t")
-    f.write_text(json.dumps({"alerts": [{"kind": "stop", "text": "x"}], "demo": True}))
-    assert "never sent" in alerts.send_run(tmp_path, tmp_path / "t")
+    (tmp_path / "alerts.json").write_text(json.dumps({"alerts": [{"kind": "stop", "text": "x"}], "demo": True,
+                                                      "summary": {"title": "t", "message": "m"}}))
+    assert "ever sent" in alerts.send_run(tmp_path, tmp_path / "t")
+
+
+def test_alerts_link_to_tradingview():
+    r = alerts.find_alerts(_docs("AAPL", 92), _state(trades={"t": _buy()}), "us")
+    assert "https://www.tradingview.com/symbols/NASDAQ-AAPL/" in r["message"]
 
 
 def test_rounding_noise_does_not_hide_a_close_exactly_at_the_level():
