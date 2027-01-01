@@ -196,6 +196,12 @@ counts suggest, and Bursa's leave out delisted companies. Quiet stocks ended ins
 Bitcoin uses its own past days since 2015: 81% / 80% inside from 2022 on, but its rises became less frequent (50%, against
 58% to 60% before).
 
+`tradebot/suggest.py` turns the analysis into one suggestion per stock: Possible buy, Watch or Skip, with reasons for and against.
+Skip means a warning sign (loss, falling profit, failed pattern, stretched price, selling volume) or no strong growth. A possible
+buy needs the market in an uptrend, a buy setup and no results known to be due within a week (Bursa dates are mostly missing). It is **not backtested**, and since these signs did
+not predict up or down above, it may not help. It is saved with each new prediction, so the review can compare Watch with Skip, leaving out
+skips caused by missing data or the account's size.
+
 Every prediction is saved when it is made, never edited, and scored after 5 and 20 sessions against the simple guess and the
 index. One stock has one open prediction per length, so a single move is not counted twice. No verdict is given, and no rule
 changes, before 50 finished predictions over at least 8 separate periods (8 weeks for 5 sessions, 8 blocks of 4 weeks for 20). A
