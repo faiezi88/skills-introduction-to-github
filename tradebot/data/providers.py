@@ -49,7 +49,7 @@ def drop_unfinished(df: pd.DataFrame, symbol: str, now: pd.Timestamp | None = No
 
 def _clean(df: pd.DataFrame) -> pd.DataFrame:
     if df is None or df.empty:
-        return pd.DataFrame(columns=OHLCV)
+        return pd.DataFrame(columns=OHLCV, index=pd.DatetimeIndex([]), dtype=float)
     df = df[[c for c in OHLCV if c in df.columns]].copy()
     df = df.dropna(subset=["Close"])
     df.index = pd.to_datetime(df.index).tz_localize(None) if getattr(df.index, "tz", None) else pd.to_datetime(df.index)

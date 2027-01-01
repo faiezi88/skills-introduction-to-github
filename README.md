@@ -111,6 +111,10 @@ Improved rules: skip stocks whose price step is over 0.7%, and sell below the 50
 **Tracker app (daily, automatic)**: `python -m tradebot daily bursa --state DIR --out DIR` writes the update
 for the private web app in [`tracker/`](tracker/README.md), which records your trades and Buy/Watch/Skip decisions.
 
+**Chart readings** (remarks only): the daily update reads every listed and followed stock for five chart patterns,
+seven candlesticks and, on holdings, four warnings (`tradebot/analysis/patterns.py`). They never change a proposal, and
+the paper test does not use them. `python -m tradebot readings --state DIR` scores the saved readings after 20 sessions.
+
 **Offline demo** (synthetic data, no internet): set `TRADEBOT_DEMO=1`.
 
 Best time to scan: after Bursa closes (after 5pm MYT), and in the Malaysian morning after the US close.
@@ -134,9 +138,10 @@ Q4 is worked out as the full year minus nine months, because companies don't rep
 tradebot/
   config.py              markets, risk settings, indicators, news feeds
   data/                  providers (Yahoo, ccxt/Luno, demo), alpaca, sec, cache, universes
-  analysis/              indicators, trend_template, rs, vcp, canslim, market
+  analysis/              indicators, trend_template, rs, vcp, canslim, market, patterns
   strategy/proposals.py  the proposal maker
   backtest/              replays the proposal maker on past prices
+  readings.py            scores the logged chart readings
   daily.py               daily update for the tracker app
   trading/               risk checks, portfolio limits, paper account + journal
   news/headlines.py      free RSS headlines
@@ -151,6 +156,50 @@ tests/                   pytest suite (runs offline)
 
 `python -m tradebot sentiment bursa` (or `us`) judges whether a move looks lasting, temporary or like
 hype. Sources, rules and test results: [docs/sentiment.md](docs/sentiment.md).
+
+## Do chart patterns and candlesticks help?
+
+Not reliably, on past prices. Average gain over the next 20 sessions against the other stocks listed the same day, in
+percentage points, before costs and without stops (real daily prices; ± is the 95% margin):
+
+| Signal | Bursa 2016-2026 | US 2017-2026 |
+|---|---|---|
+| Pattern breakout on 1.4x volume | +0.39 ± 0.84 | -0.14 ± 0.26 |
+| Any 20-day high on 1.4x volume | +0.87 ± 0.74 | +0.01 ± 0.27 |
+| Confirmed bullish candle in its place | -0.55 ± 1.06 | -0.38 ± 0.31 |
+
+This was a quick study with earlier versions of the detectors. The bot's versions are stricter (frozen buy points, a rounded
+cup, flat bases only near the 52-week high) and have not been backtested. All of 2016-2026 has been looked at, so only
+the readings logged from now on can show whether a pattern helps. The bar was set beforehand: 200 confirmed cases
+over at least 12 months, and a gain larger than its margin.
+
+## Predictions: what can be said about next week?
+
+Each listed stock gets a page with a technical and company analysis, a chart of its last 60 sessions, and the range
+predicted for the next 20 (`tradebot/study.py`, `tradebot/forecast.py`). The odds are counted from what stocks that passed the
+same screen did next (`data/paths.npz`: 115,441 Bursa cases from 2016 and 523,751 US cases from 2017, sampled to 4,000 each),
+measured in each stock's own volatility. Checked on 2022-2026 prices with odds taken only from the years before:
+
+| | Bursa | US |
+|---|---|---|
+| Price ended inside the 80% range, after 5 / 20 sessions | 81% / 80% | 79% / 79% |
+| Buy point first within 5 sessions, when we would have said 25% / 45% / about 67% | 24% / 45% / 65% | 29% / 44% / 61% |
+| Stop first within 20 sessions, when we would have said 25% / 45% / 69% | 23% / 45% / 70% | 29% / 51% / 75% |
+| Rose after 5 sessions, all cases from 2022 | 47% | 51% |
+| Error score of up or down, simple guess / nine chart measures fitted to the past (lower is better) | 0.2494 / 0.2487 | 0.2505 / 0.2517 |
+
+So the ranges and the odds of reaching a level are usable (US stops were hit up to 6 points more often than said), and **up or
+down is close to a coin flip**. The bot's own signs for and against made the US odds worse in a replay (0.2505 to 0.2523) and did
+nothing on Bursa, so they do not change the odds or the chart. What they would say is saved as a second opinion and scored too.
+Company accounts, patterns and candles have no such test. The cases overlap, so they are far fewer independent ones than the
+counts suggest, and Bursa's leave out delisted companies. Quiet stocks ended inside the range a little less often (75% to 79%).
+Bitcoin uses its own past days since 2015: 81% / 80% inside from 2022 on, but its rises became less frequent (50%, against
+58% to 60% before).
+
+Every prediction is saved when it is made, never edited, and scored after 5 and 20 sessions against the simple guess and the
+index. One stock has one open prediction per length, so a single move is not counted twice. No verdict is given, and no rule
+changes, before 50 finished predictions over at least 8 separate periods (8 weeks for 5 sessions, 8 blocks of 4 weeks for 20). A
+prediction is refused when a later session has already closed. Stock returns include dividends and the indices don't. Rebuild the odds with `python -m tradebot forecast --rebuild`.
 
 ## Backtest result (Bursa, January 2016 to 24 December 2026)
 
