@@ -115,3 +115,28 @@ def test_first_run_needs_a_start_day(tmp_path):
         record_checks(tmp_path, None, hist, idx)
     go(tmp_path, hist, idx, start=399)
     assert json.loads((tmp_path / "meta.json").read_text())["recorded_to"] == str(idx.index[399].date())
+
+
+def test_sector_rule_takes_calm_leaders_of_the_leading_sectors(tmp_path):
+    hist, idx = market()
+    sectors = {s: f"sector {int(s[1:]) // 5}" for s in hist}  # 0 to 3 hold the calm stocks, 4 to 7 the wild ones
+    prices = {}
+    for s, d in hist.items():
+        boost = np.linspace(1, 20 if sectors[s] in ("sector 1", "sector 2", "sector 5") else 1, 127)
+        prices[s] = d.assign(Close=d["Close"].to_numpy() * np.r_[np.ones(len(d) - 127), boost] / 20)
+    hist = {s: d.assign(SplitClose=d["Close"], Raw=d["Close"]) for s, d in prices.items()}
+    t = ranking(hist, idx, idx.index[-1], "sector", sectors)
+    assert set(t["symbol"].map(sectors)) <= {"sector 1", "sector 2"} and 0 < len(t) <= 10
+    meta, checks = record_checks(tmp_path, str(idx.index[-10].date()), hist, idx, "sector", sectors)
+    r = account(checks, meta, hist, idx)
+    assert 0 < len(r["trades"]) <= 5
+    with pytest.raises(SystemExit):
+        record_checks(tmp_path, None, hist, idx, "calm")
+
+
+def test_no_calm_stock_in_a_leading_sector_is_a_saved_check_that_buys_nothing(tmp_path):
+    hist, idx = market()
+    sectors = {s: "calm" if int(s[1:]) < 20 else f"wild {int(s[1:]) % 3}" for s in hist}
+    meta, checks = record_checks(tmp_path, str(idx.index[350].date()), hist, idx, "sector", sectors)
+    assert list(checks["symbol"]) == ["none"] * len(meta["checks"])
+    assert account(checks, meta, hist, idx)["trades"].empty
