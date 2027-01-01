@@ -50,13 +50,21 @@ The Journal shows total risk, sectors and the fall from the peak for each accoun
 warning with the largest size that fits. They only warn. Total risk and sectors follow your trades at once; the peak
 and the 30-day pause are worked out by the daily run (`latest/risk`). Change the limits under "Capital and risk".
 
+## Today page and Ask bar
+
+The radar shows the listed stocks by distance from their buy point (`radar()`); nothing new is calculated or saved for it.
+The Ask bar opens stocks and pages by name, and sends other questions to Claude with the owner's holdings, decisions and the
+latest scan (`pack()`). Its two tools only read and open pages. It uses the `sample` capability (the owner's Claude plan),
+`tts` to read aloud and `dictation` for the microphone; each control hides itself where its capability is missing.
+The market clock uses `HOL`, a copy of `data/holidays.csv`: update both each year.
+
 ## Guide and desktop app
 
 The Guide tab explains the rules for screening, entering, sizing, holding and selling, and the test results. It is
 written by hand in `guide()`: when a rule, limit or backtest result changes in the bot, change it there and publish.
 
-The page declares the `db` and `desktop` capabilities. `desktop` lets the owner install it from the Claude desktop
-app with its own window and icon. A new declaration replaces the old one, so always send both, with the `db` rules.
+The page declares the `db`, `desktop`, `sample`, `tts` and `dictation` capabilities. `desktop` lets the owner install it from the Claude desktop
+app with its own window and icon. A new declaration replaces the old one, so always send all of them, with the `db` rules.
 
 ## Check during trading hours (MARKET is `bursa` or `us`)
 
