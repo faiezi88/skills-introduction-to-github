@@ -126,9 +126,11 @@ Backtest after fees, middle of 21 start days, KLCI with dividends beside it:
 | `calm` | 12.5% (KLCI 10.3%) | -23% (-44%) | 6.8% (KLCI 2.9%) | -26% (-31%) |
 | `sector` | 13.7% (KLCI 10.3%) | -34% (-44%) | 10.2% (KLCI 2.9%) | -32% (-31%) |
 
-The evidence is weak: these are the best of about 90 versions tried, a few good years made most of the lead, failed
-companies are missing from the prices, and both rules lost to the S&P 500 on US stocks. With whole lots, which these
-tests use, the results are about 1 to 3 points a year lower. The bot's proposals do not use these rules.
+The evidence is weak: these are the best of about 90 versions tried, and `sector` was noticed only after its 2016-2026
+result was seen (the version chosen by the plan failed). Without its 10 best stocks `sector` trails the KLCI in both
+periods. Failed companies are missing from the prices, and both rules lost to the S&P 500 on US stocks. With whole
+lots, which these tests use, 2016-2026 was usually up to 1 point a year lower for `sector` and 1 to 2 for `calm`.
+The bot's proposals do not use these rules.
 
 **Tracker app (daily, automatic)**: `python -m tradebot daily bursa --state DIR --out DIR` writes the update
 for the private web app in [`tracker/`](tracker/README.md), which records your trades and Buy/Watch/Skip decisions.

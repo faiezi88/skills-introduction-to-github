@@ -140,3 +140,33 @@ def test_no_calm_stock_in_a_leading_sector_is_a_saved_check_that_buys_nothing(tm
     meta, checks = record_checks(tmp_path, str(idx.index[350].date()), hist, idx, "sector", sectors)
     assert list(checks["symbol"]) == ["none"] * len(meta["checks"])
     assert account(checks, meta, hist, idx)["trades"].empty
+
+
+def test_bad_downloads_stop_the_run_and_save_nothing(tmp_path):
+    hist, idx = market()
+    with pytest.raises(SystemExit, match="sectors.csv"):
+        record_checks(tmp_path, str(idx.index[300].date()), hist, idx, "sector", {})
+    assert not (tmp_path / "meta.json").exists()
+    go(tmp_path, hist, idx, ends=(310,))
+    with pytest.raises(SystemExit, match="before the last run"):
+        go(tmp_path, hist, idx, ends=(305,))
+
+
+def test_update_refuses_partial_prices(tmp_path, monkeypatch):
+    import tradebot.calm_papertest as cp
+
+    hist, idx = market()
+    uni = pd.DataFrame({"symbol": list(hist), "name": list(hist)})
+    got = dict(hist)
+    monkeypatch.setattr(cp, "load_universe", lambda m: uni)
+    monkeypatch.setattr(cp, "load", lambda symbols, *a, **k: {symbols[0]: idx} if len(symbols) == 1 else dict(got))
+    start = str(idx.index[300].date())
+    assert "open" in cp.update(tmp_path, start)
+    bought = pd.read_csv(tmp_path / "trades.csv")["symbol"].iloc[0]
+    del got[bought]
+    with pytest.raises(SystemExit, match=bought):
+        cp.update(tmp_path)
+    for s in list(got)[:10]:
+        del got[s]
+    with pytest.raises(SystemExit, match="stocks arrived"):
+        cp.update(tmp_path)

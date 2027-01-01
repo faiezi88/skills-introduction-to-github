@@ -31,6 +31,7 @@ EVERY = 21        # trading days between checks
 RULES = {"calm": ("Calm-and-rising", 10), "sector": ("Calm leaders in leading sectors", 5)}  # name, stocks held
 LEADING = 3        # sectors
 SECTOR_MIN = 5     # a sector needs this many traded stocks to be ranked
+COVERAGE = 0.9     # a check is saved for good, so this share of the list must have arrived
 LOT = 100
 CASH_RATE = 0.025      # a year, as in the backtest; a money market fund pays about this
 INDEX_DIVIDENDS = 0.035  # a year, added to the KLCI, whose quoted level leaves dividends out
@@ -102,6 +103,10 @@ def record_checks(state: Path, start: str | None, hist: dict, index_df: pd.DataF
     days = index_df.loc[meta["start"]:].index
     if not len(days):
         raise SystemExit("no finished session since the start day yet")
+    if str(days[-1].date()) < meta.get("recorded_to", ""):
+        raise SystemExit(f"the KLCI prices end on {days[-1].date()}, before the last run; try again later")
+    if rule == "sector" and not sectors:
+        raise SystemExit("data/universe/sectors.csv is missing or empty; nothing was saved")
     average = index_df["Close"].rolling(200).mean()
     new = []
     while True:
@@ -228,12 +233,20 @@ def update(state: str | Path, start: str | None = None, rule: str = "calm") -> s
         raise SystemExit("first run: pass --start")
     since = (pd.Timestamp(first) - pd.DateOffset(months=25)).date().isoformat()
     symbol = MARKETS["bursa"].index_symbol
-    index_df = load([symbol], since, fresh=True)[symbol]
+    index_df = load([symbol], since, fresh=True)[symbol]  # prepare() has dropped empty and repeated days
     uni = load_universe("bursa")
     hist = split_at_errors(load(list(uni["symbol"]), since, fresh=True))
     current = sum(d.index[-1] >= index_df.index[-1] for d in hist.values())
     if current < 0.5 * len(uni):
         raise SystemExit(f"only {current} stocks have prices for {index_df.index[-1].date()}; try again later")
+    arrived = {s.split("#")[0] for s in hist}
+    if len(arrived) < COVERAGE * len(uni):
+        raise SystemExit(f"only {len(arrived)} of {len(uni)} stocks arrived; nothing was saved, try again later")
+    if (state / "trades.csv").exists():
+        t = pd.read_csv(state / "trades.csv", dtype={"symbol": str})
+        gone = set(t["symbol"]) - arrived
+        if gone:
+            raise SystemExit(f"no prices for {', '.join(sorted(gone))}, which this account bought; try again later")
     meta, checks = record_checks(state, start, hist, index_df, rule, load_sectors() if rule == "sector" else None)
     r = account(checks, meta, hist, index_df)
     r["trades"].to_csv(state / "trades.csv", index=False)
