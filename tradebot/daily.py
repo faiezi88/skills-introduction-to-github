@@ -41,6 +41,7 @@ COLLECTIONS = ("trades", "decisions", "settings", "latest", "stocks", "days")
 TOP_PROPOSALS = 40          # the app shows the best N; the full count is stored too
 CHART_BARS = 90
 SMALL_BARS = 60             # of the stocks beyond TOP_PROPOSALS, which get a chart reading only
+CHARTS_PER_DOC = 120        # the app's database takes at most 256 KB a document, and a stock needs about 0.9 KB
 PRICE_NOISE = 2e-6          # far smaller than any price step
 BREAKOUT_VOLUME = 1.4       # O'Neil: volume at least 40% above average on a breakout
 BTC = SETTINGS.crypto_symbol
@@ -446,8 +447,9 @@ def build_update(market: str, state: dict, now: datetime | None = None) -> dict[
         "reached": [] if same_session or status.get("status") == "Correction"
                    else broke_out(before.get("proposals", []), frames, set(follow)),
     }}
-    docs[f"latest/charts-{market}"] = {
-        "asOf": as_of, "updatedAt": now, "stocks": chart_rows(props.iloc[TOP_PROPOSALS:].to_dict("records"), readings, frames)}
+    rest = chart_rows(props.iloc[TOP_PROPOSALS:].to_dict("records"), readings, frames)
+    for i in range(0, max(len(rest), 1), CHARTS_PER_DOC):      # one document even when there are none, to replace an older one
+        docs[f"latest/charts-{market}-{i // CHARTS_PER_DOC + 1}"] = {"asOf": as_of, "updatedAt": now, "stocks": rest[i:i + CHARTS_PER_DOC]}
     docs[f"days/{as_of}-{market}"] = {
         "date": as_of, "market": market, "status": status.get("status"), "found": len(props),
         "proposals": [{k: r[k] for k in ("symbol", "name", "action", "score", "close", "entry", "stop")} for r in rows],

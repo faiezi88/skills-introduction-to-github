@@ -344,9 +344,53 @@ def _warnings(x: Chart, market: str) -> list[str]:
 
 
 # ---------------------------------------------------------------- what every chart shows, pattern or not
-def _shape(x: Chart) -> dict:
+def _flat_gaps(x: Chart, T: int, span) -> list[str]:
+    """The rules of `_flat_base` that the last 65 days do not meet."""
+    a = max(0, T - 64)
+    top = np.maximum.accumulate(x.h[a:T + 1][::-1])
+    fits = np.flatnonzero(1 - np.minimum.accumulate(x.l[a:T + 1][::-1]) / top <= 0.15)
+    if not len(fits):
+        return ["the last day alone moved more than 15%"]
+    pivot, a = top[fits[-1]], T - fits[-1]
+    a += int(np.argmax(x.h[a:T + 1] >= 0.97 * pivot))
+    out = []
+    if T - a + 1 < 25:
+        out.append(f"it needs at least {span(25)}")
+    tight = x.c[T - 9:T + 1].max() / x.c[T - 9:T + 1].min() - 1
+    if tight > 0.06:
+        out.append(f"the last 10 closes must stay within 6%, and they moved {tight:.1%}")
+    if not _rose(x, a, pivot):
+        out.append("there was no rise of 30% before it")
+    year = x.h[max(0, T - 251):T + 1].max()
+    if pivot < 0.95 * year:
+        out.append(f"its top must be within 5% of the 52-week high, and it is {1 - pivot / year:.0%} below")
+    return out
+
+
+def _deep_gaps(x: Chart, T: int, s: int, top: float, low: float, span) -> list[str]:
+    """What keeps a deeper pause from being a cup with handle or a double bottom. Empty when one of them does fit."""
+    if _cup_with_handle(x, T, 0) or _double_bottom(x, T, 0):
+        return []
+    if T - s + 1 < 35:
+        return [f"it needs at least {span(35)}"]
+    out = []
+    if x.h[max(s, T - 25):T + 1].max() < 0.9 * top:
+        out.append("the price must first climb back to within 10% of the top")
+    elif (x.c[s:T + 1] <= low + (top - low) / 3).mean() < 0.4:
+        out.append("the bottom is too sharp for a cup, and there is no clear second low")
+    else:
+        out.append("a handle that meets the rules, or a clear second low")
+    if not _rose(x, s, top):
+        out.append("there was no rise of 30% before it")
+    return out
+
+
+def _shape(x: Chart, market: str) -> dict:
     """The pause the price is in now, the closest pattern and what it lacks. A description, never a signal:
     only `_walk` decides that a pattern is complete."""
+    def span(bars):        # the rules count bars, and Bitcoin has seven a week
+        return f"{bars} days" if market == "crypto" else f"{bars // 5} week{'' if bars // 5 == 1 else 's'}"
+
     T = len(x.c) - 1
     for days in (252, 130, 65):       # the longest pause that is not too deep: an old crash must not hide a new base
         a = max(0, T - days + 1)
@@ -358,34 +402,21 @@ def _shape(x: Chart) -> dict:
         if depth <= 0.35:
             break
     out = {"closest": None, "start": None, "top": float(top), "low": float(low), "depth": float(depth)}
-    weeks = f"{n // 5} week{'' if n // 5 == 1 else 's'} old" if n >= 5 else "a few days old"
+    if not np.isfinite(depth + off):
+        return out | {"text": "The price data has gaps, so its shape can't be described today."}
     if T - high < 5 and n < 25:
-        return out | {"text": "The price is at or near its high, so there is no base yet. A flat base needs a pause of at least 5 weeks."}
+        year = x.h[max(0, T - 251):].max()
+        where = "its 52-week high" if top >= 0.95 * year else f"a recent high, {1 - top / year:.0%} below its 52-week high"
+        return out | {"text": f"The price is at or near {where}, so there is no base yet. A flat base needs a pause of at least {span(25)}."}
     if depth > 0.35:
         return out | {"text": f"The price fell as much as {depth:.0%} from its recent top of {_money(top)}. These patterns allow at most 35%, so a new base must form first."}
-    missing = []
-    if depth <= 0.15:
-        name = "Flat base"
-        if n < 25:
-            missing.append("it needs at least 5 weeks")
-        elif n > 65:
-            missing.append("it has lasted longer than 13 weeks")
-        tight = x.c[-10:].max() / x.c[-10:].min() - 1
-        if tight > 0.06:
-            missing.append(f"the last 10 closes must stay within 6%, and they moved {tight:.1%}")
-    else:
-        name = "Cup with handle or double bottom"
-        if n < 35:
-            missing.append("it needs at least 7 weeks")
-        elif off > 0.05:
-            missing.append(f"the price is still {off:.0%} below the top")
-        else:
-            missing.append("a quiet handle of 1 to 5 weeks")
-    if not _rose(x, s, top):
-        missing.append("there was no rise of 30% before it")
-    lacks = "; ".join(missing) or "it does not pass every rule yet, or an earlier pattern here already broke out or failed"
-    day_text = f"Closest: {name[0].lower() + name[1:]}, {weeks} and {depth:.0%} deep, top {_money(top)}. Missing: {lacks}."
-    return out | {"closest": name, "start": s, "text": day_text}
+    name, gaps = ("Flat base", _flat_gaps(x, T, span)) if depth <= 0.15 else \
+        ("Cup with handle or double bottom", _deep_gaps(x, T, s, top, low, span))
+    lacks = f"Missing: {'; '.join(gaps)}." if gaps else \
+        "It has the right shape, but an earlier pattern here already broke out or failed, so a new base must form first."
+    age = f"{span(n)} old" if n >= 5 else "a few days old"
+    return out | {"closest": name, "start": s, "text":
+                  f"Closest: {name[0].lower() + name[1:]}, {age} and {depth:.0%} deep. The price is {max(off, 0):.0%} below its top of {_money(top)}. {lacks}"}
 
 
 def _last_candle(x: Chart) -> tuple[str, str]:
@@ -488,7 +519,7 @@ def read_chart(df: pd.DataFrame, market: str, index_close: pd.Series | None = No
     if not r["coarse"]:
         r["candles"] = _candles(x, market, r["pivot"] if r["stage"] in ("near", "forming") else None)
     if r["pattern"] is None or r["stage"] == "failed":
-        r["shape"] = _shape(x)
+        r["shape"] = _shape(x, market)
         if r["shape"]["start"] is not None:
             r["shape"]["start"] = df.index[r["shape"]["start"]].date().isoformat()
     name, meaning = _last_candle(x)

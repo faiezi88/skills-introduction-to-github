@@ -7,7 +7,7 @@ must stay in `.cache/` (git-ignored) and must never be committed.** Nothing here
 | Collection | Written by | Holds |
 |---|---|---|
 | `trades`, `decisions`, `settings` | you, in the app | journal, Buy/Watch/Skip with reasons, capital, risk per trade and portfolio limits |
-| `latest` | bot | `overview`, `bursa`, `us`, `btc`: the newest scan; `risk`: each account's peak and pause, sectors, limits; `charts-MARKET`: chart reading of the stocks that pass but are not among the best 40; `study-MARKET-N`: analysis, chart and prediction of each listed stock; `predictions-MARKET`: how past predictions did |
+| `latest` | bot | `overview`, `bursa`, `us`, `btc`: the newest scan; `risk`: each account's peak and pause, sectors, limits; `charts-MARKET-N`: chart reading of the stocks that pass but are not among the best 40; `study-MARKET-N`: analysis, chart and prediction of each listed stock; `predictions-MARKET`: how past predictions did |
 | `stocks` | bot | one document per stock you decided on or traded |
 | `days` | bot | one short record of proposals per market and session, with the chart reading of every listed stock (written once, never recalculated) |
 

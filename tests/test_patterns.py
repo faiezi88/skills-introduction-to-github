@@ -390,3 +390,23 @@ def test_the_description_uses_no_later_days():
 def test_an_old_crash_does_not_hide_a_new_base():
     r = read(frame(path(*RUN, (20, 11), (60, 19.8)) + wobble(19.6, 15)))
     assert r["pattern"] is None and r["shape"]["closest"] == "Flat base" and r["shape"]["depth"] < 0.15
+
+
+def test_missing_names_the_real_rules():
+    long = read(frame(path((300, 10)) + wobble(10, 110)))["text"][0]
+    assert "13 weeks" not in long and "no rise of 30%" in long
+    lower = read(frame(path(*RUN, (15, 15), (40, 17.5)) + wobble(17.5, 40)))["text"][0]
+    assert "below" in lower and "still" not in lower
+    r = P.read_chart(frame(path(*RUN) + wobble(19.6, 12)), "crypto")
+    assert "25 days" in r["text"][0] and "week" not in r["text"][0]
+
+
+def test_the_right_shape_after_a_failed_one_is_explained():
+    x = P.Chart(frame(flat_base()), "us")
+    assert "already broke out or failed" in P._shape(x, "us")["text"]
+
+
+def test_a_missing_low_does_not_break_the_description():
+    df = frame(path(*RUN, (15, 15), (5, 15.5)))
+    df.iloc[-3, df.columns.get_loc("Low")] = np.nan
+    assert "nan" not in " ".join(read(df)["text"])
