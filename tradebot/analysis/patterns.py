@@ -377,9 +377,9 @@ def _deep_gaps(x: Chart, T: int, s: int, top: float, low: float, span) -> list[s
     if x.h[max(s, T - 25):T + 1].max() < 0.9 * top:
         out.append("the price must first climb back to within 10% of the top")
     elif (x.c[s:T + 1] <= low + (top - low) / 3).mean() < 0.4:
-        out.append("the bottom is too sharp for a cup, and there is no clear second low")
+        out.append("the bottom is too sharp for a cup, and the lows do not meet the double bottom rules")
     else:
-        out.append("a handle that meets the rules, or a clear second low")
+        out.append("a handle, or a pair of lows, that meets the rules")
     if not _rose(x, s, top):
         out.append("there was no rise of 30% before it")
     return out
