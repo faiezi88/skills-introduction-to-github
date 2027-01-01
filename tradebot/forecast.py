@@ -301,6 +301,7 @@ def groups(rows: list[dict]) -> dict[str, list[dict]]:
     for r in rows:
         keys = [r["lean"]] if r.get("lean") else []
         keys += [f"Pattern: {r['pattern']}"] if r.get("pattern") else []
+        keys += [f"We suggested: {r['suggest']}"] if r.get("suggest") in ("buy", "watch") else []
         for k in keys + [t for t, _ in r.get("points") or []]:
             out.setdefault(k, []).append(r)
     return out
@@ -349,7 +350,9 @@ def scorecard(folder: Path, market: str | None = None) -> dict:
     for h in sorted({r["horizon"] for r in rows if r.get("points") is None}):
         out["outlook"][str(h)] = summarise([r for r in rows if r.get("points") is None and r["horizon"] == h])
     week = [r for r in stocks if r["horizon"] == HORIZONS[0]]
-    out["lessons"] = sorted((lesson(k, v, week) for k, v in groups(week).items()), key=lambda x: -x["n"])
+    skipped = [r for r in week if r.get("suggest") == "skip"]      # our suggestions are compared with these alone
+    out["lessons"] = sorted((lesson(k, v, v + skipped if k.startswith("We suggested") else week) for k, v in groups(week).items()),
+                            key=lambda x: (not x["name"].startswith("We suggested"), -x["n"]))
     return out
 
 
