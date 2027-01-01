@@ -53,8 +53,8 @@ and the 30-day pause are worked out by the daily run (`latest/risk`). Change the
 ## Today page and Ask bar
 
 The radar shows the listed stocks by distance from their buy point (`radar()`); nothing new is calculated or saved for it.
-The Ask bar opens stocks and pages by name, and sends other questions to Claude with the owner's holdings, decisions and the
-latest scan (`pack()`). Its two tools only read and open pages. It uses the `sample` capability (the owner's Claude plan),
+The Ask bar opens stocks and pages by name, and sends other questions to Claude with the owner's holdings, decisions,
+account values, limits, the latest scan and headlines (`pack()`). Its two tools only read and open pages. It uses the `sample` capability (the owner's Claude plan),
 `tts` to read aloud and `dictation` for the microphone; each control hides itself where its capability is missing.
 The market clock uses `HOL`, a copy of `data/holidays.csv`: update both each year.
 
