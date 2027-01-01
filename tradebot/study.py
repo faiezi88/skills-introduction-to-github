@@ -204,7 +204,7 @@ def study(df: pd.DataFrame, market: str, p: dict, status: str | None, accounts: 
         picture, calls = result
         for c in calls:
             c.update(pattern=reading.get("pattern"), stage=reading.get("stage"), status=status, action=p["action"], results=company["results"],
-                     suggest=doc["suggest"]["call"])
+                     suggest=doc["suggest"]["code"])
         doc["forecast"] = picture | {"text": sentences(calls, reading, bool(p.get("vcp"))), "lean": calls[0]["lean"],
                                      **{k: calls[1][k] for k in ("buy", "stop", "stopKind", "pBuy", "pStop")},
                                      "p": [c["p"] for c in calls], "base": [c["base"] for c in calls], "cases": calls[0]["cases"]}

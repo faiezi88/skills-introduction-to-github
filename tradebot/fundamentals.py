@@ -58,6 +58,8 @@ def fetch(symbol: str) -> dict:
             "q_sales": _row(q, "Total Revenue", "Operating Revenue"),
             "q_profit": _row(q, "Net Income", "Net Income Common Stockholders"),
             "q_eps": _row(q, "Diluted EPS", "Basic EPS"),
+            "q_eps_basic": _row(q, "Basic EPS"),
+            "q_operating": _row(q, "Operating Income"),
             "a_sales": _row(y, "Total Revenue", "Operating Revenue"),
             "a_profit": _row(y, "Net Income", "Net Income Common Stockholders"),
             "equity": _last(_row(b, "Stockholders Equity", "Common Stock Equity")),
@@ -73,7 +75,7 @@ def fetch(symbol: str) -> dict:
         return out
 
     try:
-        return cached(f"company:{symbol}", DAY, get)
+        return cached(f"company2:{symbol}", DAY, get)
     except Exception as e:
         log.warning("company numbers of %s failed: %s", symbol, e)
         return {}
@@ -121,6 +123,21 @@ def _pe(f: dict, profit: pd.Series | None, price: float) -> str | None:
     return f"P/E {cap / year:.0f}, on {when}."
 
 
+def _usable_eps(f: dict, price: float) -> pd.Series | None:
+    """Earnings per share, to fill in for a profit figure the source doesn't have yet. None when it can't be trusted:
+    diluted and basic disagree, or a share split or bonus issue lies between the figures and today."""
+    eps, basic, profit = f.get("q_eps"), f.get("q_eps_basic"), f.get("q_profit")
+    if eps is None or not f.get("market_cap") or not price or f.get("currency") != f.get("accounts"):
+        return None
+    if basic is not None:
+        eps = eps[[d in basic.index and abs(v - basic[d]) <= 0.25 * abs(v) for d, v in eps.items()]]
+    shares, both = f["market_cap"] / price, eps.index.intersection(profit.index if profit is not None else [])
+    implied = [profit[d] / eps[d] for d in both if eps[d] and abs(eps[d]) * shares > 0.002 * f["market_cap"]]
+    if not len(eps) or not implied or not all(1 / 1.4 < n / shares < 1.4 for n in implied):
+        return None
+    return eps
+
+
 def assess(f: dict, price: float, as_of: str) -> dict:
     """{"points": [(sign, +1 or -1)], "text": [...], "quarters": [...], "results": date or None}"""
     if not f:
@@ -129,14 +146,25 @@ def assess(f: dict, price: float, as_of: str) -> dict:
     points, text = [], []
     cur = f.get("accounts") or f.get("currency")
     sales, profit = _sane(f.get("q_sales")), f.get("q_profit")
+    operating, eps = f.get("q_operating"), _usable_eps(f, price)
     if sales is not None and profit is not None:      # speak about one quarter only: the newest that has both
-        both = sales.index.intersection(profit.index)
+        both = sales.index.intersection(profit.index if eps is None else profit.index.union(eps.index))
         if len(both):
             sales, profit = sales.loc[:both[-1]], profit.loc[:both[-1]]
+            eps = None if eps is None else eps.loc[:both[-1]]
+            if not len(profit):
+                profit = None
         else:
-            sales = None
-    known = profit if profit is not None else sales
+            sales = eps = None
+    elif profit is None:
+        eps = None
+    known = sales if sales is not None else profit
     end = known.index[-1] if known is not None else None
+    full = profit                                    # with older quarters, for the yearly figures below
+    missing = profit is not None and profit.index[-1] != end      # the newest quarter has earnings per share only
+    if missing:
+        profit = None
+    by_share = eps is not None and len(eps) and eps.index[-1] == end and (missing or yoy(profit) is None)
     old = end is not None and (pd.Timestamp(as_of) - end).days > 200
     if end is not None:
         lead = f"Quarter to {end.day} {end:%b %Y}: "
@@ -146,22 +174,34 @@ def assess(f: dict, price: float, as_of: str) -> dict:
         if profit is not None:
             word = "profit" if profit.iloc[-1] >= 0 else "loss"
             parts.append(f"{word} {money(abs(profit.iloc[-1]), cur)}, " + (_change(profit) if word == "profit" else "a loss-making quarter"))
+        if missing:
+            parts.append(f"earnings per share {eps.iloc[-1]:.3g}, {_change(eps)} (the free data has no profit figure yet)")
+        elif by_share and yoy(eps) is not None:
+            parts.append(f"earnings per share {_change(eps)}")
         text.append(lead + "; ".join(parts) + ".")
         if old:
             text.append("These accounts are more than six months old, so they give no points.")
-    g_sales, g_profit = yoy(sales), yoy(profit)
+    g_sales, g_profit = yoy(sales), yoy(eps) if by_share else yoy(profit)
+    growth, cautions = {"end": end.date().isoformat() if end is not None else None, "profit": g_profit, "sales": g_sales, "by_share": bool(by_share)}, []
+    if not old and g_profit is not None and g_profit >= 0.25:
+        before = operating is not None and end in operating.index and yoy(operating.loc[:end])
+        if before not in (None, False) and before < 0:
+            cautions.append("one-off")
+        if g_profit > 1:
+            cautions.append("low base")
     if not old:
-        if profit is not None and profit.iloc[-1] < 0:
+        if (profit if not missing else eps) is not None and (profit if not missing else eps).iloc[-1] < 0:
             points.append(("Loss-making quarter", -1))
         elif g_profit is not None and g_profit >= 0.25:
             points.append(("Quarterly profit up 25% or more", 1))
-        elif g_profit is not None and g_profit < 0:
+        elif g_profit is not None and g_profit < -0.005:       # the text calls a smaller move 'about the same'
             points.append(("Quarterly profit fell", -1))
         if g_sales is not None and g_sales >= 0.20:
             points.append(("Quarterly sales up 20% or more", 1))
-        elif g_sales is not None and g_sales < 0:
+        elif g_sales is not None and g_sales < -0.005:
             points.append(("Quarterly sales fell", -1))
-    if sales is not None and profit is not None:
+    profit = full
+    if sales is not None and profit is not None and not missing:
         margin = (profit / sales.where(sales > 0)).dropna()
         if len(margin):
             before = margin[abs((margin.index - margin.index[-1]).days + 365) <= 20]
@@ -185,7 +225,7 @@ def assess(f: dict, price: float, as_of: str) -> dict:
     if f.get("market_cap"):
         text.append(f"Company value {money(f['market_cap'], f.get('currency'))}" + (f", dividend yield {f['yield']:.1%}." if f.get("yield") else "."))
     due = f.get("results")
-    if due and due > as_of:
+    if due and due >= as_of:
         d = pd.Timestamp(due)
         text.append(f"Next results: around {d.day} {d:%b %Y}" + (", an estimate." if f.get("resultsEstimated") else "."))
         if (d - pd.Timestamp(as_of)).days <= 30:
@@ -194,7 +234,7 @@ def assess(f: dict, price: float, as_of: str) -> dict:
         due = None
     quarters = []
     if known is not None:
-        for d in known.index[-6:]:
+        for d in known.index.union(profit.index if profit is not None else known.index)[-6:]:
             quarters.append({"end": d.date().isoformat(), "sales": None if sales is None or d not in sales.index else float(sales[d]),
                              "profit": None if profit is None or d not in profit.index else float(profit[d])})
-    return {"points": points, "text": text, "quarters": quarters, "results": due, "currency": cur}
+    return {"points": points, "text": text, "quarters": quarters, "results": due, "currency": cur, "growth": growth, "cautions": cautions}
