@@ -175,3 +175,27 @@ def test_a_reading_that_fails_does_not_stop_the_update(monkeypatch):
     monkeypatch.setattr(daily, "read_chart", broken)
     docs = daily.build_update("bursa", _state())
     assert docs["latest/bursa"]["proposals"][0]["reading"]["text"] == ["The chart could not be read today."]
+
+
+def test_stocks_beyond_the_app_list_get_their_chart_reading_too(monkeypatch):
+    monkeypatch.setattr(daily, "TOP_PROPOSALS", 2)
+    docs = daily.build_update("bursa", _state())
+    main = docs["latest/bursa"]
+    parts = [d for p, d in docs.items() if p.startswith("latest/charts-bursa-")]
+    rest = [s for d in parts for s in d["stocks"]]
+    assert all(d["asOf"] == main["asOf"] for d in parts) and len(main["proposals"]) == 2
+    assert len(rest) == main["found"] - 2
+    assert not {p["symbol"] for p in main["proposals"]} & {s["symbol"] for s in rest}
+    for s in rest:
+        assert s["text"] and s["name"] and len(s["close"]) == daily.SMALL_BARS
+        assert s["from"] is None or 0 <= s["from"] < daily.SMALL_BARS
+
+
+def test_many_passing_stocks_stay_within_the_document_limit(monkeypatch):
+    monkeypatch.setattr(daily, "TOP_PROPOSALS", 1)
+    monkeypatch.setattr(daily, "CHARTS_PER_DOC", 2)
+    docs = daily.build_update("bursa", _state())
+    parts = [d["stocks"] for p, d in docs.items() if p.startswith("latest/charts-")]
+    assert len(parts) > 1 and all(0 < len(p) <= 2 for p in parts)
+    assert sum(map(len, parts)) == docs["latest/bursa"]["found"] - 1
+    assert max(len(json.dumps(r)) for p in parts for r in p) * 120 < 256_000

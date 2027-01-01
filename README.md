@@ -113,7 +113,8 @@ for the private web app in [`tracker/`](tracker/README.md), which records your t
 
 **Chart readings** (remarks only): the daily update reads every listed and followed stock for five chart patterns,
 seven candlesticks and, on holdings, four warnings (`tradebot/analysis/patterns.py`). They never change a proposal, and
-the paper test does not use them. `python -m tradebot readings --state DIR` scores the saved readings after 20 sessions.
+the paper test does not use them. A stock without a complete pattern gets a description of its unfinished shape, what is
+missing and its latest candle; that text is no signal and is not scored. `python -m tradebot readings --state DIR` scores the saved readings after 20 sessions.
 
 **Offline demo** (synthetic data, no internet): set `TRADEBOT_DEMO=1`.
 

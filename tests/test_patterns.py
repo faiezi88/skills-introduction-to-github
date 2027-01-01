@@ -315,4 +315,98 @@ def test_short_history_is_no_pattern():
 
 
 def test_no_pattern_is_said_plainly():
-    assert read(frame(wobble(10, 260)))["text"][0] == "No clear pattern."
+    assert read(frame(wobble(10, 260)))["text"][0].startswith("No complete pattern yet.")
+
+
+# ------------------------------------------------------------ every stock gets a plain description
+def test_an_unfinished_base_says_what_is_closest_and_what_is_missing():
+    r = read(frame(flat_base(days=12)))
+    assert r["pattern"] is None
+    assert r["shape"]["closest"] == "Flat base" and r["shape"]["start"]
+    assert r["shape"]["low"] < r["shape"]["top"]
+    assert r["text"][0].startswith("No complete pattern yet.")
+    assert "5 weeks" in r["text"][0]
+
+
+def test_a_stock_at_its_high_has_no_base_yet():
+    r = read(frame(path((150, 12), (70, 24))))
+    assert r["pattern"] is None and r["shape"]["closest"] is None and r["shape"]["start"] is None
+    assert "no base yet" in r["text"][0]
+
+
+def test_a_fall_of_more_than_35_percent_is_too_deep():
+    r = read(frame(path(*RUN, (20, 11), (10, 12))))
+    assert r["shape"]["closest"] is None and "35%" in r["text"][0]
+
+
+def test_a_deeper_base_is_compared_with_cup_and_double_bottom():
+    r = read(frame(path(*RUN, (15, 15), (5, 15.5))))
+    assert r["shape"]["closest"] == "Cup with handle or double bottom" and "7 weeks" in r["text"][0]
+
+
+def test_a_complete_pattern_has_no_unfinished_shape():
+    assert read(frame(flat_base()))["shape"] is None
+
+
+def test_the_latest_candle_is_always_named_and_an_ordinary_one_is_no_signal():
+    for df in (frame(flat_base()), frame(path((150, 12), (70, 24))), frame(wobble(10, 260))):
+        r = read(df)
+        assert r["candle"]["name"] and not r["candle"]["signal"]
+        assert sum("atest candle" in t for t in r["text"]) == 1
+
+
+@pytest.mark.parametrize("bar, name", [
+    (dict(close=20.0, open_=20.01, high=20.6, low=19.4), "Doji"),
+    (dict(close=20.0, open_=19.9, high=20.02, low=19.0), "Hammer shape"),
+    (dict(close=20.0, open_=20.1, high=21.0, low=19.98), "Shooting star shape"),
+    (dict(close=21.5, open_=20.0, high=21.55, low=19.95), "Long rising candle"),
+    (dict(close=18.5, open_=20.0, high=20.05, low=18.45), "Long falling candle"),
+])
+def test_candle_names(bar, name):
+    assert read(add(frame(path((150, 12), (70, 20))), **bar))["candle"]["name"] == name
+
+
+def test_a_candle_that_counts_is_told_once_as_a_signal():
+    r = read(add(pullback(), 19.15, open_=19.05, high=19.17, low=18.75))
+    assert [k["name"] for k in r["candles"]] == ["Hammer"]
+    assert r["candle"]["signal"] and not any("atest candle" in t for t in r["text"])
+
+
+def test_coarse_prices_still_name_the_candle_with_a_caution():
+    df = frame(wobble(0.10, 260, size=0.0))
+    r = P.read_chart(df, "bursa")
+    assert r["coarse"] and r["candle"]["name"]
+    assert any("too coarse" in t for t in r["text"])
+
+
+def test_the_description_uses_no_later_days():
+    df = frame(path(*RUN, (15, 15), (20, 19), (5, 18)))
+    cut = df.iloc[:-7]
+    later = df.copy()
+    later.iloc[-7:] *= 3
+    assert read(cut)["shape"] == read(later.iloc[:-7])["shape"]
+
+
+def test_an_old_crash_does_not_hide_a_new_base():
+    r = read(frame(path(*RUN, (20, 11), (60, 19.8)) + wobble(19.6, 15)))
+    assert r["pattern"] is None and r["shape"]["closest"] == "Flat base" and r["shape"]["depth"] < 0.15
+
+
+def test_missing_names_the_real_rules():
+    long = read(frame(path((300, 10)) + wobble(10, 110)))["text"][0]
+    assert "13 weeks" not in long and "no rise of 30%" in long
+    lower = read(frame(path(*RUN, (15, 15), (40, 17.5)) + wobble(17.5, 40)))["text"][0]
+    assert "below" in lower and "still" not in lower
+    r = P.read_chart(frame(path(*RUN) + wobble(19.6, 12)), "crypto")
+    assert "25 days" in r["text"][0] and "week" not in r["text"][0]
+
+
+def test_the_right_shape_after_a_failed_one_is_explained():
+    x = P.Chart(frame(flat_base()), "us")
+    assert "already broke out or failed" in P._shape(x, "us")["text"]
+
+
+def test_a_missing_low_does_not_break_the_description():
+    df = frame(path(*RUN, (15, 15), (5, 15.5)))
+    df.iloc[-3, df.columns.get_loc("Low")] = np.nan
+    assert "nan" not in " ".join(read(df)["text"])

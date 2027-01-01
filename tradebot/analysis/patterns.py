@@ -343,6 +343,107 @@ def _warnings(x: Chart, market: str) -> list[str]:
     return out
 
 
+# ---------------------------------------------------------------- what every chart shows, pattern or not
+def _flat_gaps(x: Chart, T: int, span) -> list[str]:
+    """The rules of `_flat_base` that the last 65 days do not meet."""
+    a = max(0, T - 64)
+    top = np.maximum.accumulate(x.h[a:T + 1][::-1])
+    fits = np.flatnonzero(1 - np.minimum.accumulate(x.l[a:T + 1][::-1]) / top <= 0.15)
+    if not len(fits):
+        return ["the last day alone moved more than 15%"]
+    pivot, a = top[fits[-1]], T - fits[-1]
+    a += int(np.argmax(x.h[a:T + 1] >= 0.97 * pivot))
+    out = []
+    if T - a + 1 < 25:
+        out.append(f"it needs at least {span(25)}")
+    tight = x.c[T - 9:T + 1].max() / x.c[T - 9:T + 1].min() - 1
+    if tight > 0.06:
+        out.append(f"the last 10 closes must stay within 6%, and they moved {tight:.1%}")
+    if not _rose(x, a, pivot):
+        out.append("there was no rise of 30% before it")
+    year = x.h[max(0, T - 251):T + 1].max()
+    if pivot < 0.95 * year:
+        out.append(f"its top must be within 5% of the 52-week high, and it is {1 - pivot / year:.0%} below")
+    return out
+
+
+def _deep_gaps(x: Chart, T: int, s: int, top: float, low: float, span) -> list[str]:
+    """What keeps a deeper pause from being a cup with handle or a double bottom. Empty when one of them does fit."""
+    if _cup_with_handle(x, T, 0) or _double_bottom(x, T, 0):
+        return []
+    if T - s + 1 < 35:
+        return [f"it needs at least {span(35)}"]
+    out = []
+    if x.h[max(s, T - 25):T + 1].max() < 0.9 * top:
+        out.append("the price must first climb back to within 10% of the top")
+    elif (x.c[s:T + 1] <= low + (top - low) / 3).mean() < 0.4:
+        out.append("the bottom is too sharp for a cup, and the lows do not meet the double bottom rules")
+    else:
+        out.append("a handle, or a pair of lows, that meets the rules")
+    if not _rose(x, s, top):
+        out.append("there was no rise of 30% before it")
+    return out
+
+
+def _shape(x: Chart, market: str) -> dict:
+    """The pause the price is in now, the closest pattern and what it lacks. A description, never a signal:
+    only `_walk` decides that a pattern is complete."""
+    def span(bars):        # the rules count bars, and Bitcoin has seven a week
+        return f"{bars} days" if market == "crypto" else f"{bars // 5} week{'' if bars // 5 == 1 else 's'}"
+
+    T = len(x.c) - 1
+    for days in (252, 130, 65):       # the longest pause that is not too deep: an old crash must not hide a new base
+        a = max(0, T - days + 1)
+        high = a + int(x.h[a:].argmax())
+        top = x.h[high]
+        s = a + int(np.argmax(x.h[a:] >= 0.97 * top))      # the first day near the top, as in _flat_base
+        n, low = T - s + 1, x.l[s:].min()
+        depth, off = 1 - low / top, 1 - x.c[T] / top
+        if depth <= 0.35:
+            break
+    out = {"closest": None, "start": None, "top": float(top), "low": float(low), "depth": float(depth)}
+    if not np.isfinite(depth + off):
+        return out | {"text": "The price data has gaps, so its shape can't be described today."}
+    if T - high < 5 and n < 25:
+        year = x.h[max(0, T - 251):].max()
+        where = "its 52-week high" if top >= 0.95 * year else f"a recent high, {1 - top / year:.0%} below its 52-week high"
+        return out | {"text": f"The price is at or near {where}, so there is no base yet. A flat base needs a pause of at least {span(25)}."}
+    if depth > 0.35:
+        return out | {"text": f"The price fell as much as {depth:.0%} from its recent top of {_money(top)}. These patterns allow at most 35%, so a new base must form first."}
+    name, gaps = ("Flat base", _flat_gaps(x, T, span)) if depth <= 0.15 else \
+        ("Cup with handle or double bottom", _deep_gaps(x, T, s, top, low, span))
+    lacks = f"Missing: {'; '.join(gaps)}." if gaps else \
+        "It has the right shape, but an earlier pattern here already broke out or failed, so a new base must form first."
+    age = f"{span(n)} old" if n >= 5 else "a few days old"
+    return out | {"closest": name, "start": s, "text":
+                  f"Closest: {name[0].lower() + name[1:]}, {age} and {depth:.0%} deep. The price is {max(off, 0):.0%} below its top of {_money(top)}. {lacks}"}
+
+
+def _last_candle(x: Chart) -> tuple[str, str]:
+    """(name, what happened that day) of the last day, whatever its place in the chart."""
+    o, h, l, c, o1, h1, l1, c1 = x.o[-1], x.h[-1], x.l[-1], x.c[-1], x.o[-2], x.h[-2], x.l[-2], x.c[-2]
+    e, size, body, atr = 1e-6 * c, h - l, abs(c - o), x.atr[-1]
+    below, above = min(o, c) - l, h - max(o, c)
+    if size <= e:
+        return "No movement", "it traded at one price"
+    if body > e and abs(c1 - o1) > e and body > abs(c1 - o1) and max(o, c) >= max(o1, c1) - e and min(o, c) <= min(o1, c1) + e \
+            and (c > o) != (c1 > o1) and size >= 0.8 * atr:
+        return ("Bullish engulfing shape", "buyers took back more than the day before") if c > o else \
+            ("Bearish engulfing shape", "sellers took back more than the day before")
+    if h <= h1 + e and l >= l1 - e and size <= 0.6 * atr:
+        return "Inside day", "a quiet day within the range of the day before"
+    if below >= 2 * body and below >= 0.6 * size and above <= 0.15 * size:
+        return "Hammer shape", "it fell during the day and recovered"
+    if above >= 2 * body and above >= 0.6 * size and below <= 0.15 * size:
+        return "Shooting star shape", "it rose during the day and fell back"
+    if body <= 0.1 * size:
+        return "Doji", "it closed about where it opened"
+    way = "rising" if c > o else "falling"
+    if body >= 0.6 * size and size >= atr:
+        return f"Long {way} candle", "buyers were in control" if c > o else "sellers were in control"
+    return f"Small {way} candle" if size < 0.6 * atr else f"Ordinary {way} candle", \
+        "it closed above its open" if c > o else "it closed below its open"
+
 
 # ---------------------------------------------------------------- the reading
 def _leads(df: pd.DataFrame, index_close: pd.Series | None) -> bool:
@@ -376,7 +477,7 @@ def _money(v: float) -> str:
 
 def _sentence(r: dict, close: float) -> str:
     if r["pattern"] is None:
-        return "No clear pattern."
+        return f"No complete pattern yet. {r['shape']['text']}"
     p, f, n = _money(r["pivot"]), _money(r["fail"]), r["pattern"]
     vol = f" on {r['volume']} volume" if r["volume"] else ""
     slipped = " The price is now just below it." if close < r["pivot"] else ""
@@ -399,7 +500,7 @@ def read_chart(df: pd.DataFrame, market: str, index_close: pd.Series | None = No
     """One plain reading of a daily chart. `df` must hold finished days only."""
     r = {"pattern": None, "stage": None, "pivot": None, "fail": None, "start": None, "found": None, "brokeOut": None, "confirmedOn": None,
          "volume": None, "also": [], "candles": [], "coarse": False, "rsLineHigh": False, "weeklyTight": False,
-         "warnings": [], "text": []}
+         "shape": None, "candle": None, "warnings": [], "text": []}
     if len(df) < FIRST:
         r["warnings"] = _warnings(Chart(round_prices(df), market), market) if held else []
         r["text"] = ["Not enough history to read the chart.", *r["warnings"]]
@@ -417,18 +518,27 @@ def read_chart(df: pd.DataFrame, market: str, index_close: pd.Series | None = No
     r["coarse"] = bool(x.atr[-1] < COARSE * x.step[-1] - 1e-9)
     if not r["coarse"]:
         r["candles"] = _candles(x, market, r["pivot"] if r["stage"] in ("near", "forming") else None)
+    if r["pattern"] is None or r["stage"] == "failed":
+        r["shape"] = _shape(x, market)
+        if r["shape"]["start"] is not None:
+            r["shape"]["start"] = df.index[r["shape"]["start"]].date().isoformat()
+    name, meaning = _last_candle(x)
+    r["candle"] = {"name": name, "signal": any(k["today"] for k in r["candles"])}
     r["rsLineHigh"], r["weeklyTight"] = _leads(df, index_close), _tight_weeks(df["Close"], market)
     r["warnings"] = _warnings(x, market) if held else []
 
     text = [_sentence(r, float(x.c[-1]))]
+    if r["stage"] == "failed":
+        text.append(r["shape"]["text"])
     if r["also"]:
         text.append(f"Also fits: {', '.join(r['also'])}.")
     for k in r["candles"]:
         when = "today" if k["today"] else "yesterday"
         state = "" if k["bias"] == "neutral" else ", confirmed" if k["confirmed"] else ", not yet confirmed"
         text.append(f"{k['name']} {when} ({k['bias']}{state}).")
-    if r["coarse"]:
-        text.append("The price steps are too coarse to read candles.")
+    if not r["candle"]["signal"]:
+        why = "The price steps are too coarse to rely on it." if r["coarse"] else "Not a signal here."
+        text.append(f"Latest candle: {name[0].lower() + name[1:]}, {meaning}. {why}")
     if r["rsLineHigh"]:
         text.append("Stronger than the index: its relative-strength line is at a one-year high before the price.")
     if r["weeklyTight"]:
