@@ -383,12 +383,17 @@ def cmd_daily(a):
 
 
 def cmd_study(a):
-    from .daily import _clean, load_state, write_update
+    from .daily import _clean, apply_settings, load_state, write_update
     from .study import run
 
+    state = load_state(a.state)
+    apply_settings(state)
     docs, n = run(a.market, a.out, a.folder)
-    manifest = write_update({p: _clean(d) for p, d in docs.items()}, load_state(a.state), Path(a.out) / "study")
+    manifest = write_update({p: _clean(d) for p, d in docs.items()}, state, Path(a.out) / "study")
     print(f"{n['stocks']} of {n['listed']} listed stocks analysed, {n['saved']} new predictions saved, {n['scored']} finished")
+    x = n["advice"]
+    print(f"SUGGESTIONS (not backtested): {x['text']} {x['buy']} buy, {x['watch']} watch, {x['skip']} skip."
+          + (f" Look first at: {', '.join(x['first'])}" if x["first"] else ""))
     if n["late"]:
         print(f"{n['late']} predictions NOT saved: a later session has already closed, so they would not be fair")
     for r in n["results"]:

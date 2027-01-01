@@ -301,6 +301,7 @@ def groups(rows: list[dict]) -> dict[str, list[dict]]:
     for r in rows:
         keys = [r["lean"]] if r.get("lean") else []
         keys += [f"Pattern: {r['pattern']}"] if r.get("pattern") else []
+        keys += [f"We suggested: {r['suggest']}"] if r.get("suggest") else []
         for k in keys + [t for t, _ in r.get("points") or []]:
             out.setdefault(k, []).append(r)
     return out

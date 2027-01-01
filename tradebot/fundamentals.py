@@ -32,6 +32,8 @@ def _last(s: pd.Series | None) -> float | None:
 
 def fetch(symbol: str) -> dict:
     """Sales, profit, balance sheet, currencies and the next results date. Missing parts are None."""
+    import time
+
     import yfinance as yf
 
     def get():
@@ -47,6 +49,10 @@ def fetch(symbol: str) -> dict:
 
         q, y, b = part("quarterly_income_stmt"), part("income_stmt"), part("quarterly_balance_sheet")
         info, cal = part("info") or {}, part("calendar") or {}
+        if not info.get("currency") or not cal:            # Yahoo refuses some of many quick requests; ask once more
+            time.sleep(2)
+            t = yf.Ticker(symbol)
+            info, cal = info if info.get("currency") else part("info") or {}, cal or part("calendar") or {}
         dates = [pd.Timestamp(d).date().isoformat() for d in cal.get("Earnings Date") or []]
         out = {
             "q_sales": _row(q, "Total Revenue", "Operating Revenue"),
