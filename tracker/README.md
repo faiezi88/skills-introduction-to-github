@@ -7,9 +7,9 @@ must stay in `.cache/` (git-ignored) and must never be committed.** Nothing here
 | Collection | Written by | Holds |
 |---|---|---|
 | `trades`, `decisions`, `settings` | you, in the app | journal, Buy/Watch/Skip with reasons, capital, risk per trade and portfolio limits |
-| `latest` | bot | `overview`, `bursa`, `us`, `btc`: the newest scan; `risk`: each account's peak and pause, sectors, limits |
+| `latest` | bot | `overview`, `bursa`, `us`, `btc`: the newest scan; `risk`: each account's peak and pause, sectors, limits; `study-MARKET-N`: analysis, chart and prediction of each listed stock; `predictions-MARKET`: how past predictions did |
 | `stocks` | bot | one document per stock you decided on or traded |
-| `days` | bot | one short record of proposals per market and session |
+| `days` | bot | one short record of proposals per market and session, with the chart reading of every listed stock (written once, never recalculated) |
 
 ## Daily run (MARKET is `bursa` or `us`)
 
@@ -21,8 +21,28 @@ must stay in `.cache/` (git-ignored) and must never be committed.** Nothing here
 4. Send the entries of `out/manifest.json` to `db_write_files`, at most 50 files a call.
    Never write to `trades`, `decisions` or `settings`. On a version conflict, start again from step 2, once.
 5. Only after step 4 succeeded: `python -m tradebot alert --out .cache/tracker/out --chat-file FILE`,
-   where FILE is the private chat file. It sends at most one phone message, and none when nothing changed.
+   where FILE is the private chat file. It sends one phone message per run, also on a quiet day: any alerts first,
+   then the summary (more than one message only when they don't fit). Run it once, or the message arrives twice.
    If it prints `Alert NOT sent`, put the run's `PHONE ALERT` lines in the daily message instead.
+
+6. `python -m tradebot study MARKET --state .cache/tracker/state --out .cache/tracker/out --folder FOLDER`, where FOLDER is
+   the private prediction record (`/mnt/project-files/forecast/`). It scores the predictions that are due, analyses each
+   listed stock, saves the new predictions and takes about 20 seconds. Then send `out/study/manifest.json` to
+   `db_write_files` as in step 4. A failure here changes nothing above it. Running it again saves nothing twice.
+
+## Predictions
+
+`calls.jsonl` and `results.jsonl` in the private folder are the record. Only the bot adds lines; never edit or delete one,
+because a prediction that can be changed afterwards proves nothing. A second line with the same id is ignored.
+`python -m tradebot forecast --folder FOLDER` prints how they did against the simple guess, the lessons per sign and the
+largest surprises. `lessons.md` in the same folder holds the news behind those surprises, added by the weekly review.
+Nothing in the rules changes before 50 finished predictions over at least 8 separate periods, and then only if the owner says so.
+
+## Chart readings
+
+`reading` in each proposal, followed stock and Bitcoin holds the chart pattern, candles and warnings as remarks; they
+change nothing else. `python -m tradebot readings --state .cache/tracker/state` (needs `days.json`) compares readings that
+are at least 20 sessions old with the other stocks listed the same day.
 
 ## Portfolio limits
 
@@ -50,9 +70,15 @@ buy setups whose volume already beats 1.4x a normal full day. Market direction i
 It also says so when a stock you hold has no price from today although the market is open or the price source
 failed. A level alerts once a day here, and the daily run then says whether the close confirmed it.
 
-## Phone alerts
+## Phone messages
 
-A free Telegram bot of your own sends one message per run when, since the last run:
+A free Telegram bot of your own sends one message after every close (`tradebot/outlook.py`): the index and Bitcoin, the
+stocks you hold, the top five of the screen with a TradingView link each, the next session, market holidays
+(`data/holidays.csv`) and events (`data/events.csv`) of the coming week, and the index's 50-day average. When
+`tradebot/forecast.py` can give odds for the index, they are added. After a market holiday it is a single line. Both
+calendars cover 2027 only; Bursa's days follow the public holidays and in-lieu days and can still change.
+
+The message opens with alerts when, since the last run:
 
 - a stock you hold (real or paper) closed at or below its stop;
 - a stock you hold without a stop closed 8% or more below your cost;
@@ -83,6 +109,9 @@ fractional US shares.
 The bot token is a secret: it is read from the environment variable `TELEGRAM_BOT_TOKEN` and must never be
 committed to this public repository. Messages hold the stock, price and level, never quantities or account
 values.
+
+`tradebot/links.py` makes the TradingView links from `data/universe/tradingview.csv`. After the stock lists change, rebuild
+it with `python -m tradebot universe --links`.
 
 Set-up, once: create a bot with [@BotFather](https://t.me/BotFather), save its token as `TELEGRAM_BOT_TOKEN`,
 send the bot any message, then run `python -m tradebot alert --find-chat --chat-file FILE` and

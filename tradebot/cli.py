@@ -29,6 +29,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from pathlib import Path
 
 import pandas as pd
 
@@ -261,6 +262,21 @@ def _habits(a, hist, replayed, capital):
         res.to_csv(a.csv, index=False)
 
 
+def _held(a, hist, replayed, capital):
+    from .backtest.held import RUNS, compare, paired
+
+    print(f"Comparing the limits over {RUNS} runs per period...", file=sys.stderr)
+    res = compare(a.market, hist, replayed, capital, workers=4)
+    show = {"cagr": "return a year", "max_dd": "worst fall", "fall_cut": "fall smaller by", "gain": "return change",
+            "smaller_fall": "runs with smaller fall", "invested": "invested"}
+    p = paired(res)
+    table = p[list(show)].rename(columns=show).map("{:+.1%}".format)
+    table["stocks held"] = p["held"].round(1)
+    print(table.droplevel("market").to_string())
+    if a.csv:
+        res.to_csv(a.csv, index=False)
+
+
 def cmd_backtest(a):
     from .backtest import us
     from .backtest.data import load, split_at_errors
@@ -271,7 +287,7 @@ def cmd_backtest(a):
     from .trading.limits import Limits
 
     spec, members = MARKETS[a.market], None
-    start = a.start or (us.FIRST_TEST_DAY if a.market == "us" else "2016-01-01")
+    start = a.start or (us.FIRST_TEST_DAY if a.market == "us" else "2005-01-01" if a.held else "2016-01-01")
     if a.market == "us" and start < us.FIRST_TEST_DAY:
         sys.exit(f"US prices start in 2016 and the averages need a year, so --start must be {us.FIRST_TEST_DAY} or later")
     capital = a.capital or SETTINGS.capital[spec.currency]
@@ -293,6 +309,8 @@ def cmd_backtest(a):
         sys.exit("no proposals in this period")
     if a.habits:
         return _habits(a, hist, r, capital)
+    if a.held:
+        return _held(a, hist, r, capital)
     res = run(a.market, hist, r["proposals"], r["statuses"], r["days"], capital,
               Rules(exit=a.exit, market_filter=not a.ignore_market, max_step=a.max_step / 100),
               limits=Limits.from_settings() if a.limits else None, sectors=load_sectors())
@@ -334,23 +352,71 @@ def cmd_universe(a):
                 print(f"{name}: {len(fn())} symbols saved")
             except Exception as e:
                 print(f"{name}: update failed ({e}) - seed list will be used")
+    if a.links:
+        from .links import update_links
+
+        print(f"links: {update_links()} symbols saved")
     for m in ("bursa", "us"):
         print(f"{m}: {len(load_universe(m))} symbols in universe")
 
 
 def cmd_daily(a):
     from .alerts import find_alerts
+    from .config import MARKETS, SETTINGS
     from .daily import build_update, load_state, summary, write_update
 
     state = load_state(a.state)
     docs = build_update(a.market, state)
     alerts = find_alerts(docs, state, a.market)   # also marks the stock documents, so before writing them
     manifest = write_update(docs, state, a.out)
+    try:
+        from .outlook import market_calls, summary_message
+
+        calls = [] if SETTINGS.demo else market_calls(a.market, docs[f"latest/{a.market}"]["asOf"])
+        alerts["summary"] = summary_message(docs, state, a.market, calls)
+    except Exception as e:     # a stop alert must go out even when the summary cannot be written
+        alerts["summary"] = {"title": f"{MARKETS[a.market].name}: no summary today",
+                             "message": "The summary could not be written because of an error in the bot. "
+                                        + ("The alerts are complete." if alerts["alerts"] else "There are no alerts.")}
+        print(f"PHONE SUMMARY failed: {type(e).__name__}: {e}")
     (manifest.parent / "alerts.json").write_text(json.dumps(alerts, ensure_ascii=False))
     print(summary(docs, a.market))
     for x in alerts["alerts"]:
         print(f"PHONE ALERT {x['text']}")
     print(f"\n{len(docs)} documents ready: {manifest}")
+
+
+def cmd_study(a):
+    from .daily import _clean, load_state, write_update
+    from .study import run
+
+    docs, n = run(a.market, a.out, a.folder)
+    manifest = write_update({p: _clean(d) for p, d in docs.items()}, load_state(a.state), Path(a.out) / "study")
+    print(f"{n['stocks']} of {n['listed']} listed stocks analysed, {n['saved']} new predictions saved, {n['scored']} finished")
+    if n["late"]:
+        print(f"{n['late']} predictions NOT saved: a later session has already closed, so they would not be fair")
+    for r in n["results"]:
+        if "ret" in r and r["horizon"] > 1:
+            print(f"  {r['symbol']} {r['horizon']} sessions from {r['made']}: {r['ret']:+.1%}. {' '.join(r['why'])}")
+    print(f"{len(docs)} documents ready: {manifest}")
+
+
+def cmd_forecast(a):
+    if a.rebuild:
+        from .backtest.paths import rebuild
+
+        print({k: len(v) for k, v in rebuild().items()})
+    if a.folder:
+        from .forecast import review
+
+        print(review(Path(a.folder)))
+
+
+def cmd_readings(a):
+    from .daily import load_state
+    from .readings import run
+
+    print(run(load_state(a.state)))
 
 
 def cmd_alert(a):
@@ -485,6 +551,8 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--csv", help="save the trade list")
     s.add_argument("--habits", action="store_true",
                    help="compare the current rules with four habits of champion traders (backtest/habits.py)")
+    s.add_argument("--held", action="store_true",
+                   help="compare limits on how many stocks are held at once (backtest/held.py)")
     s.set_defaults(fn=cmd_backtest)
 
     s = sub.add_parser("papertest", help="update the two rule-following Bursa paper accounts")
@@ -496,6 +564,7 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("universe")
     s.add_argument("--update", action="store_true")
     s.add_argument("--history", action="store_true", help="rebuild the past S&P 1500 lists from Wikipedia")
+    s.add_argument("--links", action="store_true", help="look up every stock's TradingView name (about 2 minutes)")
     s.set_defaults(fn=cmd_universe)
     s = sub.add_parser("sentiment", help="is a move lasting, temporary or hype? (free news and social data)")
     s.add_argument("market", choices=["bursa", "us"])
@@ -507,7 +576,21 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--state", required=True, help="folder with the app's exported collections")
     s.add_argument("--out", required=True, help="folder for the documents and manifest.json")
     s.set_defaults(fn=cmd_daily)
-    s = sub.add_parser("alert", help="send a daily run's alerts to the phone through Telegram")
+
+    s = sub.add_parser("study", help="analysis, chart and saved predictions for each stock of the last daily update")
+    s.add_argument("market", choices=["bursa", "us"])
+    s.add_argument("--state", required=True, help="the --state folder of the daily run")
+    s.add_argument("--out", required=True, help="the --out folder of the daily run; writes to its study folder")
+    s.add_argument("--folder", required=True, help="private folder with the prediction record; never in this repo")
+    s.set_defaults(fn=cmd_study)
+    s = sub.add_parser("forecast", help="how the saved predictions did, against a simple guess")
+    s.add_argument("--folder", help="private folder with the prediction record")
+    s.add_argument("--rebuild", action="store_true", help="rebuild data/paths.npz from past prices (about 10 minutes)")
+    s.set_defaults(fn=cmd_forecast)
+    s = sub.add_parser("readings", help="score the logged chart readings against the other listed stocks")
+    s.add_argument("--state", required=True, help="folder with the app's exported collections (needs days.json)")
+    s.set_defaults(fn=cmd_readings)
+    s = sub.add_parser("alert", help="send a daily run's alerts and summary to the phone through Telegram")
     s.add_argument("--chat-file", required=True, help="private file holding the Telegram chat number; never commit it")
     g = s.add_mutually_exclusive_group(required=True)
     g.add_argument("--out", help="the --out folder of the daily run")
