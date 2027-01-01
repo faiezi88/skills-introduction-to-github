@@ -39,6 +39,9 @@ class Rules:
     cold_risk: float | None = None  # risk this instead while the last COLD_TRADES closed trades lost money overall
     overnight: bool = False       # place orders with only the cash and holdings of the previous close: no money from
     #                               today's sales, and no buying back a stock on the day it is sold
+    max_held: int = 0             # no more than this many stocks at once, 0 for no limit. Every open order takes a
+    #                               place, filled or not, because all of them could fill. Needs `overnight`
+    max_invested: float = 1.0     # no new buys that would put more than this share of the account in stocks
 
 
 COLD_TRADES = 10
@@ -81,6 +84,8 @@ def run(market: str, hist: dict[str, pd.DataFrame], proposals: pd.DataFrame, sta
     `ready` holds _bars() per stock and `orders` holds orders_by_day(), so that many runs on the same prices and
     signals don't prepare them again.
     """
+    if rules.max_held and not rules.overnight:
+        raise ValueError("max_held needs overnight: places are counted at the previous close")
     lot = MARKETS[market].lot_size
     cost = COSTS[market] if rules.costs else (lambda value, shares, sell=False: 0.0)
 
@@ -186,18 +191,22 @@ def run(market: str, hist: dict[str, pd.DataFrame], proposals: pd.DataFrame, sta
         if prev is not None:
             # Orders decided at the previous close. Best score first, within cash and the exposure limit.
             hi = (statuses[prev]["exposure"][1] if rules.market_filter and statuses[prev]["status"] else 1.0)
+            most = eq0 * min(hi, rules.max_invested)
+            places = rules.max_held - len(held0) if rules.max_held else len(bars)
             invested = eq0 - cash if open_pos else 0.0
             if rules.overnight:
                 invested = eq0 - cash0
             reserved = spent = 0.0
             for q in by_day.get(prev, []):
+                if places <= 0:
+                    break
                 s, k0 = q["symbol"], q["k"]
                 if s in open_pos or (rules.overnight and s in held0):
                     continue
                 spendable = cash0 - spent if rules.overnight else cash
                 shares, risk = size_position(q["entry"], q["stop"], eq0, lot, hi, risk_now(day))
                 need = shares * q["entry"] * 1.01 + 10
-                if shares == 0 or reserved + need > spendable or invested + reserved + need > eq0 * hi + 11:
+                if shares == 0 or reserved + need > spendable or invested + reserved + need > most + 11:
                     continue
                 if limits:
                     if check_limits(state, limits, sector(s), shares, q["entry"], q["stop"], lot):
@@ -206,6 +215,7 @@ def run(market: str, hist: dict[str, pd.DataFrame], proposals: pd.DataFrame, sta
                     if sector(s):
                         state.sectors[sector(s)] = state.sectors.get(sector(s), 0.0) + shares * q["entry"]
                 reserved += need
+                places -= 1
                 b = bars[s].get(day)
                 if b is None or b[4] <= 0:
                     continue
@@ -234,12 +244,12 @@ def run(market: str, hist: dict[str, pd.DataFrame], proposals: pd.DataFrame, sta
             if b is not None:
                 last_close[s], last_k[s] = b[3], b[6]
         eq = equity()
-        curve.append((day, eq, 1 - cash / eq))
+        curve.append((day, eq, 1 - cash / eq, len(open_pos)))
         prev = day
     for s in list(open_pos):  # value what is still held at the last price
         close_out(s, days[-1], last_close[s], "still open", last_k[s])
-    curve[-1] = (days[-1], cash, curve[-1][2])
-    c = pd.DataFrame(curve, columns=["day", "equity", "invested"]).set_index("day")
+    curve[-1] = (days[-1], cash, *curve[-1][2:])
+    c = pd.DataFrame(curve, columns=["day", "equity", "invested", "held"]).set_index("day")
     return {"trades": pd.DataFrame(trades), "curve": c, "stats": stats(c, pd.DataFrame(trades), capital)}
 
 
@@ -252,7 +262,8 @@ def curve_stats(eq: pd.Series, start_value: float | None = None) -> dict:
 
 
 def stats(curve: pd.DataFrame, trades: pd.DataFrame, capital: float) -> dict:
-    out = curve_stats(curve["equity"], capital) | {"trades": len(trades), "invested": float(curve["invested"].mean())}
+    out = curve_stats(curve["equity"], capital) | {"trades": len(trades), "invested": float(curve["invested"].mean()),
+                                                    "held": float(curve["held"].mean())}
     if len(trades):
         w, l = trades[trades["pnl"] > 0], trades[trades["pnl"] <= 0]
         out |= {"win_rate": len(w) / len(trades), "avg_win": float(w["ret"].mean()) if len(w) else 0.0,
