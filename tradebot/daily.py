@@ -28,6 +28,7 @@ from .analysis.vcp import detect_vcp
 from .config import MARKETS, SETTINGS
 from .data.providers import get_provider
 from .data.universe import load_universe, sector_of
+from .links import tradingview_url
 from .strategy.proposals import bitcoin_signal, market_overview, scan, too_far_above
 from .trading.limits import Limits, account_state, closes
 from .trading.paper import positions_from
@@ -39,6 +40,8 @@ log = logging.getLogger(__name__)
 COLLECTIONS = ("trades", "decisions", "settings", "latest", "stocks", "days")
 TOP_PROPOSALS = 40          # the app shows the best N; the full count is stored too
 CHART_BARS = 90
+SMALL_BARS = 60             # of the stocks beyond TOP_PROPOSALS, which get a chart reading only
+CHARTS_PER_DOC = 120        # the app's database takes at most 256 KB a document, and a stock needs about 0.9 KB
 PRICE_NOISE = 2e-6          # far smaller than any price step
 BREAKOUT_VOLUME = 1.4       # O'Neil: volume at least 40% above average on a breakout
 BTC = SETTINGS.crypto_symbol
@@ -147,6 +150,21 @@ def logged(r: dict, as_of: str) -> dict:
             out["new"] = True
     candles = [c["name"] for c in r["candles"] if c.get("new")]
     return out | ({"candles": candles} if candles else {})
+
+
+def chart_rows(props: list[dict], readings: dict, frames: dict) -> list[dict]:
+    """The chart reading and a small chart of the stocks that pass the screen but are not among the listed best."""
+    out = []
+    for p in props:
+        s, r = p["symbol"], readings[p["symbol"]]
+        bars = frames[s].tail(SMALL_BARS)
+        live = r["pattern"] and r.get("stage") != "failed"
+        box = {"start": r["start"], "top": r["pivot"], "low": r["fail"]} if live else r.get("shape") or {}
+        begin = next((i for i, d in enumerate(bars.index) if d.date().isoformat() >= box["start"]), None) if box.get("start") else None
+        out.append({"symbol": s, "name": p["name"], "text": r["text"], "pattern": r["pattern"] if live else None,
+                    "stage": r.get("stage"), "close": [float(f"{c:.5g}") for c in bars["Close"]], "from": begin,
+                    "top": box.get("top"), "low": box.get("low"), "link": tradingview_url(s)})
+    return out
 
 
 # ---------------------------------------------------------------- one stock's situation
@@ -429,6 +447,9 @@ def build_update(market: str, state: dict, now: datetime | None = None) -> dict[
         "reached": [] if same_session or status.get("status") == "Correction"
                    else broke_out(before.get("proposals", []), frames, set(follow)),
     }}
+    rest = chart_rows(props.iloc[TOP_PROPOSALS:].to_dict("records"), readings, frames)
+    for i in range(0, max(len(rest), 1), CHARTS_PER_DOC):      # one document even when there are none, to replace an older one
+        docs[f"latest/charts-{market}-{i // CHARTS_PER_DOC + 1}"] = {"asOf": as_of, "updatedAt": now, "stocks": rest[i:i + CHARTS_PER_DOC]}
     docs[f"days/{as_of}-{market}"] = {
         "date": as_of, "market": market, "status": status.get("status"), "found": len(props),
         "proposals": [{k: r[k] for k in ("symbol", "name", "action", "score", "close", "entry", "stop")} for r in rows],
