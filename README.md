@@ -108,6 +108,19 @@ python -m tradebot papertest --state ~/papertest --start 2026-12-24   # --start 
 Run it after any close; it catches up on missed sessions. Signals are saved once and never recalculated.
 Improved rules: skip stocks whose price step is over 0.7%, and sell below the 50-day average instead of at +20%.
 
+**Paper test of the calm-and-rising rule** (Bursa, one RM10,000 account, no real orders)
+```bash
+python -m tradebot papertest --calm --state ~/papertest-calm --start 2026-12-31   # --start on the first run only
+```
+Every 21 trading days it ranks the calmer half of the traded stocks by their 12-month rise (leaving out the last
+month), holds 10 in whole lots and keeps each until it leaves the first 20. It holds only cash while the KLCI is under
+its 200-day average. It was the only one of 43 tests that beat its index at RM10,000, after fees: 6.8% a year against
+2.9% for the KLCI with dividends in 2016-2026, worst fall 26% against 31% (middle of 21 start days). The evidence is
+weak: one pass in 43 could be luck, two years made most of the lead, and failed companies are missing from the prices.
+The backtest used part shares. With whole lots, as in this test, three start days
+gave 5.1% to 6.7% a year for 2016-2026. Cash earns 2.5% a year, as in the backtest. The bot's
+proposals do not use this rule.
+
 **Tracker app (daily, automatic)**: `python -m tradebot daily bursa --state DIR --out DIR` writes the update
 for the private web app in [`tracker/`](tracker/README.md), which records your trades and Buy/Watch/Skip decisions.
 
