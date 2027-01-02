@@ -42,16 +42,28 @@ def test_stop_is_reported_once_and_not_after_the_daily_run_said_it():
     s = _state(trades={"t": _buy()})
     e = _find(s, 92)
     assert len(e) == 1 and "now 92.00" in e[0]["text"]
-    assert _find(s, 92, reported=[e[0]["key"]]) == [] and _find(s, 94) == []
+    assert _find(s, 92, reported=[e[0]["key"]]) == [] and _find(s, 96) == []
     s["stocks"]["AAPL"] = {"data": {"name": "Apple", "alerted": ["stop:manual:93"]}}
     assert _find(s, 92) == []
 
 
 def test_buy_point_waits_in_a_correction_and_ignores_skips():
     s = _state(decisions={"d": WATCH}, latest=_latest("Correction"))
-    assert "say wait" in _find(s, 101)[0]["text"] and _find(s, 99) == []
+    assert "say wait" in _find(s, 101)[0]["text"] and _find(s, 97) == []
     assert "not to chase" in _find(s, 110)[0]["text"]
     assert _find(_state(decisions={"d": {**WATCH, "action": "skip"}}), 101) == []
+
+
+def test_near_levels_alert_once_a_day_and_not_after_the_daily_run_said_it():
+    s = _state(trades={"t": {**_buy(), "target": 120}})
+    for price, kind in ((94, "near-stop"), (118, "near-target"), (121, "target")):
+        e = _find(s, price)
+        assert [x["kind"] for x in e] == [kind] and "now " in e[0]["text"]
+        assert _find(s, price, reported=[e[0]["key"]]) == []
+    assert _find(s, 94, reported=["AAPL|stop:manual:93"]) == []
+    s["stocks"]["AAPL"] = {"data": {"name": "Apple", "alerted": ["near-stop:manual:93"]}}
+    assert _find(s, 94) == []
+    assert _find(_state(decisions={"d": WATCH}), 99)[0]["kind"] == "near-buy"
 
 
 def test_bitcoin_uses_its_own_price():

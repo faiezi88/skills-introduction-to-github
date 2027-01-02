@@ -84,7 +84,7 @@ def test_buy_point_advice(close, status, volume, expected):
 
 
 def test_no_buy_alert_below_the_level_or_for_skipped_or_held_stocks():
-    assert _texts(_docs("AAPL", 99), _state(decisions={"d": WATCH})) == []
+    assert _texts(_docs("AAPL", 97), _state(decisions={"d": WATCH})) == []
     assert _texts(_docs("AAPL", 101), _state(decisions={"d": {**WATCH, "action": "skip"}})) == []
     assert _texts(_docs("AAPL", 101), _state(decisions={"d": WATCH}, trades={"t": _buy()})) == []
 
@@ -232,13 +232,63 @@ def test_alerts_link_to_tradingview():
     assert "https://www.tradingview.com/symbols/NASDAQ-AAPL/" in r["message"]
 
 
+def test_a_price_near_the_stop_warns_once_and_then_the_stop_itself():
+    trades = {"t": _buy()}
+    day1 = _docs("AAPL", 94.5)
+    r = alerts.find_alerts(day1, _state(trades=trades), "us")
+    assert r["title"] == "Near your stop" and "1.6% above your stop of 93.00" in r["message"]
+    day2 = _docs("AAPL", 96)                                    # a hovering price stays quiet
+    assert _texts(day2, _after(day1, trades=trades)) == []
+    day3 = _docs("AAPL", 94)
+    assert _texts(day3, _after(day2, trades=trades)) == []
+    day4 = _docs("AAPL", 92)
+    assert [x.split()[0] for x in _texts(day4, _after(day3, trades=trades))] == ["STOP"]
+    assert _texts(_docs("AAPL", 94), _after(day4, trades=trades)) == []      # back above the stop is no news
+
+
+def test_near_the_loss_limit_without_a_stop_and_no_broker_order_for_paper():
+    assert "NEAR LOSS LIMIT" in _texts(_docs("AAPL", 93), _state(trades={"t": _buy(stop=None)}))[0]
+    paper = _texts(_docs("AAPL", 94), _state(trades={"t": _buy(mode="paper")}))[0]
+    assert "paper trade" in paper and "broker" not in paper
+
+
+def test_the_target_warns_when_near_and_when_reached():
+    trades = {"t": {**_buy(), "target": 120}}
+    day1 = _docs("AAPL", 118)
+    assert "1.7% below your target of 120.00" in _texts(day1, _state(trades=trades))[0]
+    day2 = _docs("AAPL", 120)
+    r = alerts.find_alerts(day2, _after(day1, trades=trades), "us")
+    assert r["title"] == "Target reached" and len(r["alerts"]) == 1
+    day3 = _docs("AAPL", 118)
+    assert _texts(day3, _after(day2, trades=trades)) == []
+    assert "20% above your cost. No target is set." in _texts(_docs("AAPL", 121), _state(trades={"t": _buy()}))[0]
+
+
+def test_near_the_buy_point_warns_once_and_then_the_buy_point_itself():
+    d = {"d": WATCH}
+    day1 = _docs("AAPL", 98.5)
+    r = alerts.find_alerts(day1, _state(decisions=d), "us")
+    assert r["title"] == "Near your buy point" and "1.5% below your buy point of 100.00" in r["message"]
+    day2 = _docs("AAPL", 101)
+    assert [x[:9] for x in _texts(day2, _after(day1, decisions=d))] == ["BUY POINT"]
+    assert _texts(_docs("AAPL", 99), _after(day2, decisions=d)) == []
+    assert _texts(_docs("AAPL", 99), _state(decisions={"d": {**WATCH, "action": "skip"}})) == []
+
+
+def test_a_stop_reached_comes_before_every_other_alert():
+    trades = {"a": {**_buy(), "symbol": "AAA", "target": 120}, "b": {**_buy(), "symbol": "BBB"}}
+    docs = _docs() | {"stocks/AAA": {"symbol": "AAA", "name": "A", "close": 125}, "stocks/BBB": {"symbol": "BBB", "name": "B", "close": 90}}
+    r = alerts.find_alerts(docs, _state(trades=trades), "us")
+    assert r["title"] == "Stop reached" and [a["kind"] for a in r["alerts"]] == ["stop", "target"]
+
+
 def test_rounding_noise_does_not_hide_a_close_exactly_at_the_level():
     def held(close):
         return _texts(_docs("AAPL", close), _state(trades={"t": _buy(price=0.42, stop=0.39)}))
 
-    assert held(0.3900001)[0].startswith("STOP") and held(0.395) == []
+    assert held(0.3900001)[0].startswith("STOP") and held(0.40) == []
     s = _state(decisions={"d": {**WATCH, "entry": 1.11}})
-    assert _texts(_docs("AAPL", 1.1099999), s)[0].startswith("BUY POINT") and _texts(_docs("AAPL", 1.10), s) == []
+    assert _texts(_docs("AAPL", 1.1099999), s)[0].startswith("BUY POINT") and _texts(_docs("AAPL", 1.08), s) == []
     a = daily.assess_stock(frame([0.42] * 299 + [0.3900001]), 80, {"avg_cost": 0.42, "stop": 0.39}, None)
     assert a["headline"] == "Stop hit"
 

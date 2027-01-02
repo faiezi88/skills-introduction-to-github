@@ -1,4 +1,4 @@
-"""Light price check while a market is open: has a followed stock or buy setup reached its level?
+"""Light price check while a market is open: has a followed stock or buy setup reached or come near its level?
 
 It reads the same exported app data as the daily run, asks for prices of those few stocks only, and
 writes nothing to the app. What it already reported today is kept in a small private file. The daily
@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from .alerts import (MAX_CHASE, MAX_SETUPS, URGENT, AlertNotSent, _price, label, loss_alert, sell_advice,
+from .alerts import (MAX_CHASE, MAX_SETUPS, TITLES, AlertNotSent, _price, label, level_alerts, loss_alert, sell_advice,
                      send, with_links)
 from .config import MARKETS, SETTINGS, TIMEZONES
 from .daily import at_or_above, at_or_below, broke_out, doc_id, luno_last, stored_splits, tracked
@@ -97,6 +97,9 @@ def find(market: str, state: dict, frames: dict[str, pd.DataFrame], btc: float |
                 advice = "Check the volume first; the close decides if the breakout holds."
             out.append({"key": key, "kind": "buy", "text": f"BUY POINT {name}: now {_price(last)}, buy point "
                                                            f"{_price(entry)}. {advice}"})
+        already = {k.split("|", 1)[1] for k in seen if k.startswith(f"{s}|")}
+        _, heads_up = level_alerts(name, held, decision, last, already, "now", overview.get(m, {}).get("status"))
+        out += [{**a, "key": f"{s}|{a['key']}"} for a in heads_up]
 
     latest = state["latest"].get(market, {}).get("data", {})
     fresh = latest.get("asOf") and (today - pd.Timestamp(latest["asOf"])).days <= MAX_LEVEL_AGE
@@ -108,7 +111,7 @@ def find(market: str, state: dict, frames: dict[str, pd.DataFrame], btc: float |
             out.append({"key": f"{h['symbol']}|setup", "kind": "setup",
                         "text": f"BOT SETUP {h['name']} ({h['symbol']}): now {_price(h['close'])}, buy point "
                                 f"{_price(h['entry'])}, volume already {h['volRatio']:.1f}x a normal full day."})
-    order = [*URGENT, "buy", "setup"]
+    order = list(TITLES)
     return sorted(out, key=lambda e: order.index(e["kind"]))
 
 
@@ -152,7 +155,7 @@ def run(market: str, state: dict, sent_file: Path, chat_file: Path | None, now: 
     if chat_file is None:
         return f"{checked}\n{text}\nNot sent (dry run)."
     try:
-        send(URGENT.get(events[0]["kind"], "Buy point reached"), text, chat_file)
+        send(TITLES[events[0]["kind"]], text, chat_file)
     except (AlertNotSent, OSError) as e:       # keep the alerts readable, so they can be passed on another way
         raise AlertNotSent(f"{e}\n{text}") from None
     old = sent.get(market, {})

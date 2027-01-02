@@ -1,7 +1,7 @@
 """Phone alerts: what changed since the last daily run that is worth a message.
 
 `find_alerts` compares the documents of a daily run with the ones stored before it, so each event is
-sent once: a stock reached its buy point or stop, or a market changed direction. It uses closing
+sent once: a stock reached or came near its buy point, stop or target, or a market changed direction. It uses closing
 prices from the free, delayed feeds, not live ones. `send_run` delivers one message per run through a Telegram
 bot: the alerts, if there are any, followed by the summary of `outlook.py`.
 
@@ -28,11 +28,17 @@ MAX_PAGE = 3800       # of that, the text below the title
 TRACKER_URL = "https://claude.ai/artifact/PAr1d7sg7cDxmRwKAgetJr"
 MAX_CHASE = 0.05      # O'Neil: don't buy more than 5% above the buy point
 RESET_GAP = 0.03      # move this far back before the same level can alert again
+NEAR = 0.02           # this close to a level is worth a heads-up
+PROFIT = 0.20         # the guide's point to consider taking some profit, for a position without a target
 CRASH = -0.25         # one-day fall that may be a split or bonus issue the source has not listed yet
 MAX_SETUPS = 5        # new bot setups named in one message
 # Alerts about stocks you hold, most urgent first, with the title each gives the message.
 URGENT = {"stop": "Stop reached", "loss": "Loss limit passed", "unchecked": "Stop could not be checked",
           "split": "Share split or bonus issue"}
+# The other alerts, in the order of the message.
+TITLES = URGENT | {"near-stop": "Near your stop", "target": "Target reached", "market": "Market direction changed",
+                   "buy": "Buy point reached", "near-target": "Near your target", "near-buy": "Near your buy point",
+                   "setup": "Buy point reached"}
 INDEX_NAMES = {"bursa": "Bursa (KLCI)", "us": "US (S&P 500)", "crypto": "Bitcoin",
                "us:^IXIC": "US (Nasdaq)"}
 
@@ -65,6 +71,55 @@ def loss_alert(name: str, mode: str, verb: str, price: float, avg: float, change
         return None
     return (f"NO STOP {name}: {label(mode)}{verb} {_price(price)}, {1 - price / avg:.0%} below your cost, and no stop "
             f"is set. Your rules allow a loss of at most {SETTINGS.max_stop_pct:.0%}. {sell_advice(change)}")
+
+
+def level_alerts(name: str, held: dict, decision: dict, price: float, already: set[str], verb: str,
+                 market_status: str | None) -> tuple[set[str], list[dict]]:
+    """Heads-ups near a stop, target or buy point, and targets that are reached: (active keys, new alerts with "key").
+    A key stays active until the price has moved RESET_GAP away, so a price that hovers alerts once. Stops and buy
+    points that are reached are reported by the callers."""
+    active, out = set(), []
+
+    def level(key: str, kind: str, text: str, hit: bool, still: bool, quiet: bool = False) -> None:
+        if hit or (still and key in already):
+            active.add(key)
+        if hit and not quiet and key not in already:
+            out.append({"key": key, "kind": kind, "text": text})
+
+    for mode, p in held.items():
+        who, now, avg = label(mode), f"{verb} {_price(price)}", p["avg_cost"]
+        stop, target = p.get("stop"), p.get("target")
+        low, high = stop or avg * (1 - SETTINGS.max_stop_pct), target or avg * (1 + PROFIT)
+
+        broker = " Check that the stop order is at your broker." if mode == "manual" else ""
+        text = (f"NEAR STOP {name}: {who}{now}, {price / low - 1:.1%} above your stop of {_price(low)}. "
+                f"The stop is not reached, so there is nothing to sell yet.{broker}" if stop else
+                f"NEAR LOSS LIMIT {name}: {who}{now}, {price / low - 1:.1%} above {_price(low)}, which is "
+                f"{SETTINGS.max_stop_pct:.0%} below your cost. No stop is set, so decide now where you would sell.")
+        reached = at_or_below(price, low)
+        level(f"near-stop:{mode}:{low:g}", "near-stop", text, at_or_below(price, low * (1 + NEAR)),
+              price <= low * (1 + NEAR + RESET_GAP),
+              quiet=reached or (f"stop:{mode}:{stop:g}" if stop else f"loss:{mode}") in already)
+
+        goal = f"your target of {_price(high)}" if target else f"{_price(high)}, which is {PROFIT:.0%} above your cost"
+        none = "" if target else " No target is set."
+        reached, key = at_or_above(price, high), f"target:{mode}:{high:g}"
+        level(key, "target", f"TARGET {name}: {who}{now}, at or above {goal}.{none} Consider taking some profit; "
+                             "how much is your call.", reached, price >= high * (1 - RESET_GAP))
+        level(f"near-target:{mode}:{high:g}", "near-target",
+              f"NEAR TARGET {name}: {who}{now}, {1 - price / high:.1%} below {goal}.{none} Plan how much you would sell.",
+              at_or_above(price, high * (1 - NEAR)), price >= high * (1 - NEAR - RESET_GAP),
+              quiet=reached or key in already)
+
+    entry = decision.get("entry")
+    if not held and entry and decision.get("action") in ("buy", "watch"):
+        wait = ("This market is in a correction, so the rules say wait." if market_status == "Correction" else
+                "Not a buy yet: the rules wait for the buy point, on strong volume.")
+        level(f"near-buy:{entry:g}", "near-buy",
+              f"NEAR BUY POINT {name}: {verb} {_price(price)}, {1 - price / entry:.1%} below your buy point of "
+              f"{_price(entry)}. {wait}", at_or_above(price, entry * (1 - NEAR)),
+              price >= entry * (1 - NEAR - RESET_GAP), quiet=at_or_above(price, entry) or f"buy:{entry:g}" in already)
+    return active, out
 
 
 def _market_changes(docs: dict, state: dict) -> list[dict]:
@@ -155,8 +210,9 @@ def _stock_alerts(doc: dict, followed: dict, before: dict, market_status: str | 
                                                    f"{_price(entry)}. {advice}"})
         elif key in already and close >= entry * (1 - RESET_GAP):
             active.add(key)
-    doc["alerted"] = sorted(active)
-    return out
+    near, heads_up = level_alerts(name, held, decision, close, already, "closed at", market_status)
+    doc["alerted"] = sorted(active | near)
+    return out + [{"kind": a["kind"], "text": a["text"]} for a in heads_up]
 
 
 def _new_setups(latest: dict) -> list[dict]:
@@ -183,11 +239,9 @@ def find_alerts(docs: dict[str, dict], state: dict, market: str) -> dict:
             stocks += [{**a, "symbols": [doc["symbol"]]}
                        for a in _stock_alerts(doc, follow.get(doc["symbol"], {}), before, status, as_of)]
     latest = docs[f"latest/{market}"]
-    alerts = ([a for k in URGENT for a in stocks if a["kind"] == k] + _market_changes(docs, state)
-              + [a for a in stocks if a["kind"] == "buy"] + _new_setups(latest))
-    kinds = {a["kind"] for a in alerts}
-    title = (next(URGENT[k] for k in URGENT if k in kinds) if kinds & set(URGENT) else "Market direction changed" if "market" in kinds
-             else "Buy point reached")
+    order = list(TITLES)
+    alerts = sorted([*stocks, *_market_changes(docs, state), *_new_setups(latest)], key=lambda a: order.index(a["kind"]))
+    title = TITLES[alerts[0]["kind"]] if alerts else ""
     lines = [with_links(a["text"], a.get("symbols", [])) for a in alerts]
     if alerts:
         lines.append(f"{MARKETS[market].name} close of {latest['asOf']}, real but delayed prices. "
