@@ -37,7 +37,7 @@ def test_a_split_is_no_false_stop_and_is_reported_once():
 
 def test_splits_move_buy_points_too():
     s = _state(decisions={"d": WATCH})
-    assert [t[:5] for t in _texts(_docs("AAPL", 49, splits=SPLIT), s)] == ["SPLIT"]
+    assert [t[:5] for t in _texts(_docs("AAPL", 48, splits=SPLIT), s)] == ["SPLIT"]
     assert any("buy point 50.00" in t and t.startswith("BUY POINT") for t in _texts(_docs("AAPL", 51, splits=SPLIT), s))
 
 
@@ -87,7 +87,7 @@ def test_splits_are_kept_when_the_source_fails(monkeypatch):
 
 def test_no_stop_alerts_at_the_largest_loss_allowed():
     trades = {"t": _buy(stop=None)}
-    assert _texts(_docs("AAPL", 93), _state(trades=trades)) == []
+    assert [t[:9] for t in _texts(_docs("AAPL", 93), _state(trades=trades))] == ["NEAR LOSS"]
     day1 = _docs("AAPL", 91)
     r = alerts.find_alerts(day1, _state(trades=trades), "us")
     assert r["title"] == "Loss limit passed" and "at most 8%" in r["message"]

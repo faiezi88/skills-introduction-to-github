@@ -82,10 +82,11 @@ app with its own window and icon. A new declaration replaces the old one, so alw
 3. `python -m tradebot check MARKET --state .cache/tracker/state --sent SENT --chat-file FILE`, where SENT is a
    private file that remembers today's alerts. Without `--chat-file` it only shows the result.
 
-It writes nothing to the app. It looks at the stops and buy points of the stocks you follow, and at the bot's
+It writes nothing to the app. It looks at the stops, targets and buy points of the stocks you follow, reached or near, and at the bot's
 buy setups whose volume already beats 1.4x a normal full day. Market direction is only judged after the close.
 It also says so when a stock you hold has no price from today although the market is open or the price source
-failed. A level alerts once a day here, and the daily run then says whether the close confirmed it.
+failed. A stop or buy point alerts once a day here, and the daily run then says whether the close confirmed it. A heads-up
+or a reached target is not repeated here for five days.
 
 ## Phone messages
 
@@ -102,11 +103,14 @@ The message opens with alerts when, since the last run:
 - a stock you hold has no price for the session, so its stop could not be checked;
 - a stock you follow had a share split or bonus issue;
 - a stock you marked Buy or Watch closed at or above its buy point;
+- a stock you hold closed at or above its target, or 20% above your cost when it has none;
+- a stock came within 2% (at least one price step on Bursa) of one of these levels: its stop (or the 8% loss limit), its target, or your buy point (`NEAR` in
+  `tradebot/alerts.py`). This is only a heads-up;
 - a `BUY SETUP` from the previous session closed above its buy point on at least 1.4x normal volume,
   unless that market is in a correction;
 - the KLCI, S&P 500, Nasdaq or Bitcoin changed direction.
 
-Each level alerts once, and can alert again after the price has moved 3% back. Prices are closing prices
+Each level alerts once, and can alert again after the price has moved 3% back (5% for a heads-up). Prices are closing prices
 from the free, delayed feeds, so these alerts come after the close. Neither they nor the check during trading
 hours replace a stop order at your broker.
 
