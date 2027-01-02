@@ -275,6 +275,38 @@ def test_near_the_buy_point_warns_once_and_then_the_buy_point_itself():
     assert _texts(_docs("AAPL", 99), _state(decisions={"d": {**WATCH, "action": "skip"}})) == []
 
 
+def test_adding_shares_does_not_repeat_the_20_percent_alert():
+    first, more = _buy(), {**_buy(price=125), "at": "2026-02-01"}
+    day1 = _docs("AAPL", 121)
+    assert len(_texts(day1, _state(trades={"a": first}))) == 1
+    assert _texts(_docs("AAPL", 138), _after(day1, trades={"a": first, "b": more})) == []
+
+
+def test_a_cheap_bursa_stock_warns_one_price_step_away():
+    def texts(close):
+        docs = {"latest/us": {"asOf": None}, "latest/overview": {"markets": {}},
+                "stocks/X": {"symbol": "0001.KL", "name": "X", "close": close}}
+        return _texts(docs, _state(trades={"t": {**_buy(price=0.215, stop=0.2), "symbol": "0001.KL"}}))
+
+    assert texts(0.205)[0].startswith("NEAR STOP") and texts(0.21) == [] and texts(0.2)[0].startswith("STOP")
+
+
+def test_a_stopped_or_losing_position_is_not_told_to_take_profit():
+    both = _texts(_docs("AAPL", 105), _state(trades={"t": {**_buy(stop=105), "target": 105}}))
+    assert len(both) == 1 and both[0].startswith("STOP")
+    low = _texts(_docs("AAPL", 96), _state(trades={"t": {**_buy(stop=90), "target": 95}}))
+    assert "not above your cost" in low[0] and "profit" not in low[0]
+
+
+def test_an_old_close_gives_no_heads_up_but_keeps_what_was_reported():
+    trades = {"t": _buy()}
+    day1 = _docs("AAPL", 94)
+    _texts(day1, _state(trades=trades))
+    day2 = _docs("AAPL", 94, asOf="2026-12-22")
+    assert [t[:11] for t in _texts(day2, _after(day1, trades=trades))] == ["NOT CHECKED"]
+    assert _texts(_docs("AAPL", 94), _after(day2, trades=trades)) == []
+
+
 def test_a_stop_reached_comes_before_every_other_alert():
     trades = {"a": {**_buy(), "symbol": "AAA", "target": 120}, "b": {**_buy(), "symbol": "BBB"}}
     docs = _docs() | {"stocks/AAA": {"symbol": "AAA", "name": "A", "close": 125}, "stocks/BBB": {"symbol": "BBB", "name": "B", "close": 90}}

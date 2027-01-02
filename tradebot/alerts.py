@@ -19,7 +19,7 @@ from pathlib import Path
 from .config import MARKETS, SETTINGS
 from .daily import BREAKOUT_VOLUME, at_or_above, at_or_below, stored_splits, tracked
 from .links import tradingview_url
-from .strategy.proposals import too_far_above
+from .strategy.proposals import round_tick, too_far_above
 from .trading.risk import market_of
 
 TELEGRAM_URL = "https://api.telegram.org"
@@ -28,7 +28,7 @@ MAX_PAGE = 3800       # of that, the text below the title
 TRACKER_URL = "https://claude.ai/artifact/PAr1d7sg7cDxmRwKAgetJr"
 MAX_CHASE = 0.05      # O'Neil: don't buy more than 5% above the buy point
 RESET_GAP = 0.03      # move this far back before the same level can alert again
-NEAR = 0.02           # this close to a level is worth a heads-up
+NEAR = 0.02           # this close to a level is worth a heads-up (at least one price step on Bursa)
 PROFIT = 0.20         # the guide's point to consider taking some profit, for a position without a target
 CRASH = -0.25         # one-day fall that may be a split or bonus issue the source has not listed yet
 MAX_SETUPS = 5        # new bot setups named in one message
@@ -36,7 +36,7 @@ MAX_SETUPS = 5        # new bot setups named in one message
 URGENT = {"stop": "Stop reached", "loss": "Loss limit passed", "unchecked": "Stop could not be checked",
           "split": "Share split or bonus issue"}
 # The other alerts, in the order of the message.
-TITLES = URGENT | {"near-stop": "Near your stop", "target": "Target reached", "market": "Market direction changed",
+TITLES = URGENT | {"near-stop": "Near your stop", "near-loss": "Near your loss limit", "target": "Target reached", "market": "Market direction changed",
                    "buy": "Buy point reached", "near-target": "Near your target", "near-buy": "Near your buy point",
                    "setup": "Buy point reached"}
 INDEX_NAMES = {"bursa": "Bursa (KLCI)", "us": "US (S&P 500)", "crypto": "Bitcoin",
@@ -73,12 +73,23 @@ def loss_alert(name: str, mode: str, verb: str, price: float, avg: float, change
             f"is set. Your rules allow a loss of at most {SETTINGS.max_stop_pct:.0%}. {sell_advice(change)}")
 
 
-def level_alerts(name: str, held: dict, decision: dict, price: float, already: set[str], verb: str,
+def _step(level: float, market: str) -> float:
+    """One Bursa price step. Below about RM0.25 a step is more than 2%, so "near" must be at least one step."""
+    return round_tick(level + 1e-4, market, up=True) - round_tick(level, market, up=False) if market == "bursa" else 0.0
+
+
+def _gap(price: float, level: float) -> str:
+    gap = abs(price / level - 1)
+    return "just" if gap < 0.001 else f"{gap:.1%}"
+
+
+def level_alerts(name: str, market: str, held: dict, decision: dict, price: float, already: set[str], closed: bool,
                  market_status: str | None) -> tuple[set[str], list[dict]]:
     """Heads-ups near a stop, target or buy point, and targets that are reached: (active keys, new alerts with "key").
-    A key stays active until the price has moved RESET_GAP away, so a price that hovers alerts once. Stops and buy
-    points that are reached are reported by the callers."""
+    A key stays active until the price has moved well away, so a price that hovers alerts once. Stops and buy points
+    that are reached are reported by the callers. `closed`: the price is a close, not one during trading."""
     active, out = set(), []
+    now = f"{'closed at' if closed else 'now'} {_price(price)}"
 
     def level(key: str, kind: str, text: str, hit: bool, still: bool, quiet: bool = False) -> None:
         if hit or (still and key in already):
@@ -86,39 +97,58 @@ def level_alerts(name: str, held: dict, decision: dict, price: float, already: s
         if hit and not quiet and key not in already:
             out.append({"key": key, "kind": kind, "text": text})
 
+    def bands(x: float) -> tuple[float, float]:
+        """How close is near, and how far away the same level can alert again."""
+        step = _step(x, market)
+        near = max(x * NEAR, step)
+        return near, near + max(x * RESET_GAP, step)
+
     for mode, p in held.items():
-        who, now, avg = label(mode), f"{verb} {_price(price)}", p["avg_cost"]
-        stop, target = p.get("stop"), p.get("target")
+        who, avg, stop, target = label(mode), p["avg_cost"], p.get("stop"), p.get("target")
         low, high = stop or avg * (1 - SETTINGS.max_stop_pct), target or avg * (1 + PROFIT)
+        if low <= 0 or high <= 0:          # a damaged entry must not stop the other alerts
+            continue
+        stopped = at_or_below(price, low)
 
-        broker = " Check that the stop order is at your broker." if mode == "manual" else ""
-        text = (f"NEAR STOP {name}: {who}{now}, {price / low - 1:.1%} above your stop of {_price(low)}. "
-                f"The stop is not reached, so there is nothing to sell yet.{broker}" if stop else
-                f"NEAR LOSS LIMIT {name}: {who}{now}, {price / low - 1:.1%} above {_price(low)}, which is "
-                f"{SETTINGS.max_stop_pct:.0%} below your cost. No stop is set, so decide now where you would sell.")
-        reached = at_or_below(price, low)
-        level(f"near-stop:{mode}:{low:g}", "near-stop", text, at_or_below(price, low * (1 + NEAR)),
-              price <= low * (1 + NEAR + RESET_GAP),
-              quiet=reached or (f"stop:{mode}:{stop:g}" if stop else f"loss:{mode}") in already)
+        near, reset = bands(low)
+        # Without a stop or target the level follows the average cost, so the key must not hold it.
+        if stop:
+            key, kind, hit_key = f"near-stop:{mode}:{stop:g}", "near-stop", f"stop:{mode}:{stop:g}"
+            text = (f"NEAR STOP {name}: {who}{now}, {_gap(price, low)} above your stop of {_price(low)}. ")
+            if closed:
+                text += "The close gives no sell signal."
+                text += " If the price touched the stop during the day, your broker may already have sold." if mode == "manual" else ""
+            else:
+                text += "No sell signal at this price."
+                text += " Check that the stop order is at your broker." if mode == "manual" else ""
+        else:
+            key, kind, hit_key = f"near-loss:{mode}", "near-loss", f"loss:{mode}"
+            text = (f"NEAR LOSS LIMIT {name}: {who}{now}, {_gap(price, low)} above {_price(low)}, which is "
+                    f"{SETTINGS.max_stop_pct:.0%} below your cost. No stop is set, so decide now where you would sell.")
+        level(key, kind, text, at_or_below(price, low + near), price <= low + reset, quiet=stopped or hit_key in already)
 
+        near, reset = bands(high)
         goal = f"your target of {_price(high)}" if target else f"{_price(high)}, which is {PROFIT:.0%} above your cost"
         none = "" if target else " No target is set."
-        reached, key = at_or_above(price, high), f"target:{mode}:{high:g}"
-        level(key, "target", f"TARGET {name}: {who}{now}, at or above {goal}.{none} Consider taking some profit; "
-                             "how much is your call.", reached, price >= high * (1 - RESET_GAP))
-        level(f"near-target:{mode}:{high:g}", "near-target",
-              f"NEAR TARGET {name}: {who}{now}, {1 - price / high:.1%} below {goal}.{none} Plan how much you would sell.",
-              at_or_above(price, high * (1 - NEAR)), price >= high * (1 - NEAR - RESET_GAP),
-              quiet=reached or key in already)
+        end = f":{target:g}" if target else ""
+        reached, key = at_or_above(price, high), f"target:{mode}{end}"
+        advice = "Consider taking some profit; how much is your call." if price > avg else \
+            "That is not above your cost, so check if this target is still right."
+        level(key, "target", f"TARGET {name}: {who}{now}, at or above {goal}.{none} {advice}", reached,
+              price >= high - (reset - near), quiet=stopped)
+        level(f"near-target:{mode}{end}", "near-target",
+              f"NEAR TARGET {name}: {who}{now}, {_gap(price, high)} below {goal}.{none} Plan how much you would sell.",
+              at_or_above(price, high - near), price >= high - reset, quiet=stopped or reached or key in already)
 
     entry = decision.get("entry")
     if not held and entry and decision.get("action") in ("buy", "watch"):
+        near, reset = bands(entry)
         wait = ("This market is in a correction, so the rules say wait." if market_status == "Correction" else
                 "Not a buy yet: the rules wait for the buy point, on strong volume.")
         level(f"near-buy:{entry:g}", "near-buy",
-              f"NEAR BUY POINT {name}: {verb} {_price(price)}, {1 - price / entry:.1%} below your buy point of "
-              f"{_price(entry)}. {wait}", at_or_above(price, entry * (1 - NEAR)),
-              price >= entry * (1 - NEAR - RESET_GAP), quiet=at_or_above(price, entry) or f"buy:{entry:g}" in already)
+              f"NEAR BUY POINT {name}: {now}, {_gap(price, entry)} below your buy point of {_price(entry)}. {wait}",
+              at_or_above(price, entry - near), price >= entry - reset,
+              quiet=at_or_above(price, entry) or f"buy:{entry:g}" in already)
     return active, out
 
 
@@ -210,7 +240,10 @@ def _stock_alerts(doc: dict, followed: dict, before: dict, market_status: str | 
                                                    f"{_price(entry)}. {advice}"})
         elif key in already and close >= entry * (1 - RESET_GAP):
             active.add(key)
-    near, heads_up = level_alerts(name, held, decision, close, already, "closed at", market_status)
+    if "noprice" in active:                # an old close says nothing about today, so keep what was reported
+        doc["alerted"] = sorted(active | {k for k in already if k.startswith(("near-", "target:"))})
+        return out
+    near, heads_up = level_alerts(name, market_of(doc["symbol"]), held, decision, close, already, True, market_status)
     doc["alerted"] = sorted(active | near)
     return out + [{"kind": a["kind"], "text": a["text"]} for a in heads_up]
 

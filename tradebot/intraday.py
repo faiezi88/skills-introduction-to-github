@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from .alerts import (MAX_CHASE, MAX_SETUPS, TITLES, AlertNotSent, _price, label, level_alerts, loss_alert, sell_advice,
+from .alerts import (MAX_CHASE, MAX_PAGE, MAX_SETUPS, TITLES, AlertNotSent, _price, label, level_alerts, loss_alert, sell_advice,
                      send, with_links)
 from .config import MARKETS, SETTINGS, TIMEZONES
 from .daily import at_or_above, at_or_below, broke_out, doc_id, luno_last, stored_splits, tracked
@@ -21,6 +21,8 @@ from .trading.risk import market_of
 from .trading.splits import merge
 
 MAX_LEVEL_AGE = 7     # days: older buy setups are out of date
+QUIET_DAYS = 5        # a heads-up or target seen during trading is not repeated within this many days
+LASTING = ("near-stop", "near-loss", "near-target", "near-buy", "target")
 
 
 def todays_bars(symbols: list[str], today: pd.Timestamp) -> tuple[dict, dict, bool]:
@@ -98,7 +100,7 @@ def find(market: str, state: dict, frames: dict[str, pd.DataFrame], btc: float |
             out.append({"key": key, "kind": "buy", "text": f"BUY POINT {name}: now {_price(last)}, buy point "
                                                            f"{_price(entry)}. {advice}"})
         already = {k.split("|", 1)[1] for k in seen if k.startswith(f"{s}|")}
-        _, heads_up = level_alerts(name, held, decision, last, already, "now", overview.get(m, {}).get("status"))
+        _, heads_up = level_alerts(name, m, held, decision, last, already, False, overview.get(m, {}).get("status"))
         out += [{**a, "key": f"{s}|{a['key']}"} for a in heads_up]
 
     latest = state["latest"].get(market, {}).get("data", {})
@@ -139,8 +141,10 @@ def run(market: str, state: dict, sent_file: Path, chat_file: Path | None, now: 
     sent = json.loads(sent_file.read_text()) if sent_file.exists() else {}
     day = today.date().isoformat()
     # Bitcoin is checked in every market's run, so all of the day's keys count for both.
-    reported = {k for v in sent.values() if v["date"] == day for k in v["keys"]}
-    events = find(market, state, frames, btc, today, reported, splits, missing)
+    reported = {k for m, v in sent.items() if m != "recent" and v["date"] == day for k in v["keys"]}
+    since = (today - pd.Timedelta(days=QUIET_DAYS)).date().isoformat()
+    recent = {k: d for k, d in sent.pop("recent", {}).items() if d > since}
+    events = find(market, state, frames, btc, today, reported | set(recent), splits, missing)
 
     checked = f"{MARKETS[market].name}: {len(frames)} of {len(wanted)} stocks have a price from today."
     if wanted and not frames:
@@ -150,17 +154,32 @@ def run(market: str, state: dict, sent_file: Path, chat_file: Path | None, now: 
         checked += " No Bitcoin price."
     if not events:
         return f"{checked}\nNothing new, so nothing was sent."
-    text = "\n".join([with_links(e["text"], [e["key"].split("|")[0]]) for e in events]
-                     + ["Price during trading, delayed up to about 15 minutes. No order was placed; you decide."])
+    lines = [with_links(e["text"], [e["key"].split("|")[0]]) for e in events]
+    note = "Price during trading, delayed up to about 15 minutes. No order was placed; you decide."
+    text = "\n".join([*lines, note])
     if chat_file is None:
         return f"{checked}\n{text}\nNot sent (dry run)."
-    try:
-        send(TITLES[events[0]["kind"]], text, chat_file)
-    except (AlertNotSent, OSError) as e:       # keep the alerts readable, so they can be passed on another way
-        raise AlertNotSent(f"{e}\n{text}") from None
-    old = sent.get(market, {})
-    keys = (old["keys"] if old.get("date") == day else []) + [e["key"] for e in events]
-    sent[market] = {"date": day, "keys": keys}
-    sent_file.parent.mkdir(parents=True, exist_ok=True)
-    sent_file.write_text(json.dumps(sent))
+
+    def remember(done: list[dict]) -> None:
+        old = sent.get(market, {})
+        keys = (old["keys"] if old.get("date") == day else []) + [e["key"] for e in done]
+        sent[market] = {"date": day, "keys": keys}
+        recent.update({e["key"]: day for e in done if e["kind"] in LASTING})
+        sent_file.parent.mkdir(parents=True, exist_ok=True)
+        sent_file.write_text(json.dumps({**sent, "recent": recent}))
+
+    # One message, or more when they don't fit, so that no alert is cut. Only what was sent is remembered.
+    start = 0
+    while start < len(events):
+        end, size = start + 1, len(lines[start])
+        while end < len(events) and size + len(lines[end]) + len(note) < MAX_PAGE:
+            size += len(lines[end]) + 1
+            end += 1
+        try:
+            send(TITLES[events[start]["kind"]], "\n".join([*lines[start:end], note]), chat_file)
+        except (AlertNotSent, OSError) as e:   # keep the alerts readable, so they can be passed on another way
+            unsent = "\n".join([*lines[start:], note])
+            raise AlertNotSent(f"{e}\n{unsent}") from None
+        remember(events[start:end])
+        start = end
     return f"{checked}\n{text}\nSent {len(events)} alert(s) to the phone."

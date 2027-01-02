@@ -102,6 +102,40 @@ def test_run_remembers_only_what_was_sent(tmp_path, monkeypatch):
     assert len(calls) == 2                                     # a new day
 
 
+def test_a_heads_up_is_not_repeated_the_next_days(tmp_path, monkeypatch):
+    s, sent, calls = _state(trades={"t": _buy()}), tmp_path / "sent.json", []
+    monkeypatch.setattr(intraday, "todays_bars", lambda w, d: ({"AAPL": frame([100.0] * 299 + [94.0])}, {}, True))
+    monkeypatch.setattr(intraday, "send", lambda *a: calls.append(a))
+    for days in (0, 1, 4):
+        intraday.run("us", s, sent, tmp_path / "chat", NOW + pd.Timedelta(days=days))
+    assert len(calls) == 1 and calls[0][0] == "Near your stop"
+    monkeypatch.setattr(intraday, "todays_bars", lambda w, d: ({"AAPL": frame([100.0] * 299 + [92.0])}, {}, True))
+    intraday.run("us", s, sent, tmp_path / "chat", NOW + pd.Timedelta(days=4))
+    assert calls[-1][0] == "Stop reached"                      # the stop itself is never held back
+
+
+def test_many_alerts_go_out_in_parts_and_a_failed_part_is_tried_again(tmp_path, monkeypatch):
+    names = [f"S{i:02d}" for i in range(40)]
+    s = _state(trades={n: {**_buy(n)} for n in names}, decisions={"d": WATCH})
+    bars = {n: frame([100.0] * 299 + [94.0]) for n in names} | {"AAPL": frame([100.0] * 299 + [101.0])}
+    monkeypatch.setattr(intraday, "todays_bars", lambda w, d: (bars, {}, True))
+    sent, texts = tmp_path / "sent.json", []
+
+    def second_fails(title, text, chat):
+        if len(texts) == 1:
+            raise intraday.AlertNotSent("down")
+        texts.append(text)
+
+    monkeypatch.setattr(intraday, "send", second_fails)
+    with pytest.raises(intraday.AlertNotSent, match="BUY POINT"):
+        intraday.run("us", s, sent, tmp_path / "chat", NOW)
+    monkeypatch.setattr(intraday, "send", lambda title, text, chat: texts.append(text))
+    intraday.run("us", s, sent, tmp_path / "chat", NOW)
+    every = "\n".join(texts)
+    assert all(every.count(f"NEAR STOP {n}:") == 1 for n in names) and every.count("BUY POINT AAPL") == 1
+    assert all(len(t) <= intraday.MAX_PAGE for t in texts)
+
+
 def test_no_prices_today_is_said_plainly(tmp_path, monkeypatch):
     monkeypatch.setattr(intraday, "todays_bars", lambda w, d: ({}, {}, False))
     r = intraday.run("us", _state(trades={"t": _buy()}), tmp_path / "s", None, NOW)
