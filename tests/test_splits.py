@@ -25,6 +25,13 @@ def test_a_stop_changed_after_the_split_is_left_alone():
     assert t["qty"] == 1                                              # the journal entry itself is untouched
 
 
+def test_a_target_changed_after_the_split_is_left_alone():
+    t = {**_buy(price=100, stop=48), "target": 65, "targetAt": "2026-06-01"}
+    a = adjust_trade(t, SPLIT)
+    assert (a["stop"], a["target"]) == (24, 65)
+    assert adjust_trade({**t, "target": 0}, SPLIT)["target"] == 0     # 0 is a target removed in the app
+
+
 def test_a_split_is_no_false_stop_and_is_reported_once():
     trades = {"t": _buy()}
     day1 = _docs("AAPL", 50, splits=SPLIT)

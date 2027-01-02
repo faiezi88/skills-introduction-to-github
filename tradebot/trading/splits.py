@@ -69,12 +69,13 @@ def _over(value, f: float):
 
 
 def adjust_trade(t: dict, splits: list[dict] | None) -> dict:
-    """The trade in today's shares. `stopAt` is the day the stop was last changed in the app."""
+    """The trade in today's shares. `stopAt` and `targetAt` are the days they were last changed in the app."""
     day = day_of(t)
     f = factor(splits, day, t.get("id"))
     if f == 1:
         return t
-    return {**t, "qty": t["qty"] * f, "price": t["price"] / f, "target": _over(t.get("target"), f),
+    return {**t, "qty": t["qty"] * f, "price": t["price"] / f,
+            "target": _over(t.get("target"), factor(splits, max(day, t.get("targetAt") or ""), t.get("id"))),
             "stop": _over(t.get("stop"), factor(splits, max(day, t.get("stopAt") or ""), t.get("id"))), "split": True}
 
 
