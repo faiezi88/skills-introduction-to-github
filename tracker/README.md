@@ -7,7 +7,7 @@ must stay in `.cache/` (git-ignored) and must never be committed.** Nothing here
 | Collection | Written by | Holds |
 |---|---|---|
 | `trades`, `decisions`, `settings` | you, in the app | journal, Buy/Watch/Skip with reasons, capital, risk per trade and portfolio limits |
-| `latest` | bot | `overview`, `bursa`, `us`, `btc`: the newest scan; `risk`: each account's peak and pause, sectors, limits; `charts-MARKET-N`: chart reading of the stocks that pass but are not among the best 40; `study-MARKET-N`: analysis, chart and prediction of each listed stock; `predictions-MARKET`: how past predictions did |
+| `latest` | bot | `overview`, `bursa`, `us`, `btc`: the newest scan; `risk`: each account's peak and pause, sectors, limits; `charts-MARKET-N`: chart reading of the stocks that pass but are not among the best 40; `study-MARKET-N`: analysis, chart and prediction of each listed stock; `predictions-MARKET`: how past predictions did; `winners-MARKET`: stocks that look like past big winners did |
 | `stocks` | bot | one document per stock you decided on or traded |
 | `days` | bot | one short record of proposals per market and session, with the chart reading of every listed stock (written once, never recalculated) |
 
@@ -49,6 +49,12 @@ are at least 20 sessions old with the other stocks listed the same day.
 The Journal shows total risk, sectors and the fall from the peak for each account, and buys over a limit get a
 warning with the largest size that fits. They only warn. Total risk and sectors follow your trades at once; the peak
 and the 30-day pause are worked out by the daily run (`latest/risk`). Change the limits under "Capital and risk".
+
+## Winners page
+
+`winners.json` and `winners-list.json` hold the study of every stock that doubled within a year. They are static files
+beside the page: publish all three together, and keep them when only `index.html` changes. The daily run refreshes only
+the look-alike list (`tradebot/winners.py`). It is a list to study, never a buy signal, and it changes no proposal.
 
 ## Guide and desktop app
 

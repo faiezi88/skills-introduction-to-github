@@ -232,6 +232,16 @@ index. One stock has one open prediction per length, so a single move is not cou
 changes, before 50 finished predictions over at least 8 separate periods (8 weeks for 5 sessions, 8 blocks of 4 weeks for 20). A
 prediction is refused when a later session has already closed. Stock returns include dividends and the indices don't. Rebuild the odds with `python -m tradebot forecast --rebuild`.
 
+## What did big winners look like before they doubled?
+
+Every traded stock was looked at once a week (Bursa since 2002, US since 1989, real daily closes) and followed for a year.
+On Bursa 6.5% doubled and 12.5% fell by half first; in the US 4.1% and 7.8%. Signs were chosen on the older years only.
+In the held-back years, a list of the best 20 would have doubled 12.0% of the time on Bursa (all stocks 6.9%) and 15.5% in
+the US (all 4.7%, equally volatile stocks 11.4%). So most look-alikes do not double. The pass mark was set first, but the
+count was changed from monthly to weekly after the first held-back results were seen, so this is evidence, not proof.
+There are no fees, stops or position sizes in it. `tradebot/winners.py` makes the daily list for the app's Winners page,
+which also shows the charts, patterns and lessons. Bursa companies that were delisted are missing.
+
 ## Backtest result (Bursa, January 2016 to 24 December 2026)
 
 Middle of 80 runs. Each run skips a random 10% of the signals, because one missed trade changes every later one and a
