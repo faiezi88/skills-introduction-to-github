@@ -34,6 +34,7 @@ from .trading.limits import Limits, account_state, closes
 from .trading.paper import positions_from
 from .trading.risk import market_of
 from .trading.splits import adjust_decision, adjust_trade, day_of, mark_late, merge
+from .winners import lookalikes
 
 log = logging.getLogger(__name__)
 
@@ -450,6 +451,12 @@ def build_update(market: str, state: dict, now: datetime | None = None) -> dict[
     rest = chart_rows(props.iloc[TOP_PROPOSALS:].to_dict("records"), readings, frames)
     for i in range(0, max(len(rest), 1), CHARTS_PER_DOC):      # one document even when there are none, to replace an older one
         docs[f"latest/charts-{market}-{i // CHARTS_PER_DOC + 1}"] = {"asOf": as_of, "updatedAt": now, "stocks": rest[i:i + CHARTS_PER_DOC]}
+    try:
+        docs[f"latest/winners-{market}"] = {"updatedAt": now, "source": source, "demo": SETTINGS.demo, **lookalikes(
+            {s: frames[s] for s in uni["symbol"] if s in frames}, market, names, dict(zip(uni["symbol"], uni["shariah"])), sector_of,
+            as_of, state["latest"].get(f"winners-{market}", {}).get("data"))}
+    except Exception:       # a study list only: its failure must not stop the update of held stocks
+        log.exception("the look-alike list failed; the last saved one stays")
     docs[f"days/{as_of}-{market}"] = {
         "date": as_of, "market": market, "status": status.get("status"), "found": len(props),
         "proposals": [{k: r[k] for k in ("symbol", "name", "action", "score", "close", "entry", "stop")} for r in rows],

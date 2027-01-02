@@ -7,7 +7,7 @@ must stay in `.cache/` (git-ignored) and must never be committed.** Nothing here
 | Collection | Written by | Holds |
 |---|---|---|
 | `trades`, `decisions`, `settings` | you, in the app | journal, Buy/Watch/Skip with reasons, capital, risk per trade and portfolio limits |
-| `latest` | bot | `overview`, `bursa`, `us`, `btc`: the newest scan; `risk`: each account's peak and pause, sectors, limits; `charts-MARKET-N`: chart reading of the stocks that pass but are not among the best 40; `study-MARKET-N`: analysis, chart and prediction of each listed stock; `predictions-MARKET`: how past predictions did |
+| `latest` | bot | `overview`, `bursa`, `us`, `btc`: the newest scan; `risk`: each account's peak and pause, sectors, limits; `charts-MARKET-N`: chart reading of the stocks that pass but are not among the best 40; `study-MARKET-N`: analysis, chart and prediction of each listed stock; `predictions-MARKET`: how past predictions did; `winners-MARKET`: stocks that look like past big winners did |
 | `stocks` | bot | one document per stock you decided on or traded |
 | `days` | bot | one short record of proposals per market and session, with the chart reading of every listed stock (written once, never recalculated) |
 
@@ -57,6 +57,12 @@ The Ask bar opens stocks and pages by name, and sends other questions to Claude 
 account values, limits, the latest scan and headlines (`pack()`). Its two tools only read and open pages. It uses the `sample` capability (the owner's Claude plan),
 `tts` to read aloud and `dictation` for the microphone; each control hides itself where its capability is missing.
 The market clock uses `HOL`, a copy of `data/holidays.csv`: update both each year.
+
+## Winners page
+
+`winners.json` and `winners-list.json` hold the study of every stock that doubled within a year. They are static files
+beside the page: publish all three together, and keep them when only `index.html` changes. The daily run refreshes only
+the look-alike list (`tradebot/winners.py`). It is a list to study, never a buy signal, and it changes no proposal.
 
 ## Guide and desktop app
 

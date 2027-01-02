@@ -16,6 +16,7 @@
   python -m tradebot backtest --start 2016-01-01   # would the Bursa rules have made money?
   python -m tradebot backtest us            # the same for US stocks, from 2017 (needs the Alpaca key)
   python -m tradebot papertest --state DIR   # current and improved Bursa rules, side by side
+  python -m tradebot papertest --rule calm --state DIR2   # calm-stocks Bursa rules (calm or sector), RM10,000
   python -m tradebot daily bursa --state state --out out   # daily update for the tracker app
   python -m tradebot alert --out out --chat-file FILE     # send that run's alerts to the phone
   python -m tradebot check us --state state --sent FILE --chat-file FILE   # price check during trading
@@ -330,6 +331,10 @@ def cmd_backtest(a):
 
 
 def cmd_papertest(a):
+    if a.rule:
+        from .calm_papertest import update
+
+        return print(update(a.state, a.start, a.rule))
     from .papertest import update
 
     print(update(a.state, a.start))
@@ -558,6 +563,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("papertest", help="update the two rule-following Bursa paper accounts")
     s.add_argument("--state", required=True, help="private folder that keeps the signals (never in this repo)")
+    s.add_argument("--rule", choices=["calm", "sector"],
+                   help="a calm-stocks rule instead (calm_papertest.py); each needs its own folder")
     s.add_argument("--start", help="first signal day; needed only on the first run")
     s.set_defaults(fn=cmd_papertest)
 

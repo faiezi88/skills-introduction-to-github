@@ -108,6 +108,30 @@ python -m tradebot papertest --state ~/papertest --start 2026-12-24   # --start 
 Run it after any close; it catches up on missed sessions. Signals are saved once and never recalculated.
 Improved rules: skip stocks whose price step is over 0.7%, and sell below the 50-day average instead of at +20%.
 
+**Paper tests of two calm-stocks rules** (Bursa, one RM10,000 account each, no real orders)
+```bash
+python -m tradebot papertest --rule calm --state ~/papertest-calm --start 2026-12-31      # --start on the first run only
+python -m tradebot papertest --rule sector --state ~/papertest-sector --start 2026-12-31
+```
+Both look every 21 trading days at the calmer half of the traded stocks, hold whole lots, and hold only cash (2.5% a
+year) while the KLCI is under its 200-day average.
+- `calm`: the 10 that rose most in 12 months, leaving out the last month; each is kept until it leaves the first 20.
+- `sector`: the 5 that rose most in 126 trading days (six months) inside the 3 sectors that rose most; each is kept
+  until it leaves the first 10.
+
+Backtest after fees, middle of 21 start days, KLCI with dividends beside it:
+
+| Rule | 2002-2015 a year | Worst fall | 2016-2026 a year | Worst fall |
+|---|---|---|---|---|
+| `calm` | 12.5% (KLCI 10.3%) | -23% (-44%) | 6.8% (KLCI 2.9%) | -26% (-31%) |
+| `sector` | 13.7% (KLCI 10.3%) | -34% (-44%) | 10.2% (KLCI 2.9%) | -32% (-31%) |
+
+The evidence is weak: these are the best of about 90 versions tried, and `sector` was noticed only after its 2016-2026
+result was seen (the version chosen by the plan failed). Without its 10 best stocks `sector` trails the KLCI in both
+periods. Failed companies are missing from the prices, and both rules lost to the S&P 500 on US stocks. With whole
+lots, which these tests use, 2016-2026 was usually up to 1 point a year lower for `sector` and 1 to 2 for `calm`.
+The bot's proposals do not use these rules.
+
 **Tracker app (daily, automatic)**: `python -m tradebot daily bursa --state DIR --out DIR` writes the update
 for the private web app in [`tracker/`](tracker/README.md), which records your trades and Buy/Watch/Skip decisions.
 
@@ -207,6 +231,16 @@ Every prediction is saved when it is made, never edited, and scored after 5 and 
 index. One stock has one open prediction per length, so a single move is not counted twice. No verdict is given, and no rule
 changes, before 50 finished predictions over at least 8 separate periods (8 weeks for 5 sessions, 8 blocks of 4 weeks for 20). A
 prediction is refused when a later session has already closed. Stock returns include dividends and the indices don't. Rebuild the odds with `python -m tradebot forecast --rebuild`.
+
+## What did big winners look like before they doubled?
+
+Every traded stock was looked at once a week (Bursa since 2002, US since 1989, real daily closes) and followed for a year.
+On Bursa 6.5% doubled and 12.5% fell by half first; in the US 4.1% and 7.8%. Signs were chosen on the older years only.
+In the held-back years, a list of the best 20 would have doubled 12.0% of the time on Bursa (all stocks 6.9%) and 15.5% in
+the US (all 4.7%, equally volatile stocks 11.4%). So most look-alikes do not double. The pass mark was set first, but the
+count was changed from monthly to weekly after the first held-back results were seen, so this is evidence, not proof.
+There are no fees, stops or position sizes in it. `tradebot/winners.py` makes the daily list for the app's Winners page,
+which also shows the charts, patterns and lessons. Bursa companies that were delisted are missing.
 
 ## Backtest result (Bursa, January 2016 to 24 December 2026)
 
