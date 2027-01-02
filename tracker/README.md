@@ -56,7 +56,8 @@ The radar shows the listed stocks by distance from their buy point (`radar()`); 
 The Ask bar opens stocks and pages by name, and sends other questions to Claude with the owner's holdings, decisions,
 account values, limits, the latest scan and headlines (`pack()`). Its tools read, open pages, and can open
 a filled-in Watch form that the owner saves or cancels. `search_web` is a second, separate call to Claude with `webSearch`: it gets only
-the search question, never `pack()`, and `leaks()` refuses a question with words or figures from the owner's account. It uses the `sample` capability (the owner's Claude plan; declare it as `{webSearch: true}`),
+the search question, never `pack()`, Claude is told to keep the
+owner out of it, and `leaks()` refuses the common ways it could slip in (not every one). It uses the `sample` capability (the owner's Claude plan; declare it as `{webSearch: true}`),
 `tts` to read aloud and `dictation` for the microphone; each control hides itself where its capability is missing.
 The market clock uses `HOL`, a copy of `data/holidays.csv`: update both each year.
 
